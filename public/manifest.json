@@ -1,0 +1,21 @@
+{
+  "name": "HABIB FABRICS & TAILORING SHOP — Gents Specialist",
+  "short_name": "Habib Fabrics",
+  "description": "Gents Specialist Bespoke Tailoring, Measurements & Fabric POS System — Naseerabad, Rawalpindi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0B1F3A",
+  "background_color": "#0B1F3A",
+  "lang": "en-PK",
+  "categories": ["business", "productivity", "utilities", "finance"],
+  "icons": [
+    {
+      "src": "/habib-fabrics-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

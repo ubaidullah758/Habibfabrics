@@ -1,0 +1,47 @@
+{
+  "name": "HABIB FABRICS & TAILORING SHOP — Gents Specialist",
+  "short_name": "Habib Fabrics",
+  "description": "Gents Specialist Bespoke Tailoring, Measurements & Fabric POS System — Naseerabad, Rawalpindi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0B1F3A",
+  "background_color": "#0B1F3A",
+  "lang": "en-PK",
+  "categories": ["business", "productivity", "utilities", "finance"],
+  "icons": [
+    {
+      "src": "/habib-fabrics-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "description": "View Workshop Dashboard",
+      "url": "/?tab=dashboard"
+    },
+    {
+      "name": "Quick Order",
+      "short_name": "New Order",
+      "description": "Book a new tailoring order",
+      "url": "/?tab=orders"
+    },
+    {
+      "name": "Inventory & POS",
+      "short_name": "POS Sale",
+      "description": "Open Retail POS Counter",
+      "url": "/?tab=inventory"
+    },
+    {
+      "name": "Customers Khata",
+      "short_name": "Khata",
+      "description": "Customer Khata & Measurements",
+      "url": "/?tab=customers"
+    }
+  ]
+}

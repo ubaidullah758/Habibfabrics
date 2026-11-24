@@ -1,0 +1,694 @@
+import React, { useState } from 'react';
+import { 
+  FileText, 
+  Search, 
+  Plus, 
+  ChevronRight,
+  User,
+  Scissors, 
+  CreditCard,
+  Trash2,
+  Phone,
+  MessageCircle,
+  Printer
+} from 'lucide-react';
+import { Customer, OrderStatus, TailoringOrder, WorkshopProfile } from '../types';
+import { matchCustomer } from '../utils/pakistanPhone';
+import { openWhatsAppLink, generateStatusWhatsAppMessage } from '../utils/whatsapp';
+import { useLanguage } from '../context/LanguageContext';
+import { FlipPrintSlipModal } from './FlipPrintSlipModal';
+import { DEFAULT_WORKSHOP } from '../data/workshopProfile';
+import { formatOrderCode } from '../utils/idGenerators';
+
+interface OrdersViewProps {
+  customers: Customer[];
+  orders: TailoringOrder[];
+  workshop?: WorkshopProfile;
+  onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  onDeleteOrder?: (orderId: string) => void;
+  onOpenNewOrder: (customer?: Customer) => void;
+  onOpenPaymentModal: (orderId?: string, customerName?: string, remaining?: number) => void;
+}
+
+export const OrdersView: React.FC<OrdersViewProps> = ({
+  customers,
+  orders,
+  workshop = DEFAULT_WORKSHOP,
+  onUpdateOrderStatus,
+  onDeleteOrder,
+  onOpenNewOrder,
+  onOpenPaymentModal,
+}) => {
+  const [filterStatus, setFilterStatus] = useState<string>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedOrder, setSelectedOrder] = useState<TailoringOrder | null>(null);
+  const [detailFlipped, setDetailFlipped] = useState(false);
+  const [detailAnimating, setDetailAnimating] = useState(false);
+  
+  // Printing slip state
+  const [slipOrder, setSlipOrder] = useState<TailoringOrder | null>(null);
+  const [isSlipModalOpen, setIsSlipModalOpen] = useState(false);
+
+  const { t, isUrdu } = useLanguage();
+
+  const flipDetailCard = () => {
+    if (detailAnimating) return;
+    setDetailAnimating(true);
+    window.setTimeout(() => {
+      setDetailFlipped(v => !v);
+      window.setTimeout(() => setDetailAnimating(false), 20);
+    }, 250);
+  };
+
+  const statusCounts = {
+    Pending: orders.filter((o) => o.status === 'Pending').length,
+    Cutting: orders.filter((o) => o.status === 'Cutting').length,
+    'In Progress': orders.filter((o) => o.status === 'In Progress').length,
+    Ready: orders.filter((o) => o.status === 'Ready').length,
+    Completed: orders.filter((o) => o.status === 'Completed').length,
+  };
+
+  const getStatusLabel = (status: string): string => {
+    if (status === 'All') return t('orders.all', 'All');
+    if (status === 'Pending') return t('orders.pending', 'Pending');
+    if (status === 'Cutting') return t('orders.cutting', 'Cutting');
+    if (status === 'In Progress') return t('orders.inProgress', 'In Progress');
+    if (status === 'Ready') return t('orders.ready', 'Ready');
+    if (status === 'Completed') return t('orders.completed', 'Completed');
+    return status;
+  };
+
+  const filteredOrders = orders.filter((order) => {
+    const matchesStatus = filterStatus === 'All' || order.status === filterStatus;
+    const q = searchQuery.toLowerCase();
+    const orderNumStr = order.orderNumber ? String(order.orderNumber) : '';
+    const formattedNumStr = order.orderNumber ? `hf-${String(order.orderNumber).padStart(3, '0')}` : '';
+    const matchesSearch =
+      order.customerName.toLowerCase().includes(q) ||
+      (order.mobile && order.mobile.includes(searchQuery)) ||
+      (order.garment && order.garment.toLowerCase().includes(q)) ||
+      (order.id && order.id.toLowerCase().includes(q)) ||
+      orderNumStr.includes(q) ||
+      formattedNumStr.includes(q);
+    return matchesStatus && matchesSearch;
+  });
+
+  const getStatusBadgeClass = (status: OrderStatus) => {
+    switch (status) {
+      case 'Pending':
+        return 'bg-amber-100 text-amber-800 border-amber-200';
+      case 'Cutting':
+        return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'In Progress':
+        return 'bg-purple-100 text-purple-800 border-purple-200';
+      case 'Ready':
+        return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+      case 'Completed':
+        return 'bg-slate-100 text-slate-800 border-slate-200';
+      default:
+        return 'bg-slate-100 text-slate-800 border-slate-200';
+    }
+  };
+
+  const sendWhatsAppUpdate = (order: TailoringOrder) => {
+    const message = generateStatusWhatsAppMessage(order, order.customerName, workshop);
+    openWhatsAppLink(order.mobile || '', message);
+  };
+
+  const handlePrintOrder = (order: TailoringOrder) => {
+    setSlipOrder(order);
+    setIsSlipModalOpen(true);
+  };
+
+  // Find customer object for the slip modal
+  const printingCustomer: Customer = slipOrder
+    ? (customers.find((c) => 
+        (c.mobile && slipOrder.mobile && c.mobile.replace(/\D/g, '') === slipOrder.mobile.replace(/\D/g, '')) ||
+        (c.name.toLowerCase().trim() === slipOrder.customerName.toLowerCase().trim())
+      ) || {
+        id: slipOrder.id || 'cust-auto',
+        name: slipOrder.customerName,
+        mobile: slipOrder.mobile,
+        orderCount: 1,
+        lastVisitDate: slipOrder.date || new Date().toISOString(),
+        createdAt: slipOrder.date || new Date().toISOString(),
+        notes: [],
+        measurements: []
+      })
+    : {
+        id: 'cust-temp',
+        name: 'Valued Customer',
+        mobile: '',
+        orderCount: 1,
+        lastVisitDate: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        notes: [],
+      };
+
+  return (
+    <>
+    <div dir={isUrdu ? 'rtl' : 'ltr'} className="space-y-6">
+      {/* Header & Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[#0B1F3A] font-sans tracking-tight">
+            {t('orders.title', 'Order Management')}
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            {t('orders.subtitle', 'Track bespoke tailoring orders from cutting to final delivery.')}
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            id="orders-new-order-btn"
+            onClick={() => onOpenNewOrder()}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B1F3A] text-white font-bold text-sm shadow-sm hover:bg-[#071529] transition-colors cursor-pointer border border-[#C89214]/40"
+          >
+            <Plus className="w-4 h-4 text-[#E4B334]" />
+            <span>{t('orders.newOrder', 'New Order')}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Filter Tabs */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        {['All', 'Pending', 'Cutting', 'In Progress', 'Ready', 'Completed'].map((status) => {
+          const count = status === 'All' ? orders.length : statusCounts[status as OrderStatus] || 0;
+          const isActive = filterStatus === status;
+          return (
+            <button
+              key={status}
+              onClick={() => setFilterStatus(status)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-2 ${
+                isActive
+                  ? 'bg-[#0B1F3A] text-white shadow-sm'
+                  : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+              }`}
+            >
+              <span>{getStatusLabel(status)}</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] ${
+                  isActive ? 'bg-[#C89214] text-[#071529] font-extrabold' : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Orders Table Container */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        {/* Search Bar */}
+        <div className="p-4 border-b border-slate-100">
+          <div className="relative max-w-md">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              placeholder={t('orders.searchPlaceholder', 'Search by order #, customer name, mobile or garment...')}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-[#075B3A] focus:ring-2 focus:ring-[#075B3A]/10"
+            />
+          </div>
+        </div>
+
+        {/* Mobile Cards View (< md) */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {filteredOrders.length > 0 ? (
+            filteredOrders.map((order) => {
+              const remaining = Math.max(0, order.totalAmount - (order.paidAmount || 0));
+              return (
+                <div
+                  key={order.id}
+                  className="p-4 space-y-3 bg-white hover:bg-slate-50/80 transition-colors"
+                >
+                  {/* Top row: DZ-# & Date on left, Status selector on right */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div 
+                      className="flex items-center gap-2 cursor-pointer"
+                      onClick={() => {
+                        setSelectedOrder(order);
+                        setDetailFlipped(false);
+                      }}
+                    >
+                      <span className="font-mono font-bold text-xs sm:text-sm text-[#075B3A] bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                        {formatOrderCode(order.orderNumber || order.id)}
+                      </span>
+                      <span className="text-xs text-slate-400 font-medium">{order.date}</span>
+                    </div>
+
+                    <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <select
+                        value={order.status}
+                        onChange={(e) => onUpdateOrderStatus(order.id, e.target.value as OrderStatus)}
+                        className="px-2.5 py-1 text-xs font-bold rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#075B3A]/20 cursor-pointer shadow-2xs"
+                        aria-label={`Change status for order ${order.orderNumber ?? ''}`}
+                      >
+                        {(['Pending', 'Cutting', 'In Progress', 'Ready', 'Completed'] as OrderStatus[]).map(status => (
+                          <option key={status} value={status}>{getStatusLabel(status)}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Customer and Garment details */}
+                  <div 
+                    className="cursor-pointer space-y-1.5"
+                    onClick={() => {
+                      setSelectedOrder(order);
+                      setDetailFlipped(false);
+                    }}
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="font-bold text-slate-900 text-sm hover:text-[#075B3A] transition-colors">{order.customerName}</h3>
+                      {order.mobile && (
+                        <span className="text-xs font-mono text-slate-600 font-bold">{order.mobile}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {(order.garment || '').split(',').map((g, i) => {
+                        const trimmed = g.trim();
+                        if (!trimmed) return null;
+                        return (
+                          <span key={i} className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200/70">
+                            {trimmed}
+                          </span>
+                        );
+                      })}
+                      {order.fabric && (
+                        <span className="text-[11px] text-slate-500 font-medium flex items-center gap-1">
+                          <span className="text-slate-400">🧵</span>
+                          <span>{order.fabric}</span>
+                        </span>
+                      )}
+                      {order.dueDate && (
+                        <span className="text-[11px] text-slate-600 font-semibold ml-auto bg-slate-100 px-2 py-0.5 rounded-md">
+                          Due: {order.dueDate}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Financial amounts */}
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                    <div>
+                      <span className="text-slate-400 text-[10px] uppercase font-bold block">Total Bill</span>
+                      <span className="font-mono font-bold text-slate-900 text-sm">Rs. {order.totalAmount.toLocaleString()}</span>
+                    </div>
+                    <div className="text-right">
+                      {remaining === 0 ? (
+                        <span className="inline-block px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-xs">
+                          Paid in Full
+                        </span>
+                      ) : (
+                        <div className="leading-tight">
+                          <span className="text-slate-700 font-medium text-xs">
+                            Paid: <strong className="text-emerald-700 font-bold">Rs. {(order.paidAmount || 0).toLocaleString()}</strong>
+                          </span>
+                          <span className="text-rose-700 font-bold block text-xs">
+                            Bal: Rs. {remaining.toLocaleString()}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Responsive Action Buttons Row */}
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 pt-2.5 border-t border-slate-100" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => handlePrintOrder(order)}
+                      className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 active:scale-98 transition-all shadow-2xs cursor-pointer whitespace-nowrap"
+                      title="Print Slip / رسید"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      <span>Print Slip</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => sendWhatsAppUpdate(order)}
+                      className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-[#075B3A] text-white hover:bg-[#064E31] active:scale-98 transition-all shadow-2xs cursor-pointer whitespace-nowrap"
+                      title="Send WhatsApp update to customer"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      <span>WhatsApp</span>
+                    </button>
+
+                    {remaining > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPaymentModal(order.id, order.customerName, remaining)}
+                        className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-[#EAF7EE] text-[#075B3A] hover:bg-[#d6f0dc] border border-[#075B3A]/30 active:scale-98 transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
+                        title="Record payment for this order"
+                      >
+                        <CreditCard className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
+                        <span>+ Pay</span>
+                      </button>
+                    )}
+
+                    {onDeleteOrder && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`Are you sure you want to delete Order #${order.orderNumber || ''} (${order.customerName})?`)) {
+                            onDeleteOrder(order.id);
+                          }
+                        }}
+                        className={`inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition-colors cursor-pointer ${remaining <= 0 ? 'col-span-2 sm:col-span-1' : ''}`}
+                        title="Delete Order"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span className="sm:hidden">Delete</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="py-12 text-center text-slate-500 font-medium text-sm">
+              No orders found matching "{searchQuery}".
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Table View (>= md) */}
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold text-xs">
+                <th className="py-3.5 px-4 sm:pl-6">{t('orders.orderNumber', 'Order')}</th>
+                <th className="py-3.5 px-4">{t('orders.customer', 'Customer')}</th>
+                <th className="py-3.5 px-4">{t('orders.item', 'Garment & Fabric')}</th>
+                <th className="py-3.5 px-4">{t('orders.deliveryDate', 'Due Date')}</th>
+                <th className="py-3.5 px-4">{isUrdu ? 'سٹیٹس' : 'Status'}</th>
+                <th className="py-3.5 px-4">{t('cust.payments', 'Payment')}</th>
+                <th className="py-3.5 px-4 text-right sm:pr-6">{t('payments.action', 'Actions')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredOrders.length > 0 ? (
+                filteredOrders.map((order) => {
+                  const remaining = Math.max(0, order.totalAmount - (order.paidAmount || 0));
+                  return (
+                    <tr
+                      key={order.id}
+                      onClick={() => {
+                        setSelectedOrder(order);
+                        setDetailFlipped(false);
+                      }}
+                      className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                    >
+                      <td className="py-4 px-4 sm:pl-6">
+                        <div className="font-mono font-bold text-[#075B3A]">
+                          {formatOrderCode(order.orderNumber || order.id)}
+                        </div>
+                        <div className="text-xs text-slate-400 mt-0.5">{order.date}</div>
+                      </td>
+                      <td className="py-4 px-4">
+                        <div className="font-bold text-slate-900">{order.customerName}</div>
+                        <div className="text-xs text-slate-500 font-mono mt-0.5">{order.mobile}</div>
+                      </td>
+                      <td className="py-4 px-4">
+                        <div className="flex flex-wrap gap-1 max-w-xs">
+                          {(order.garment || '').split(',').map((g, i) => {
+                            const trimmed = g.trim();
+                            if (!trimmed) return null;
+                            return (
+                              <span key={i} className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200/70">
+                                {trimmed}
+                              </span>
+                            );
+                          })}
+                        </div>
+                        {order.fabric && (
+                          <div className="text-[11px] text-slate-500 mt-1 font-medium flex items-center gap-1">
+                            <span className="text-slate-400">🧵</span>
+                            <span>{order.fabric}</span>
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-4 px-4">
+                        <div className="font-medium text-slate-900">{order.dueDate}</div>
+                        {order.priority && order.priority !== 'Normal' && (
+                          <span className="inline-block mt-1 px-2 py-0.5 bg-rose-100 text-rose-700 font-bold text-[10px] rounded-md">
+                            {order.priority}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-4 px-4">
+                        <select
+                          value={order.status}
+                          onChange={(e) => onUpdateOrderStatus(order.id, e.target.value as OrderStatus)}
+                          onClick={(e) => e.stopPropagation()}
+                          className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#075B3A]/20 cursor-pointer"
+                          aria-label={`Change status for order ${order.orderNumber ?? ''}`}
+                        >
+                          {(['Pending', 'Cutting', 'In Progress', 'Ready', 'Completed'] as OrderStatus[]).map(status => (
+                            <option key={status} value={status}>{status}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-4 px-4">
+                        <div className="font-mono font-bold text-slate-900">
+                          Rs. {order.totalAmount.toLocaleString()}
+                        </div>
+                        <div className="text-xs">
+                          {remaining === 0 ? (
+                            <span className="text-emerald-600 font-bold">Paid in Full</span>
+                          ) : (
+                            <span className="text-amber-700 font-medium">
+                              Paid: Rs. {(order.paidAmount || 0).toLocaleString()} (Bal: {remaining.toLocaleString()})
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-4 px-4 text-right sm:pr-6" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1.5">
+                          
+                          {/* Print Slip Button */}
+                          <button
+                            type="button"
+                            onClick={() => handlePrintOrder(order)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 shadow-2xs transition-all active:scale-95 cursor-pointer"
+                            title="Print Slip / رسید"
+                          >
+                            <Printer className="w-3.5 h-3.5 text-amber-300" />
+                            <span>Print Slip</span>
+                          </button>
+
+                          {/* WhatsApp quick message button */}
+                          <button
+                            type="button"
+                            onClick={() => sendWhatsAppUpdate(order)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#075B3A] text-white hover:bg-[#064E31] shadow-2xs transition-all active:scale-95 cursor-pointer"
+                            title="Send WhatsApp update to customer"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5 text-amber-300" />
+                            <span>WhatsApp</span>
+                          </button>
+
+                          {remaining > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenPaymentModal(order.id, order.customerName, remaining)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#EAF7EE] text-[#075B3A] hover:bg-[#d6f0dc] border border-[#075B3A]/30 transition-colors cursor-pointer"
+                              title="Record payment for this order"
+                            >
+                              <CreditCard className="w-3 h-3" />
+                              <span>+ Pay</span>
+                            </button>
+                          )}
+                          
+                          {onDeleteOrder && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (window.confirm(`Are you sure you want to delete Order #${order.orderNumber || ''} (${order.customerName})?`)) {
+                                  onDeleteOrder(order.id);
+                                }
+                              }}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Delete Order"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center text-slate-500 font-medium">
+                    No orders found matching "{searchQuery}".
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+      {/* Order Details Modal */}
+      {selectedOrder && (
+        <div className="fixed inset-0 z-[80] bg-slate-950/55 backdrop-blur-sm p-4 sm:p-6 overflow-y-auto" onClick={() => setSelectedOrder(null)}>
+          <div className="min-h-full flex items-center justify-center">
+            <div className="w-full max-w-2xl" onClick={(e) => e.stopPropagation()}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                <div className="flex items-center justify-between sm:justify-start gap-3">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-wider text-white/80 font-bold">Order Details</p>
+                    <h2 className="text-lg font-bold text-white">Order {formatOrderCode(selectedOrder.orderNumber || selectedOrder.id)}</h2>
+                  </div>
+                  <button type="button" onClick={() => setSelectedOrder(null)} className="sm:hidden px-3 py-1.5 rounded-lg bg-white/20 text-white text-xs font-bold shadow-sm cursor-pointer hover:bg-white/30 active:scale-95">Close</button>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button 
+                    type="button" 
+                    onClick={() => handlePrintOrder(selectedOrder)}
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold shadow-sm hover:bg-slate-700 active:scale-95 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-amber-300" />
+                    <span>{isUrdu ? 'رسید پرنٹ' : 'Print Slip'}</span>
+                  </button>
+                  <button 
+                    type="button" 
+                    onClick={() => sendWhatsAppUpdate(selectedOrder)}
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#075B3A] text-white text-xs font-bold shadow-sm hover:bg-[#064E31] active:scale-95 cursor-pointer"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 text-amber-300" />
+                    <span>WhatsApp</span>
+                  </button>
+                  <button type="button" onClick={() => setSelectedOrder(null)} className="hidden sm:inline-block px-3 py-2 rounded-xl bg-white text-slate-800 text-xs font-bold shadow-sm cursor-pointer hover:bg-slate-100 active:scale-95">Close</button>
+                </div>
+              </div>
+
+              {/* Stable click-only flip */}
+              <div className="min-h-[460px] h-[520px]">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label={detailFlipped ? 'Show full order details' : 'Show payment and status summary'}
+                  onClick={flipDetailCard}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipDetailCard(); } }}
+                  className="relative w-full h-full text-left focus:outline-none cursor-pointer select-none overflow-hidden"
+                  style={{
+                    transform: detailAnimating ? 'rotateY(90deg)' : 'rotateY(0deg)',
+                    WebkitTransform: detailAnimating ? 'rotateY(90deg)' : 'rotateY(0deg)',
+                    transition: 'transform 250ms ease-in-out',
+                    WebkitTransition: '-webkit-transform 250ms ease-in-out',
+                    transformOrigin: 'center center',
+                  }}
+                >
+                  {detailFlipped ? (
+                    <div className="w-full h-full bg-[#073B28] text-white rounded-2xl border-2 border-[#075B3A] shadow-2xl p-5 sm:p-7 overflow-auto">
+                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">Complete Order Summary</p>
+                      <div className="mt-2 flex items-center justify-between gap-3 border-b border-white/15 pb-4">
+                        <p className="text-2xl font-black font-mono">{formatOrderCode(selectedOrder.orderNumber || selectedOrder.id)}</p>
+                        <span className="px-3 py-1.5 rounded-lg bg-white/10 text-xs font-bold">{selectedOrder.status}</span>
+                      </div>
+                      <div className="grid sm:grid-cols-3 gap-3 mt-5">
+                        <div className="rounded-xl bg-white/10 border border-white/10 p-4">
+                          <p className="text-[10px] uppercase font-bold text-emerald-200/70">Total</p>
+                          <p className="font-black text-lg mt-1">Rs. {Number(selectedOrder.totalAmount || 0).toLocaleString()}</p>
+                        </div>
+                        <div className="rounded-xl bg-white/10 border border-white/10 p-4">
+                          <p className="text-[10px] uppercase font-bold text-emerald-200/70">Paid</p>
+                          <p className="font-black text-lg mt-1">Rs. {Number(selectedOrder.paidAmount || 0).toLocaleString()}</p>
+                        </div>
+                        <div className="rounded-xl bg-white/10 border border-white/10 p-4">
+                          <p className="text-[10px] uppercase font-bold text-emerald-200/70">Balance</p>
+                          <p className="font-black text-lg mt-1">Rs. {Math.max(0, Number(selectedOrder.totalAmount || 0) - Number(selectedOrder.paidAmount || 0)).toLocaleString()}</p>
+                        </div>
+                      </div>
+                      <div className="mt-4 rounded-xl bg-white/10 border border-white/10 p-4">
+                        <p className="text-[10px] uppercase font-bold text-emerald-200/70">Customer</p>
+                        <p className="font-bold mt-1">{selectedOrder.customerName}</p>
+                        <p className="text-xs text-emerald-100/70 font-mono mt-1">{selectedOrder.mobile || '—'}</p>
+                      </div>
+                      <div className="mt-4 rounded-xl bg-white/10 border border-white/10 p-4">
+                        <p className="text-[10px] uppercase font-bold text-emerald-200/70">Work</p>
+                        <p className="font-bold mt-1">{selectedOrder.garment || '—'} · {selectedOrder.fabric || '—'}</p>
+                        <p className="text-xs text-emerald-100/70 mt-1">Due {selectedOrder.dueDate || '—'} · Priority {selectedOrder.priority || 'Normal'}</p>
+                      </div>
+                      <p className="text-center text-xs font-bold text-emerald-100/80 mt-6 pointer-events-none">Click card to return to full order details</p>
+                    </div>
+                  ) : (
+                    <div className="w-full h-full bg-white rounded-2xl border-2 border-slate-200 shadow-2xl p-5 sm:p-7 overflow-auto">
+                      <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+                        <div>
+                          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Order Number</p>
+                          <p className="text-3xl font-black font-mono text-[#075B3A] mt-1">{formatOrderCode(selectedOrder.orderNumber || selectedOrder.id)}</p>
+                        </div>
+                        <span className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold">{selectedOrder.status}</span>
+                      </div>
+                      <div className="grid sm:grid-cols-2 gap-3 mt-5">
+                        <div className="rounded-xl border border-slate-200 p-4">
+                          <p className="text-[10px] uppercase font-bold text-slate-500">Customer</p>
+                          <p className="font-bold text-slate-900 mt-1">{selectedOrder.customerName}</p>
+                          <p className="text-xs text-slate-500 font-mono mt-1">{selectedOrder.mobile || '—'}</p>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 p-4">
+                          <p className="text-[10px] uppercase font-bold text-slate-500">Garment / Fabric</p>
+                          <p className="font-bold text-slate-900 mt-1">{selectedOrder.garment || '—'}</p>
+                          <p className="text-xs text-slate-500 mt-1">{selectedOrder.fabric || '—'}</p>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 p-4">
+                          <p className="text-[10px] uppercase font-bold text-slate-500">Order Date</p>
+                          <p className="font-bold text-slate-900 mt-1">{selectedOrder.date || '—'}</p>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 p-4">
+                          <p className="text-[10px] uppercase font-bold text-slate-500">Delivery Due</p>
+                          <p className="font-bold text-slate-900 mt-1">{selectedOrder.dueDate || '—'}</p>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 p-4">
+                          <p className="text-[10px] uppercase font-bold text-slate-500">Total Bill</p>
+                          <p className="font-bold text-slate-900 mt-1">Rs. {Number(selectedOrder.totalAmount || 0).toLocaleString()}</p>
+                        </div>
+                        <div className="rounded-xl border border-slate-200 p-4">
+                          <p className="text-[10px] uppercase font-bold text-slate-500">Paid / Balance</p>
+                          <p className="font-bold text-slate-900 mt-1">Rs. {Number(selectedOrder.paidAmount || 0).toLocaleString()} / Rs. {Math.max(0, Number(selectedOrder.totalAmount || 0) - Number(selectedOrder.paidAmount || 0)).toLocaleString()}</p>
+                        </div>
+                      </div>
+                      <div className="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-4">
+                        <p className="text-[10px] uppercase font-bold text-slate-500">Priority</p>
+                        <p className="font-bold text-slate-900 mt-1">{selectedOrder.priority || 'Normal'}</p>
+                        <p className="text-[10px] uppercase font-bold text-slate-500 mt-3">Notes</p>
+                        <p className="text-sm text-slate-700 mt-1 whitespace-pre-wrap">{selectedOrder.notes || 'No notes added.'}</p>
+                      </div>
+                      <p className="text-center text-xs font-bold text-[#075B3A] mt-5 pointer-events-none">Click card to flip for payment &amp; status summary</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reusable Slip & Receipt Printing Modal */}
+      {slipOrder && (
+        <FlipPrintSlipModal
+          isOpen={isSlipModalOpen}
+          onClose={() => {
+            setIsSlipModalOpen(false);
+            setSlipOrder(null);
+          }}
+          customer={printingCustomer}
+          order={slipOrder}
+          measurement={printingCustomer.measurements?.[0] || null}
+          workshop={workshop}
+          initialSlipType="order"
+        />
+      )}
+    </>
+  );
+};

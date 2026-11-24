@@ -1,0 +1,6 @@
+{
+  "name": "DARZZY — Tailoring Ka Smart Saathi",
+  "description": "Aapki Silai, Ab Digital. Customers. Measurements. Orders. Payments. All in one place. Purpose-built for Pakistani ateliers and master tailors.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

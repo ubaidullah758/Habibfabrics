@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="hf-navy" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0D2545" />
+      <stop offset="100%" stop-color="#071529" />
+    </linearGradient>
+    <linearGradient id="hf-gold" x1="28" y1="24" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E4B334" />
+      <stop offset="100%" stop-color="#B9810D" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#hf-navy)" />
+  <rect x="4" y="4" width="120" height="120" rx="24" stroke="url(#hf-gold)" stroke-opacity="0.45" stroke-width="2.5" />
+  <!-- H Left Pillar (White) -->
+  <rect x="25" y="28" width="16" height="72" rx="3" fill="#FFFFFF" />
+  <!-- H Right / F Stem (White top, Gold lower accent) -->
+  <rect x="57" y="28" width="16" height="32" rx="3" fill="#FFFFFF" />
+  <rect x="57" y="68" width="16" height="32" rx="3" fill="url(#hf-gold)" />
+  <!-- Gold Sweeping HF Crossbar -->
+  <path d="M25 88 C31 62, 50 56, 98 56 L98 70 C62 70, 44 74, 38 96 Z" fill="url(#hf-gold)" />
+  <!-- F Top Bar (Gold) -->
+  <rect x="75" y="28" width="28" height="14" rx="3" fill="url(#hf-gold)" />
+</svg>

@@ -1,0 +1,249 @@
+import React, { useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  Clock3,
+  CreditCard,
+  FileText,
+  PackageSearch,
+  RotateCcw,
+  Search,
+} from 'lucide-react';
+import { TailoringOrder } from '../types';
+import { useLanguage } from '../context/LanguageContext';
+import { formatOrderCode } from '../utils/idGenerators';
+
+interface TrackOrderViewProps {
+  orders: TailoringOrder[];
+}
+
+const normalizeOrderNumber = (value: string) => value.replace(/[^0-9]/g, '').replace(/^0+/, '') || '0';
+
+const money = (value: number) => `Rs. ${Number(value || 0).toLocaleString()}`;
+
+export const TrackOrderView: React.FC<TrackOrderViewProps> = ({ orders }) => {
+  const { t, isUrdu } = useLanguage();
+  const [query, setQuery] = useState(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('order') || '';
+      }
+    } catch {}
+    return '';
+  });
+  const [flippedId, setFlippedId] = useState<string | null>(null);
+
+  const results = useMemo(() => {
+    const raw = query.trim();
+    if (!raw) return [];
+    const digitsOnly = normalizeOrderNumber(raw);
+    const lowerRaw = raw.toLowerCase();
+    return orders.filter((order) => {
+      const formattedCode = formatOrderCode(order.orderNumber || order.id).toLowerCase();
+      const matchesNum = (
+        (order.orderNumber !== undefined && normalizeOrderNumber(String(order.orderNumber)) === digitsOnly) ||
+        (order.id && String(order.id).toLowerCase().includes(lowerRaw)) ||
+        formattedCode.includes(lowerRaw)
+      );
+      const matchesPhone = Boolean(order.mobile && digitsOnly.length >= 4 && order.mobile.replace(/\D/g, '').includes(digitsOnly));
+      const matchesName = Boolean(order.customerName && raw.length >= 3 && order.customerName.toLowerCase().includes(lowerRaw));
+      return matchesNum || matchesPhone || matchesName;
+    });
+  }, [orders, query]);
+
+  const paymentState = (order: TailoringOrder) => {
+    const total = Math.max(0, Number(order.totalAmount || 0));
+    const paid = Math.max(0, Math.min(total, Number(order.paidAmount || 0)));
+    if (total > 0 && paid >= total) return { label: isUrdu ? 'مکمل ادا شدہ' : 'Paid in Full', tone: 'emerald', balance: 0 };
+    if (paid > 0) return { label: isUrdu ? 'جزوی ادا شدہ' : 'Partially Paid', tone: 'amber', balance: Math.max(0, total - paid) };
+    return { label: isUrdu ? 'غیر ادا شدہ' : 'Unpaid', tone: 'rose', balance: total };
+  };
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-200 font-sans">
+      <div>
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-[#EAF7EE] text-[#075B3A] flex items-center justify-center">
+            <PackageSearch className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">{t('track.title', 'Track Order')}</h1>
+            <p className="text-sm text-slate-600 mt-0.5 font-medium">{t('track.subtitle', 'Enter an order number to view its complete status and payment details.')}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-2xl border-2 border-slate-300 shadow-sm p-5 sm:p-6">
+        <div className="max-w-2xl">
+          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">{isUrdu ? 'آرڈر نمبر یا کسٹمر موبائل' : 'Order Number'}</label>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setFlippedId(null);
+                }}
+                inputMode="numeric"
+                placeholder="e.g. DZ-001 / 0300..."
+                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#075B3A] focus:outline-hidden focus:ring-2 focus:ring-[#075B3A]/15 text-sm font-semibold"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setQuery(query.trim())}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#075B3A] hover:bg-[#064E31] text-white text-sm font-bold shadow-sm"
+            >
+              <Search className="w-4 h-4" />
+              {t('track.checkStatus', 'Track Order')}
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-500 mt-2">{isUrdu ? 'کسٹمر کی پرچی پر لکھا ہوا نمبر یہاں درج کریں۔' : 'Use the number printed on the customer order slip.'}</p>
+        </div>
+      </div>
+
+      {query.trim() && results.length === 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+            <FileText className="w-5 h-5" />
+          </div>
+          <h2 className="font-bold text-slate-900 mt-4">{isUrdu ? 'کوئی آرڈر نہیں ملا' : 'No order found'}</h2>
+          <p className="text-sm text-slate-500 mt-1">{isUrdu ? `نمبر “${query.trim()}” سے ملتا جلتا کوئی آرڈر موجود نہیں ہے۔` : `No order matches order number “${query.trim()}”. Check the number and try again.`}</p>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+        {results.map((order) => {
+          const flipped = flippedId === order.id;
+          const payment = paymentState(order);
+          const isCompleted = order.status === 'Completed';
+          return (
+            <button
+              key={order.id}
+              type="button"
+              onClick={() => setFlippedId(flipped ? null : order.id)}
+              className="text-left w-full h-[390px] focus:outline-hidden"
+              style={{ perspective: '1200px' }}
+              aria-label={`View order ${order.orderNumber} details`}
+            >
+              <div
+                className="relative w-full h-full transition-transform duration-500"
+                style={{
+                  transformStyle: 'preserve-3d',
+                  transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+                }}
+              >
+                {/* Front */}
+                <div
+                  className="absolute inset-0 bg-white rounded-2xl border-2 border-slate-200 shadow-sm p-5 sm:p-6"
+                  style={{ backfaceVisibility: 'hidden' }}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="text-[11px] uppercase tracking-wider font-bold text-slate-500">{isUrdu ? 'آرڈر نمبر' : 'Order Number'}</p>
+                      <p className="text-3xl font-black font-mono text-[#075B3A] mt-1">{formatOrderCode(order.orderNumber || order.id)}</p>
+                    </div>
+                    <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border ${isCompleted ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-amber-50 text-amber-900 border-amber-300'}`}>
+                      {isCompleted ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock3 className="w-3.5 h-3.5" />}
+                      {order.status === 'Completed' ? (isUrdu ? 'مکمل شدہ' : 'Completed') : (isUrdu ? 'سلائی جاری' : order.status)}
+                    </span>
+                  </div>
+
+                  <div className="mt-7 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#075B3A] text-white flex items-center justify-center font-bold">
+                        {order.customerName.split(' ').map((x) => x[0]).join('').slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 truncate">{order.customerName}</p>
+                        <p className="text-xs text-slate-500 font-mono">{order.mobile || '—'}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 mt-4">
+                    <div className="rounded-xl border border-slate-200 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">{isUrdu ? 'لباس / سوٹ' : 'Garment'}</p>
+                      <p className="text-sm font-bold text-slate-900 mt-1 truncate">{order.garment || '—'}</p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">{isUrdu ? 'ڈیلیوری تاریخ' : 'Delivery'}</p>
+                      <p className="text-sm font-bold text-slate-900 mt-1">{order.dueDate || '—'}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 flex items-center justify-center gap-2 text-xs font-bold text-[#075B3A]">
+                    <RotateCcw className="w-3.5 h-3.5" /> {isUrdu ? 'مکمل تفصیل دیکھنے کے لیے کلک کریں' : 'Click card to view full order details'}
+                  </div>
+                </div>
+
+                {/* Back */}
+                <div
+                  className="absolute inset-0 bg-[#073B28] text-white rounded-2xl border-2 border-[#075B3A] shadow-lg p-5 sm:p-6"
+                  style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
+                >
+                  <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-4">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">{isUrdu ? 'آرڈر کی مکمل تفصیل' : 'Complete Order Details'}</p>
+                      <p className="text-xl font-black font-mono mt-1">{formatOrderCode(order.orderNumber || order.id)}</p>
+                    </div>
+                    <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center">
+                      <RotateCcw className="w-4 h-4 text-emerald-100" />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 mt-4">
+                    <div className="rounded-xl bg-white/8 border border-white/10 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">{isUrdu ? 'کسٹمر' : 'Customer'}</p>
+                      <p className="text-sm font-bold mt-1 truncate">{order.customerName}</p>
+                      <p className="text-[11px] text-emerald-100/70 mt-0.5 font-mono">{order.mobile || '—'}</p>
+                    </div>
+                    <div className="rounded-xl bg-white/8 border border-white/10 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">{isUrdu ? 'کپڑا / فبرک' : 'Garment / Fabric'}</p>
+                      <p className="text-sm font-bold mt-1 truncate">{order.garment || '—'}</p>
+                      <p className="text-[11px] text-emerald-100/70 mt-0.5 truncate">{order.fabric || '—'}</p>
+                    </div>
+                    <div className="rounded-xl bg-white/8 border border-white/10 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">{isUrdu ? 'آرڈر تاریخ' : 'Order Date'}</p>
+                      <p className="text-sm font-bold mt-1">{order.date || '—'}</p>
+                    </div>
+                    <div className="rounded-xl bg-white/8 border border-white/10 p-3">
+                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">{isUrdu ? 'ڈیلیوری تاریخ' : 'Delivery Due'}</p>
+                      <p className="text-sm font-bold mt-1">{order.dueDate || '—'}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 rounded-xl bg-white/8 border border-white/10 p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs text-emerald-100/80 flex items-center gap-1.5"><CreditCard className="w-3.5 h-3.5" /> {isUrdu ? 'ادائیگی کی صورتحال' : 'Payment Status'}</span>
+                      <span className={`text-xs font-black ${payment.tone === 'emerald' ? 'text-emerald-300' : payment.tone === 'amber' ? 'text-amber-300' : 'text-rose-300'}`}>{payment.label}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 mt-2 text-xs">
+                      <span className="text-emerald-100/70">{isUrdu ? 'ادا شدہ:' : 'Paid:'} <strong className="text-white">{money(order.paidAmount)}</strong></span>
+                      <span className="text-emerald-100/70">{isUrdu ? 'کل رقم:' : 'Total:'} <strong className="text-white">{money(order.totalAmount)}</strong></span>
+                      <span className="text-emerald-100/70">{isUrdu ? 'بقایا:' : 'Balance:'} <strong className="text-white">{money(payment.balance)}</strong></span>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                    <div className="rounded-xl bg-white/8 border border-white/10 p-3">
+                      <span className="text-emerald-100/70">{isUrdu ? 'اہمیت' : 'Priority'}</span>
+                      <p className="font-bold mt-1">{order.priority || 'Normal'}</p>
+                    </div>
+                    <div className="rounded-xl bg-white/8 border border-white/10 p-3">
+                      <span className="text-emerald-100/70">{isUrdu ? 'نوٹ' : 'Notes'}</span>
+                      <p className="font-bold mt-1 truncate">{order.notes || '—'}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 text-center text-[11px] text-emerald-100/60">{isUrdu ? 'واپس آنے کے لیے دوبارہ کلک کریں' : 'Click again to return to order summary'}</div>
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
