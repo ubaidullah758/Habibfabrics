@@ -31,6 +31,13 @@ import { DEFAULT_WORKSHOP } from '../data/workshopProfile';
 import { openWhatsAppLink, generateStatusWhatsAppMessage } from '../utils/whatsapp';
 import { formatCustomerCode, formatOrderCode } from '../utils/idGenerators';
 import { useLanguage } from '../context/LanguageContext';
+import {
+  translateOrderStatus,
+  translateOrderPriority,
+  translatePaymentMethod,
+  translateRelation,
+  translateGarmentList,
+} from '../utils/i18nHelpers';
 
 type ProfileTab = 'profile' | 'measurements' | 'notes' | 'orders' | 'payments' | 'history';
 
@@ -81,7 +88,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
   onUpdateOrderStatus,
   initialTab = 'profile',
 }) => {
-  const { t, isUrdu } = useLanguage();
+  const { t, tr, isRTL } = useLanguage();
   const [activeTab, setActiveTab] = useState<ProfileTab>(initialTab);
   const [newNoteText, setNewNoteText] = useState('');
   const [copiedMobile, setCopiedMobile] = useState(false);
@@ -114,12 +121,12 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
   };
 
   const noteSuggestions = [
-    'Prefers slim fit Italian cut',
-    'Fabric allergy: natural wool only',
-    'Trial fitting scheduled',
-    'Standard 1.5-inch trouser cuffs',
-    'Double-vent jacket preference',
-    'Soft collar / sherwani ban preference'
+    tr('Prefers slim fit cut', 'سلم فٹ سلائی پسند ہے', 'Slim fit silai pasand hai'),
+    tr('Soft collar / ban preference', 'نرم کالر / بین پسند ہے', 'Naram collar / ban pasand hai'),
+    tr('Trial fitting scheduled', 'ٹرائل فٹنگ طے ہے', 'Trial fitting tay hai'),
+    tr('Standard 1.5-inch trouser cuffs', 'پینٹ پانچہ 1.5 انچ موڑیں', 'Pant paincha 1.5 inch morein'),
+    tr('Double-vent coat preference', 'ڈبل چاک کوٹ پسند ہے', 'Double chaak coat pasand hai'),
+    tr('Chamak tar silai on patti', 'پٹی پر چمک تار سلائی کریں', 'Patti par chamak tar silai karein'),
   ];
 
   const hasMeasurements = (customer.measurements?.length || 0) > 0;
@@ -256,7 +263,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
   ];
 
   return (
-    <div dir={isUrdu ? 'rtl' : 'ltr'} className="space-y-6 animate-in fade-in duration-200">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-6 animate-in fade-in duration-200">
       {/* Navigation Breadcrumb & Actions Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <button
@@ -303,7 +310,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
             <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-3 flex-wrap">
                 <h1 className="text-base sm:text-xl font-bold text-[#172033] tracking-tight font-sans truncate">
-                  {customer.name || 'Client'}
+                  {customer.name || tr('Client', 'کسٹمر', 'Customer')}
                 </h1>
               </div>
 
@@ -311,9 +318,9 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
               <div className="flex items-center gap-2 pt-0.5">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#075B3A]/10 text-[#075B3A] border border-[#075B3A]/20 font-mono font-bold text-xs sm:text-sm">
                   <Phone className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
-                  <span>{customer.mobile || 'No Mobile'}</span>
+                  <span dir="ltr">{customer.mobile || tr('No Mobile', 'موبائل نہیں', 'Mobile Nahi')}</span>
                   <span className="text-[9px] bg-[#075B3A] text-white uppercase px-1 py-0.5 rounded font-sans font-semibold ml-1">
-                    Primary
+                    {tr('Primary', 'بنیادی', 'Primary')}
                   </span>
                 </div>
 
@@ -321,7 +328,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                   id="copy-mobile-btn"
                   onClick={handleCopyMobile}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                  title="Copy Mobile Number"
+                  title={tr('Copy Mobile Number', 'موبائل نمبر کاپی کریں', 'Mobile Number Copy Karein')}
                 >
                   {copiedMobile ? (
                     <Check className="w-3.5 h-3.5 text-[#075B3A]" />
@@ -332,7 +339,8 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
               </div>
 
               <p className="text-[11px] sm:text-xs text-slate-400 pt-0.5">
-                Customer ID: <span className="font-mono text-slate-700 font-bold">{formatCustomerCode(customer.customerNumber || customer.id)}</span>
+                {tr('Customer ID:', 'کسٹمر نمبر:', 'Customer ID:')}{' '}
+                <span className="font-mono text-slate-700 font-bold">{formatCustomerCode(customer.customerNumber || customer.id)}</span>
               </p>
             </div>
           </div>
@@ -377,17 +385,17 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
       {activeTab === 'profile' && (
         <div className="bg-white rounded-2xl border-2 border-slate-300 p-6 sm:p-8 shadow-sm space-y-6">
           <h2 className="text-lg font-bold text-[#0B1F3A] font-sans">
-            {isUrdu ? 'ذاتی تفصیلات اور رابطہ معلومات' : 'Demographics & Workshop Contact'}
+            {tr('Demographics & Workshop Contact', 'ذاتی تفصیلات اور رابطہ معلومات', 'Zati Tafseelat aur Rabta Maloomat')}
           </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="space-y-1 bg-slate-50/70 p-4 rounded-xl border border-slate-100">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                {isUrdu ? 'ای میل ایڈریس' : 'Email Address'}
+                {tr('Email Address', 'ای میل ایڈریس', 'Email Address')}
               </span>
               <div className="flex items-center gap-2 text-sm font-medium text-slate-800 pt-1">
                 <Mail className="w-4 h-4 text-slate-400" />
-                <span dir="ltr">{customer.email || (isUrdu ? 'درج نہیں' : 'Not provided')}</span>
+                <span dir="ltr">{customer.email || tr('Not provided', 'درج نہیں', 'Darj nahi')}</span>
               </div>
             </div>
 
@@ -397,7 +405,15 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
               </span>
               <div className="flex items-center gap-2 text-sm font-medium text-slate-800 pt-1">
                 <User className="w-4 h-4 text-slate-400" />
-                <span>{isUrdu ? (customer.gender === 'Male' ? 'جنٹس / مردانہ' : customer.gender === 'Female' ? 'لیڈیز / زنانہ' : (customer.gender || 'درج نہیں')) : (customer.gender || 'Not specified')}</span>
+                <span>
+                  {customer.gender === 'Male'
+                    ? t('cust.male', 'Gentleman / Male')
+                    : customer.gender === 'Female'
+                      ? t('cust.female', 'Lady / Female')
+                      : customer.gender === 'Other'
+                        ? t('cust.other', 'Other')
+                        : tr('Not specified', 'درج نہیں', 'Darj nahi')}
+                </span>
               </div>
             </div>
 
@@ -408,14 +424,14 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
               <div className="flex items-start gap-2 text-sm font-medium text-slate-800 pt-1">
                 <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <span>
-                  {customer.address ? `${customer.address}${customer.city ? `, ${customer.city}` : ''}` : (customer.city || (isUrdu ? 'پتہ درج نہیں' : 'No address on file'))}
+                  {customer.address ? `${customer.address}${customer.city ? `, ${customer.city}` : ''}` : (customer.city || tr('No address on file', 'پتہ درج نہیں', 'Pata darj nahi'))}
                 </span>
               </div>
             </div>
 
             <div className="space-y-1 bg-slate-50/70 p-4 rounded-xl border border-slate-100">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                {isUrdu ? 'رجسٹریشن کی تاریخ' : 'Registered Date'}
+                {tr('Registered Date', 'رجسٹریشن کی تاریخ', 'Registration Tareekh')}
               </span>
               <div className="flex items-center gap-2 text-sm font-medium text-slate-800 pt-1">
                 <Calendar className="w-4 h-4 text-slate-400" />
@@ -429,7 +445,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
               </span>
               <div className="flex items-center gap-2 text-sm font-medium text-slate-800 pt-1">
                 <Clock className="w-4 h-4 text-slate-400" />
-                <span dir="ltr">{customer.lastVisitDate || (isUrdu ? 'درج نہیں' : 'Not recorded')}</span>
+                <span dir="ltr">{customer.lastVisitDate || tr('Not recorded', 'درج نہیں', 'Darj nahi')}</span>
               </div>
             </div>
           </div>
@@ -439,19 +455,25 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
             <div className="space-y-1">
               <div className="flex items-center gap-2 font-bold text-sm text-[#0B1F3A]">
                 <Ruler className="w-4 h-4 text-[#C89214]" />
-                <span>{isUrdu ? 'ناپ و پیمائش کی صورتحال' : 'Tailoring Measurements Status'}</span>
+                <span>{tr('Tailoring Measurements Status', 'ناپ و پیمائش کی صورتحال', 'Naap o Paimaish Ki Soorat-e-Haal')}</span>
               </div>
               <p className="text-xs text-slate-600">
                 {hasMeasurements
-                  ? (isUrdu ? `محفوظ شدہ ناپ: ${customer.measurements?.map((m) => m.garmentType).join(', ')}` : `Saved measurements on file for ${customer.measurements?.map((m) => m.garmentType).join(', ')}`)
-                  : (isUrdu ? 'اس کسٹمر کا ناپ ابھی محفوظ نہیں کیا گیا۔' : 'No measurements saved yet for this client.')}
+                  ? tr(
+                      `Saved measurements on file for ${customer.measurements?.map((m) => m.garmentType).join(', ')}`,
+                      `محفوظ شدہ ناپ: ${translateGarmentList(customer.measurements?.map((m) => m.garmentType).join(', '), tr)}`,
+                      `Mehfooz naap: ${translateGarmentList(customer.measurements?.map((m) => m.garmentType).join(', '), tr)}`
+                    )
+                  : tr('No measurements saved yet for this client.', 'اس کسٹمر کا ناپ ابھی محفوظ نہیں کیا گیا۔', 'Is customer ka naap abhi mehfooz nahi kiya gaya.')}
               </p>
             </div>
             <button
               onClick={() => setActiveTab('measurements')}
               className="px-4 py-2 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold hover:bg-[#071529] transition-colors self-start sm:self-auto shrink-0 cursor-pointer"
             >
-              {hasMeasurements ? (isUrdu ? 'ناپ دیکھیں' : 'View Measurements') : (isUrdu ? 'ناپ درج کریں' : 'Add Measurements')}
+              {hasMeasurements
+                ? tr('View Measurements', 'ناپ دیکھیں', 'Naap Dekhein')
+                : tr('Add Measurements', 'ناپ درج کریں', 'Naap Darj Karein')}
             </button>
           </div>
 
@@ -460,21 +482,29 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2 font-bold text-sm text-[#172033]">
                 <Users className="w-4 h-4 text-[#075B3A]" />
-                <span>Family & Household Profiles</span>
+                <span>{tr('Family & Household Profiles', 'فیملی اور گھرانے کے ناپ', 'Family aur Gharane Ke Profiles')}</span>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-[#075B3A]/10 text-[#075B3A] font-semibold">
-                  {savedFamilyProfiles.length + 1} Profiles (Self + {savedFamilyProfiles.length} Relatives)
+                  {tr(
+                    `${savedFamilyProfiles.length + 1} Profiles (Self + ${savedFamilyProfiles.length} Relatives)`,
+                    `${savedFamilyProfiles.length + 1} پروفائلز (خود + ${savedFamilyProfiles.length} فیملی ممبران)`,
+                    `${savedFamilyProfiles.length + 1} Profiles (Khud + ${savedFamilyProfiles.length} Family Members)`
+                  )}
                 </span>
               </div>
               <button
                 onClick={() => setActiveTab('measurements')}
                 className="text-xs font-semibold text-[#075B3A] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
-                + Add / Manage Family Measurements
+                {tr('+ Add / Manage Family Measurements', '+ فیملی ناپ شامل یا تبدیل کریں', '+ Family Naap Shamil / Edit Karein')}
               </button>
             </div>
 
             <p className="text-xs text-slate-500">
-              Save separate tailoring measurements for sons, brothers, fathers, and family members under one customer account.
+              {tr(
+                'Save separate tailoring measurements for sons, brothers, fathers, and family members under one customer account.',
+                'ایک ہی کسٹمر کھاتے میں بیٹے، بھائی، والد اور دیگر فیملی ممبران کے الگ ناپ محفوظ کریں۔',
+                'Ek hi customer khate mein bete, bhai, walid aur family members ke alag naap save karein.'
+              )}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-1">
@@ -485,12 +515,17 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                     ★
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate">Self ({customer.name})</p>
-                    <p className="text-[11px] text-emerald-700 font-medium">Primary Account</p>
+                    <p className="text-xs font-bold text-slate-900 truncate">
+                      {tr(`Self (${customer.name})`, `خود (${customer.name})`, `Khud (${customer.name})`)}
+                    </p>
+                    <p className="text-[11px] text-emerald-700 font-medium">
+                      {tr('Primary Account', 'بنیادی اکاؤنٹ', 'Primary Account')}
+                    </p>
                   </div>
                 </div>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-[#075B3A] border border-emerald-200">
-                  {(customer.measurements || []).filter(m => !m.profileName || m.profileName.toLowerCase() === 'self').length} Saved
+                  {(customer.measurements || []).filter(m => !m.profileName || m.profileName.toLowerCase() === 'self').length}{' '}
+                  {tr('Saved', 'محفوظ', 'Mehfooz')}
                 </span>
               </div>
 
@@ -506,19 +541,21 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-slate-900 truncate">
-                        {fam.relation}: {fam.name}
+                        {translateRelation(fam.relation, tr)}: {fam.name}
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        {fam.measurementsCount > 0 ? `${fam.measurementsCount} saved naap` : 'No naap yet'}
+                        {fam.measurementsCount > 0
+                          ? tr(`${fam.measurementsCount} saved measurements`, `${fam.measurementsCount} محفوظ ناپ`, `${fam.measurementsCount} mehfooz naap`)
+                          : tr('No measurements yet', 'ابھی ناپ درج نہیں', 'Abhi naap nahi')}
                       </p>
                     </div>
                   </div>
                   <button
                     onClick={() => onQuickOrder(customer)}
-                    title={`Book Order for ${fam.name}`}
+                    title={tr(`Book Order for ${fam.name}`, `${fam.name} کے لیے آرڈر بنائیں`, `${fam.name} ke liye order banayein`)}
                     className="text-[11px] font-semibold text-[#F97316] hover:text-[#EA580C] px-2 py-1 rounded-lg hover:bg-orange-50 transition-colors cursor-pointer shrink-0"
                   >
-                    Order
+                    {tr('Order', 'آرڈر', 'Order')}
                   </button>
                 </div>
               ))}
@@ -539,7 +576,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
         />
       )}
 
-      {/* SUB-TAB 3: BASIC CUSTOMER NOTES (INTACT) */}
+      {/* SUB-TAB 3: BASIC CUSTOMER NOTES */}
       {activeTab === 'notes' && (
         <div className="bg-white rounded-2xl border border-slate-200/80 p-6 sm:p-8 shadow-xs space-y-6">
           <div className="flex items-center justify-between">
@@ -549,15 +586,19 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
               </div>
               <div>
                 <h2 className="text-lg font-bold text-[#172033] font-sans">
-                  Tailoring & Client Notes
+                  {tr('Tailoring & Client Notes', 'سلائی اور کسٹمر نوٹس', 'Silai aur Customer Notes')}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Fitting preferences, garment instructions, fabric requests, and styling notes
+                  {tr(
+                    'Fitting preferences, garment instructions, fabric requests, and styling notes',
+                    'فٹنگ کی پسند، سلائی کی ہدایات، کپڑے کی فرمائش اور ڈیزائن نوٹس',
+                    'Fitting ki pasand, silai ki hidayat, kapre aur design notes'
+                  )}
                 </p>
               </div>
             </div>
             <span className="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold">
-              {customer.notes.length} {customer.notes.length === 1 ? 'Note' : 'Notes'}
+              {customer.notes.length} {customer.notes.length === 1 ? tr('Note', 'نوٹ', 'Note') : tr('Notes', 'نوٹس', 'Notes')}
             </span>
           </div>
 
@@ -569,14 +610,18 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                 rows={3}
                 value={newNoteText}
                 onChange={(e) => setNewNoteText(e.target.value)}
-                placeholder="Add fitting note, style preference, or tailoring reminder..."
+                placeholder={tr(
+                  'Add fitting note, style preference, or tailoring reminder...',
+                  'فٹنگ نوٹ، سٹائل یا سلائی کی ہدایت لکھیں...',
+                  'Fitting note, style ya silai ki hidayat likhein...'
+                )}
                 className="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100/50 focus:bg-white border border-slate-200 rounded-xl text-sm text-[#172033] placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#075B3A]/20 focus:border-[#075B3A] transition-all resize-none"
               />
             </div>
 
             {/* Quick suggestions chips */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-slate-400 font-medium">Quick add:</span>
+              <span className="text-xs text-slate-400 font-medium">{tr('Quick add:', 'فوری منتخب کریں:', 'Fauri shamil karein:')}</span>
               {noteSuggestions.map((suggestion) => (
                 <button
                   key={suggestion}
@@ -597,7 +642,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold transition-all active:scale-98"
               >
                 <Plus className="w-4 h-4" />
-                <span>Save Customer Note</span>
+                <span>{tr('Save Customer Note', 'نوٹ محفوظ کریں', 'Note Save Karein')}</span>
               </button>
             </div>
           </form>
@@ -616,7 +661,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                     </p>
                     <div className="flex items-center gap-2 text-xs text-slate-400">
                       <Clock className="w-3.5 h-3.5" />
-                      <span>
+                      <span dir="ltr">
                         {new Date(note.createdAt).toLocaleDateString(undefined, {
                           year: 'numeric',
                           month: 'short',
@@ -631,7 +676,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                   <button
                     onClick={() => onDeleteNote(customer.id, note.id)}
                     className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                    title="Delete note"
+                    title={tr('Delete note', 'نوٹ حذف کریں', 'Note delete karein')}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -640,9 +685,13 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
             ) : (
               <div className="p-8 text-center bg-slate-50/60 rounded-xl border border-dashed border-slate-200">
                 <StickyNote className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                <p className="text-sm text-slate-500 font-medium">No notes recorded yet</p>
+                <p className="text-sm text-slate-500 font-medium">{tr('No notes recorded yet', 'ابھی کوئی نوٹ درج نہیں ہوا', 'Abhi koi note darj nahi hua')}</p>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Record custom sizing preferences, fabric favorites, or fitting instructions above.
+                  {tr(
+                    'Record custom sizing preferences, fabric favorites, or fitting instructions above.',
+                    'اوپر خانے میں کسٹمر کی فٹنگ یا سلائی کی ہدایات درج کریں۔',
+                    'Oopar khane mein customer ki fitting ya silai ki hidayat likhein.'
+                  )}
                 </p>
               </div>
             )}
@@ -655,22 +704,28 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 lg:p-8 shadow-xs space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-[#172033] font-sans">Order History</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Complete order details, dates, status and payment records for {customer.name}.</p>
+              <h2 className="text-lg font-bold text-[#172033] font-sans">{t('cust.orderHistory', 'Order History')}</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {tr(
+                  `Complete order details, dates, status and payment records for ${customer.name}.`,
+                  `${customer.name} کے تمام آرڈرز، تاریخیں، صورتحال اور ادائیگیوں کا مکمل ریکارڈ۔`,
+                  `${customer.name} ke tamam orders, tareekhein, status aur payments ka mukammal record.`
+                )}
+              </p>
             </div>
             <button
               onClick={() => onQuickOrder(customer)}
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs sm:text-sm font-semibold shadow-xs hover:shadow-md transition-all active:scale-98 cursor-pointer self-start sm:self-auto"
             >
               <Scissors className="w-4 h-4" />
-              <span>New Order</span>
+              <span>{t('orders.newOrder', 'New Order')}</span>
             </button>
           </div>
 
           {customerOrders.length === 0 ? (
             <div className="p-10 text-center rounded-xl bg-slate-50 border border-dashed border-slate-200">
               <ShoppingBag className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-              <p className="text-sm font-semibold text-slate-600">No orders recorded yet.</p>
+              <p className="text-sm font-semibold text-slate-600">{t('dash.noOrders', 'No orders recorded yet.')}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3.5">
@@ -698,14 +753,14 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                         </span>
                         <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
                           <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{order.date || '—'}</span>
+                          <span dir="ltr">{order.date || '—'}</span>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                         {order.dueDate && (
                           <span className="text-[11px] text-slate-600 font-semibold bg-slate-100 px-2.5 py-1 rounded-lg hidden sm:inline-block">
-                            Due: {order.dueDate}
+                            {t('orders.due', 'Due')}: <span dir="ltr">{order.dueDate}</span>
                           </span>
                         )}
                         {onUpdateOrderStatus ? (
@@ -716,11 +771,11 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                             aria-label={`Order status for ${orderNoDisplay}`}
                           >
                             {(['Pending', 'Cutting', 'In Progress', 'Ready', 'Completed'] as import('../types').OrderStatus[]).map(status => (
-                              <option key={status} value={status}>{status}</option>
+                              <option key={status} value={status}>{translateOrderStatus(status, tr)}</option>
                             ))}
                           </select>
                         ) : (
-                          <span className="inline-flex px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-800">{order.status}</span>
+                          <span className="inline-flex px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-800">{translateOrderStatus(order.status, tr)}</span>
                         )}
                       </div>
                     </div>
@@ -740,7 +795,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                             if (!trimmed) return null;
                             return (
                               <span key={i} className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200/70">
-                                {trimmed}
+                                {translateGarmentList(trimmed, tr)}
                               </span>
                             );
                           })}
@@ -752,33 +807,33 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                           )}
                           {order.dueDate && (
                             <span className="text-[11px] text-slate-600 font-semibold sm:hidden bg-slate-100 px-2 py-0.5 rounded-md">
-                              Due: {order.dueDate}
+                              {t('orders.due', 'Due')}: <span dir="ltr">{order.dueDate}</span>
                             </span>
                           )}
                         </div>
                         <span className="text-[11px] font-bold text-[#075B3A] group-hover:underline flex items-center gap-1 shrink-0">
-                          <Eye className="w-3.5 h-3.5" /> Details
+                          <Eye className="w-3.5 h-3.5" /> {tr('Details', 'تفصیل', 'Tafseel')}
                         </span>
                       </div>
 
                       {/* Financial Amount Bar */}
                       <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
                         <div>
-                          <span className="text-slate-400 text-[10px] uppercase font-bold block">Total Bill</span>
-                          <span className="font-mono font-bold text-slate-900 text-sm">Rs. {Number(order.totalAmount || 0).toLocaleString()}</span>
+                          <span className="text-slate-400 text-[10px] uppercase font-bold block">{t('orders.totalBill', 'Total Bill')}</span>
+                          <span dir="ltr" className="font-mono font-bold text-slate-900 text-sm">Rs. {Number(order.totalAmount || 0).toLocaleString()}</span>
                         </div>
                         <div className="text-right">
                           {balance === 0 ? (
                             <span className="inline-block px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-xs">
-                              Paid in Full
+                              {t('orders.paidInFull', 'Paid in Full')}
                             </span>
                           ) : (
                             <div className="leading-tight">
                               <span className="text-slate-600 text-xs">
-                                Paid: <strong className="text-emerald-700 font-bold">Rs. {paid.toLocaleString()}</strong>
+                                {t('orders.paid', 'Paid')}: <strong dir="ltr" className="text-emerald-700 font-bold">Rs. {paid.toLocaleString()}</strong>
                               </span>
                               <span className="text-rose-700 font-bold block text-xs">
-                                Bal: Rs. {balance.toLocaleString()}
+                                {tr('Bal:', 'بقایا:', 'Baqaya:')} <span dir="ltr">Rs. {balance.toLocaleString()}</span>
                               </span>
                             </div>
                           )}
@@ -795,10 +850,10 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                           setDetailFlipped(false);
                         }}
                         className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-[#075B3A] text-white hover:bg-[#064E31] active:scale-98 transition-all shadow-2xs cursor-pointer whitespace-nowrap"
-                        title="View Details"
+                        title={tr('View Details', 'تفصیل دیکھیں', 'Tafseel Dekhein')}
                       >
                         <Eye className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                        <span>Details</span>
+                        <span>{tr('Details', 'تفصیل', 'Tafseel')}</span>
                       </button>
 
                       <button
@@ -808,20 +863,20 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                           setIsSlipModalOpen(true);
                         }}
                         className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-700 active:scale-98 transition-all shadow-2xs cursor-pointer whitespace-nowrap"
-                        title="Print Order Receipt / Slip"
+                        title={t('action.print', 'Print Slip')}
                       >
                         <Printer className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                        <span>Print Slip</span>
+                        <span>{t('action.print', 'Print Slip')}</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => openWhatsAppLink(customer.mobile, generateStatusWhatsAppMessage(order, customer.name, workshop))}
                         className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 active:scale-98 transition-all shadow-2xs cursor-pointer whitespace-nowrap ${balance > 0 && onOpenPaymentModal ? '' : 'col-span-2 sm:col-span-1'}`}
-                        title={`Send ${order.status} update via WhatsApp`}
+                        title={tr(`Send ${order.status} update via WhatsApp`, 'واٹس ایپ پر اطلاع بھیجیں', 'WhatsApp par update bhejein')}
                       >
                         <MessageCircle className="w-3.5 h-3.5 text-emerald-100 shrink-0" />
-                        <span>WhatsApp</span>
+                        <span>{t('orders.whatsapp', 'WhatsApp')}</span>
                       </button>
 
                       {balance > 0 && onOpenPaymentModal && (
@@ -829,10 +884,10 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                           type="button"
                           onClick={() => onOpenPaymentModal(order.id)}
                           className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold bg-[#EAF7EE] text-[#075B3A] hover:bg-[#d6f0dc] border border-[#075B3A]/30 active:scale-98 transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
-                          title="Record payment for this order"
+                          title={t('dash.recordPayment', 'Record Payment')}
                         >
                           <CreditCard className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
-                          <span>+ Pay</span>
+                          <span>{t('orders.payBtn', '+ Pay')}</span>
                         </button>
                       )}
                     </div>
@@ -852,13 +907,19 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
               <div>
                 <h2 className="text-lg font-bold text-[#172033] font-sans flex items-center gap-2">
                   <CreditCard className="w-5 h-5 text-[#075B3A]" />
-                  <span>Payment History</span>
+                  <span>{tr('Payment History', 'ادائیگیوں کا ریکارڈ', 'Payments Ki History')}</span>
                 </h2>
-                <p className="text-sm text-slate-500 mt-1">All payments received from {customer.name}, with date, order and payment method.</p>
+                <p className="text-sm text-slate-500 mt-1">
+                  {tr(
+                    `All payments received from ${customer.name}, with date, order and payment method.`,
+                    `${customer.name} سے موصول ہونے والی تمام ادائیگیاں، تاریخ، آرڈر اور ادائیگی کے طریقے سمیت۔`,
+                    `${customer.name} se wasool shuda tamam payments, tareekh, order aur payment method ke sath.`
+                  )}
+                </p>
               </div>
               <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
-                <div className="text-[10px] uppercase font-bold text-emerald-700">Total Paid</div>
-                <div className="text-lg font-bold text-[#075B3A]">Rs. {totalPaid.toLocaleString()}</div>
+                <div className="text-[10px] uppercase font-bold text-emerald-700">{tr('Total Paid', 'کل ادا شدہ', 'Kul Ada Shuda')}</div>
+                <div dir="ltr" className="text-lg font-bold text-[#075B3A]">Rs. {totalPaid.toLocaleString()}</div>
               </div>
             </div>
           </div>
@@ -866,7 +927,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
           {paidCustomerPayments.length === 0 ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
               <CreditCard className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-              <p className="font-semibold">No payments recorded yet.</p>
+              <p className="font-semibold">{tr('No payments recorded yet.', 'ابھی کوئی ادائیگی درج نہیں ہوئی۔', 'Abhi koi payment darj nahi hui.')}</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -877,23 +938,26 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                     <div className="p-5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-3 flex-wrap">
-                          <span className="font-mono font-bold text-[#075B3A]">{p.paymentNumber ? `PAY-${String(p.paymentNumber).padStart(3, '0')}` : 'Payment'}</span>
-                          <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">{p.status === 'Settled' || p.status === 'Paid' ? 'Paid' : p.status}</span>
+                          <span className="font-mono font-bold text-[#075B3A]">{p.paymentNumber ? `PAY-${String(p.paymentNumber).padStart(3, '0')}` : tr('Payment', 'ادائیگی', 'Payment')}</span>
+                          <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold">{p.status === 'Settled' || p.status === 'Paid' ? t('orders.paid', 'Paid') : p.status}</span>
                         </div>
-                        <p className="text-xs text-slate-500 mt-1">Payment received on <span className="font-semibold text-slate-700">{p.date || '—'}</span></p>
+                        <p className="text-xs text-slate-500 mt-1">
+                          {tr('Payment received on', 'ادائیگی موصول ہوئی:', 'Payment wasool hui:')}{' '}
+                          <span dir="ltr" className="font-semibold text-slate-700">{p.date || '—'}</span>
+                        </p>
                       </div>
                       <div className="text-left sm:text-right">
-                        <div className="text-xs text-slate-500">Amount Received</div>
-                        <div className="text-xl font-bold font-mono text-[#075B3A]">Rs. {Number(p.amount || 0).toLocaleString()}</div>
+                        <div className="text-xs text-slate-500">{tr('Amount Received', 'وصول شدہ رقم', 'Wasool Shuda Raqam')}</div>
+                        <div dir="ltr" className="text-xl font-bold font-mono text-[#075B3A]">Rs. {Number(p.amount || 0).toLocaleString()}</div>
                       </div>
                     </div>
                     <div className="p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-                      <div className="p-3 rounded-xl border border-slate-100 bg-white"><span className="text-xs text-slate-500 block">Order No.</span><span className="font-mono font-bold text-slate-900">{linkedOrder?.id || p.orderNumber || linkedOrder?.orderNumber ? formatOrderCode(linkedOrder?.orderNumber || p.orderNumber || linkedOrder?.id) : '—'}</span></div>
-                      <div className="p-3 rounded-xl border border-slate-100 bg-white"><span className="text-xs text-slate-500 block">Payment Method</span><span className="font-semibold text-slate-900">{p.method}</span></div>
-                      <div className="p-3 rounded-xl border border-slate-100 bg-white"><span className="text-xs text-slate-500 block">Payment Date</span><span className="font-semibold text-slate-900">{p.date || '—'}</span></div>
-                      {p.note && <div className="sm:col-span-3 p-3 rounded-xl border border-slate-100 bg-white"><span className="text-xs text-slate-500 block">Note</span><span className="text-slate-700">{p.note}</span></div>}
+                      <div className="p-3 rounded-xl border border-slate-100 bg-white"><span className="text-xs text-slate-500 block">{t('orders.orderNumber', 'Order No.')}</span><span dir="ltr" className="font-mono font-bold text-slate-900">{linkedOrder?.id || p.orderNumber || linkedOrder?.orderNumber ? formatOrderCode(linkedOrder?.orderNumber || p.orderNumber || linkedOrder?.id) : '—'}</span></div>
+                      <div className="p-3 rounded-xl border border-slate-100 bg-white"><span className="text-xs text-slate-500 block">{t('payments.method', 'Payment Method')}</span><span className="font-semibold text-slate-900">{translatePaymentMethod(p.method, tr)}</span></div>
+                      <div className="p-3 rounded-xl border border-slate-100 bg-white"><span className="text-xs text-slate-500 block">{t('payments.dateTime', 'Payment Date')}</span><span dir="ltr" className="font-semibold text-slate-900">{p.date || '—'}</span></div>
+                      {p.note && <div className="sm:col-span-3 p-3 rounded-xl border border-slate-100 bg-white"><span className="text-xs text-slate-500 block">{t('payments.remarks', 'Note')}</span><span className="text-slate-700">{p.note}</span></div>}
                     </div>
-                    {onDeletePayment && <div className="px-5 pb-4 flex justify-end"><button onClick={() => onDeletePayment(p.id)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-700"><Trash2 className="w-3.5 h-3.5" />Delete Payment</button></div>}
+                    {onDeletePayment && <div className="px-5 pb-4 flex justify-end"><button onClick={() => onDeletePayment(p.id)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-700"><Trash2 className="w-3.5 h-3.5" />{tr('Delete Payment', 'ادائیگی حذف کریں', 'Payment Delete Karein')}</button></div>}
                   </div>
                 );
               })}
@@ -908,18 +972,66 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
           <div>
             <h2 className="text-lg font-bold text-[#172033] font-sans flex items-center gap-2">
               <HistoryIcon className="w-5 h-5 text-[#075B3A]" />
-              <span>Customer History</span>
+              <span>{tr('Customer History', 'کسٹمر ہسٹری', 'Customer History')}</span>
             </h2>
-            <p className="text-sm text-slate-500 mt-1">A simple timeline of the customer account, orders, payments, measurements and notes.</p>
+            <p className="text-sm text-slate-500 mt-1">
+              {tr(
+                'A simple timeline of the customer account, orders, payments, measurements and notes.',
+                'کسٹمر کے اکاؤنٹ، آرڈرز، ادائیگیوں، ناپ اور نوٹس کی مکمل تاریخ۔',
+                'Customer account, orders, payments, naap aur notes ki mukammal timeline.'
+              )}
+            </p>
           </div>
           <div className="space-y-3">
             {[
-              { type: 'Account Created', date: customer.createdAt, detail: `Customer account created for ${customer.name}.`, icon: User },
-              ...customerOrders.map((o) => ({ type: `Order ${formatOrderCode(o.orderNumber || o.id)}`, date: o.date, detail: `${o.garment || 'Garment'} order created · ${o.status} · Total Rs. ${Number(o.totalAmount || 0).toLocaleString()}.`, icon: ShoppingBag })),
-              ...customerPayments.map((p) => ({ type: p.paymentNumber ? `Payment PAY-${String(p.paymentNumber).padStart(3, '0')}` : 'Payment Received', date: p.date, detail: `Rs. ${Number(p.amount || 0).toLocaleString()} received via ${p.method}${p.orderNumber ? ` for Order ${formatOrderCode(p.orderNumber)}` : ''}.`, icon: CreditCard })),
-              ...(customer.measurementHistory || customer.measurements || []).map((m) => ({ type: 'Measurement Updated', date: m.updatedAt, detail: `${m.garmentType} measurements saved/updated in ${m.unit}.`, icon: Ruler })),
-              ...customer.notes.map((n) => ({ type: 'Customer Note Added', date: n.createdAt, detail: n.text, icon: StickyNote })),
-              ...(customer.lastVisitDate ? [{ type: 'Last Visit', date: customer.lastVisitDate, detail: 'Latest customer visit recorded.', icon: Calendar }] : []),
+              {
+                type: tr('Account Created', 'اکاؤنٹ بنایا گیا', 'Account Banaya Gaya'),
+                date: customer.createdAt,
+                detail: tr(`Customer account created for ${customer.name}.`, `${customer.name} کا کسٹمر کھاتہ بنایا گیا۔`, `${customer.name} ka customer account banaya gaya.`),
+                icon: User,
+              },
+              ...customerOrders.map((o) => ({
+                type: `${tr('Order', 'آرڈر', 'Order')} ${formatOrderCode(o.orderNumber || o.id)}`,
+                date: o.date,
+                detail: tr(
+                  `${o.garment || 'Garment'} order created · ${o.status} · Total Rs. ${Number(o.totalAmount || 0).toLocaleString()}.`,
+                  `${translateGarmentList(o.garment || 'Shalwar Kameez', tr)} آرڈر · ${translateOrderStatus(o.status, tr)} · کل رقم Rs. ${Number(o.totalAmount || 0).toLocaleString()}۔`,
+                  `${translateGarmentList(o.garment || 'Shalwar Kameez', tr)} order · ${translateOrderStatus(o.status, tr)} · Kul Rs. ${Number(o.totalAmount || 0).toLocaleString()}.`
+                ),
+                icon: ShoppingBag,
+              })),
+              ...customerPayments.map((p) => ({
+                type: p.paymentNumber ? `${tr('Payment', 'ادائیگی', 'Payment')} PAY-${String(p.paymentNumber).padStart(3, '0')}` : tr('Payment Received', 'ادائیگی موصول', 'Payment Wasool'),
+                date: p.date,
+                detail: tr(
+                  `Rs. ${Number(p.amount || 0).toLocaleString()} received via ${p.method}${p.orderNumber ? ` for Order ${formatOrderCode(p.orderNumber)}` : ''}.`,
+                  `Rs. ${Number(p.amount || 0).toLocaleString()} (${translatePaymentMethod(p.method, tr)}) موصول ہوئے${p.orderNumber ? ` آرڈر ${formatOrderCode(p.orderNumber)} کے لیے` : ''}۔`,
+                  `Rs. ${Number(p.amount || 0).toLocaleString()} (${translatePaymentMethod(p.method, tr)}) wasool hue${p.orderNumber ? ` Order ${formatOrderCode(p.orderNumber)} ke liye` : ''}.`
+                ),
+                icon: CreditCard,
+              })),
+              ...(customer.measurementHistory || customer.measurements || []).map((m) => ({
+                type: tr('Measurement Updated', 'ناپ اپڈیٹ ہوا', 'Naap Update Hua'),
+                date: m.updatedAt,
+                detail: tr(
+                  `${m.garmentType} measurements saved/updated in ${m.unit}.`,
+                  `${translateGarmentList(m.garmentType, tr)} کا ناپ (${m.unit === 'CM' ? 'سینٹی میٹر' : 'انچ'}) میں محفوظ/اپڈیٹ ہوا۔`,
+                  `${translateGarmentList(m.garmentType, tr)} ka naap (${m.unit}) save/update hua.`
+                ),
+                icon: Ruler,
+              })),
+              ...customer.notes.map((n) => ({
+                type: tr('Customer Note Added', 'کسٹمر نوٹ شامل', 'Customer Note Shamil'),
+                date: n.createdAt,
+                detail: n.text,
+                icon: StickyNote,
+              })),
+              ...(customer.lastVisitDate ? [{
+                type: tr('Last Visit', 'آخری آمد', 'Aakhri Aamad'),
+                date: customer.lastVisitDate,
+                detail: tr('Latest customer visit recorded.', 'کسٹمر کی آخری آمد درج ہوئی۔', 'Customer ki aakhri aamad darj hui.'),
+                icon: Calendar,
+              }] : []),
             ].sort((a, b) => new Date(b.date || '').getTime() - new Date(a.date || '').getTime()).map((event, index) => {
               const Icon = event.icon;
               return (
@@ -928,7 +1040,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
                       <strong className="text-sm text-slate-900">{event.type}</strong>
-                      <span className="font-mono text-xs text-slate-500">{event.date ? new Date(event.date).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}</span>
+                      <span dir="ltr" className="font-mono text-xs text-slate-500">{event.date ? new Date(event.date).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'}</span>
                     </div>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">{event.detail}</p>
                   </div>
@@ -950,15 +1062,15 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
                 <div className="flex items-center justify-between sm:justify-start gap-3">
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-white/80 font-bold">Order Details</p>
-                    <h2 className="text-lg font-bold text-white">Order DZ-{String(selectedOrderForDetail.orderNumber ?? '—').padStart(3, '0')}</h2>
+                    <p className="text-[10px] uppercase tracking-wider text-white/80 font-bold">{tr('Order Details', 'آرڈر کی تفصیل', 'Order Ki Tafseel')}</p>
+                    <h2 className="text-lg font-bold text-white">{tr('Order', 'آرڈر', 'Order')} {formatOrderCode(selectedOrderForDetail.orderNumber || selectedOrderForDetail.id)}</h2>
                   </div>
                   <button 
                     type="button" 
                     onClick={() => setSelectedOrderForDetail(null)} 
                     className="sm:hidden px-3 py-1.5 rounded-lg bg-white/20 text-white text-xs font-bold shadow-sm cursor-pointer hover:bg-white/30 active:scale-95"
                   >
-                    Close
+                    {t('action.close', 'Close')}
                   </button>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -971,7 +1083,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                     className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold shadow-sm hover:bg-slate-700 active:scale-95 cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5 text-amber-300" />
-                    <span>Print Slip</span>
+                    <span>{t('action.print', 'Print Slip')}</span>
                   </button>
                   <button 
                     type="button" 
@@ -979,14 +1091,14 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                     className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#075B3A] text-white text-xs font-bold shadow-sm hover:bg-[#064E31] active:scale-95 cursor-pointer"
                   >
                     <MessageCircle className="w-3.5 h-3.5 text-amber-300" />
-                    <span>WhatsApp</span>
+                    <span>{t('orders.whatsapp', 'WhatsApp')}</span>
                   </button>
                   <button 
                     type="button" 
                     onClick={() => setSelectedOrderForDetail(null)} 
                     className="hidden sm:inline-block px-3 py-2 rounded-xl bg-white text-slate-800 text-xs font-bold shadow-sm cursor-pointer hover:bg-slate-100 active:scale-95"
                   >
-                    Close
+                    {t('action.close', 'Close')}
                   </button>
                 </div>
               </div>
@@ -999,7 +1111,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                   aria-label={detailFlipped ? 'Show full order details' : 'Show payment and status summary'}
                   onClick={flipDetailCard}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipDetailCard(); } }}
-                  className="relative w-full h-full text-left focus:outline-none cursor-pointer select-none overflow-hidden"
+                  className="relative w-full h-full text-start focus:outline-none cursor-pointer select-none overflow-hidden"
                   style={{
                     transform: detailAnimating ? 'rotateY(90deg)' : 'rotateY(0deg)',
                     WebkitTransform: detailAnimating ? 'rotateY(90deg)' : 'rotateY(0deg)',
@@ -1010,81 +1122,87 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                 >
                   {detailFlipped ? (
                     <div className="w-full h-full bg-[#073B28] text-white rounded-2xl border-2 border-[#075B3A] shadow-2xl p-5 sm:p-7 overflow-auto">
-                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">Complete Order Summary</p>
+                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">{tr('Complete Order Summary', 'آرڈر کا مکمل خلاصہ', 'Order Ka Mukammal Khulasa')}</p>
                       <div className="mt-2 flex items-center justify-between gap-3 border-b border-white/15 pb-4">
-                        <p className="text-2xl font-black font-mono">{formatOrderCode(selectedOrderForDetail.orderNumber || selectedOrderForDetail.id)}</p>
-                        <span className="px-3 py-1.5 rounded-lg bg-white/10 text-xs font-bold">{selectedOrderForDetail.status}</span>
+                        <p dir="ltr" className="text-2xl font-black font-mono">{formatOrderCode(selectedOrderForDetail.orderNumber || selectedOrderForDetail.id)}</p>
+                        <span className="px-3 py-1.5 rounded-lg bg-white/10 text-xs font-bold">{translateOrderStatus(selectedOrderForDetail.status, tr)}</span>
                       </div>
                       <div className="grid sm:grid-cols-3 gap-3 mt-5">
                         <div className="rounded-xl bg-white/10 border border-white/10 p-4">
-                          <p className="text-[10px] uppercase font-bold text-emerald-200/70">Total</p>
-                          <p className="font-black text-lg mt-1">Rs. {Number(selectedOrderForDetail.totalAmount || 0).toLocaleString()}</p>
+                          <p className="text-[10px] uppercase font-bold text-emerald-200/70">{t('orders.total', 'Total')}</p>
+                          <p dir="ltr" className="font-black text-lg mt-1">Rs. {Number(selectedOrderForDetail.totalAmount || 0).toLocaleString()}</p>
                         </div>
                         <div className="rounded-xl bg-white/10 border border-white/10 p-4">
-                          <p className="text-[10px] uppercase font-bold text-emerald-200/70">Paid</p>
-                          <p className="font-black text-lg mt-1">Rs. {Number(selectedOrderForDetail.paidAmount || 0).toLocaleString()}</p>
+                          <p className="text-[10px] uppercase font-bold text-emerald-200/70">{t('orders.paid', 'Paid')}</p>
+                          <p dir="ltr" className="font-black text-lg mt-1">Rs. {Number(selectedOrderForDetail.paidAmount || 0).toLocaleString()}</p>
                         </div>
                         <div className="rounded-xl bg-white/10 border border-white/10 p-4">
-                          <p className="text-[10px] uppercase font-bold text-emerald-200/70">Balance</p>
-                          <p className="font-black text-lg mt-1">Rs. {Math.max(0, Number(selectedOrderForDetail.totalAmount || 0) - Number(selectedOrderForDetail.paidAmount || 0)).toLocaleString()}</p>
+                          <p className="text-[10px] uppercase font-bold text-emerald-200/70">{t('orders.balance', 'Balance')}</p>
+                          <p dir="ltr" className="font-black text-lg mt-1">Rs. {Math.max(0, Number(selectedOrderForDetail.totalAmount || 0) - Number(selectedOrderForDetail.paidAmount || 0)).toLocaleString()}</p>
                         </div>
                       </div>
                       <div className="mt-4 rounded-xl bg-white/10 border border-white/10 p-4">
-                        <p className="text-[10px] uppercase font-bold text-emerald-200/70">Customer</p>
+                        <p className="text-[10px] uppercase font-bold text-emerald-200/70">{t('orders.customer', 'Customer')}</p>
                         <p className="font-bold mt-1">{selectedOrderForDetail.customerName || customer.name}</p>
-                        <p className="text-xs text-emerald-100/70 font-mono mt-1">{selectedOrderForDetail.mobile || customer.mobile || '—'}</p>
+                        <p dir="ltr" className="text-xs text-emerald-100/70 font-mono mt-1">{selectedOrderForDetail.mobile || customer.mobile || '—'}</p>
                       </div>
                       <div className="mt-4 rounded-xl bg-white/10 border border-white/10 p-4">
-                        <p className="text-[10px] uppercase font-bold text-emerald-200/70">Work</p>
-                        <p className="font-bold mt-1">{selectedOrderForDetail.garment || '—'} · {selectedOrderForDetail.fabric || '—'}</p>
-                        <p className="text-xs text-emerald-100/70 mt-1">Due {selectedOrderForDetail.dueDate || '—'} · Priority {selectedOrderForDetail.priority || 'Normal'}</p>
+                        <p className="text-[10px] uppercase font-bold text-emerald-200/70">{tr('Work', 'کام کی تفصیل', 'Kaam')}</p>
+                        <p className="font-bold mt-1">{translateGarmentList(selectedOrderForDetail.garment, tr) || '—'} · {selectedOrderForDetail.fabric || '—'}</p>
+                        <p className="text-xs text-emerald-100/70 mt-1">
+                          {t('orders.due', 'Due')} <span dir="ltr">{selectedOrderForDetail.dueDate || '—'}</span> · {tr('Priority', 'ترجیح', 'Tarjeeh')}: {translateOrderPriority(selectedOrderForDetail.priority, tr)}
+                        </p>
                       </div>
-                      <p className="text-center text-xs font-bold text-emerald-100/80 mt-6 pointer-events-none">Click card to return to full order details</p>
+                      <p className="text-center text-xs font-bold text-emerald-100/80 mt-6 pointer-events-none">
+                        {tr('Click card to return to full order details', 'مکمل تفصیل پر واپس جانے کے لیے کلک کریں', 'Mukammal tafseel par wapas jane ke liye click karein')}
+                      </p>
                     </div>
                   ) : (
                     <div className="w-full h-full bg-white rounded-2xl border-2 border-slate-200 shadow-2xl p-5 sm:p-7 overflow-auto">
                       <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
                         <div>
-                          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Order Number</p>
-                          <p className="text-3xl font-black font-mono text-[#075B3A] mt-1">{formatOrderCode(selectedOrderForDetail.orderNumber || selectedOrderForDetail.id)}</p>
+                          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{t('orders.orderNumber', 'Order Number')}</p>
+                          <p dir="ltr" className="text-3xl font-black font-mono text-[#075B3A] mt-1">{formatOrderCode(selectedOrderForDetail.orderNumber || selectedOrderForDetail.id)}</p>
                         </div>
-                        <span className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold">{selectedOrderForDetail.status}</span>
+                        <span className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-800 text-xs font-bold">{translateOrderStatus(selectedOrderForDetail.status, tr)}</span>
                       </div>
                       <div className="grid sm:grid-cols-2 gap-3 mt-5">
                         <div className="rounded-xl border border-slate-200 p-4">
-                          <p className="text-[10px] uppercase font-bold text-slate-500">Customer</p>
+                          <p className="text-[10px] uppercase font-bold text-slate-500">{t('orders.customer', 'Customer')}</p>
                           <p className="font-bold text-slate-900 mt-1">{selectedOrderForDetail.customerName || customer.name}</p>
-                          <p className="text-xs text-slate-500 font-mono mt-1">{selectedOrderForDetail.mobile || customer.mobile || '—'}</p>
+                          <p dir="ltr" className="text-xs text-slate-500 font-mono mt-1">{selectedOrderForDetail.mobile || customer.mobile || '—'}</p>
                         </div>
                         <div className="rounded-xl border border-slate-200 p-4">
-                          <p className="text-[10px] uppercase font-bold text-slate-500">Garment / Fabric</p>
-                          <p className="font-bold text-slate-900 mt-1">{selectedOrderForDetail.garment || '—'}</p>
+                          <p className="text-[10px] uppercase font-bold text-slate-500">{t('orders.item', 'Garment / Fabric')}</p>
+                          <p className="font-bold text-slate-900 mt-1">{translateGarmentList(selectedOrderForDetail.garment, tr) || '—'}</p>
                           <p className="text-xs text-slate-500 mt-1">{selectedOrderForDetail.fabric || '—'}</p>
                         </div>
                         <div className="rounded-xl border border-slate-200 p-4">
-                          <p className="text-[10px] uppercase font-bold text-slate-500">Order Date</p>
-                          <p className="font-bold text-slate-900 mt-1">{selectedOrderForDetail.date || '—'}</p>
+                          <p className="text-[10px] uppercase font-bold text-slate-500">{tr('Order Date', 'آرڈر کی تاریخ', 'Order Date')}</p>
+                          <p dir="ltr" className="font-bold text-slate-900 mt-1">{selectedOrderForDetail.date || '—'}</p>
                         </div>
                         <div className="rounded-xl border border-slate-200 p-4">
-                          <p className="text-[10px] uppercase font-bold text-slate-500">Delivery Due</p>
-                          <p className="font-bold text-slate-900 mt-1">{selectedOrderForDetail.dueDate || '—'}</p>
+                          <p className="text-[10px] uppercase font-bold text-slate-500">{t('orders.deliveryDate', 'Delivery Due')}</p>
+                          <p dir="ltr" className="font-bold text-slate-900 mt-1">{selectedOrderForDetail.dueDate || '—'}</p>
                         </div>
                         <div className="rounded-xl border border-slate-200 p-4">
-                          <p className="text-[10px] uppercase font-bold text-slate-500">Total Bill</p>
-                          <p className="font-bold text-slate-900 mt-1">Rs. {Number(selectedOrderForDetail.totalAmount || 0).toLocaleString()}</p>
+                          <p className="text-[10px] uppercase font-bold text-slate-500">{t('orders.totalBill', 'Total Bill')}</p>
+                          <p dir="ltr" className="font-bold text-slate-900 mt-1">Rs. {Number(selectedOrderForDetail.totalAmount || 0).toLocaleString()}</p>
                         </div>
                         <div className="rounded-xl border border-slate-200 p-4">
-                          <p className="text-[10px] uppercase font-bold text-slate-500">Paid / Balance</p>
-                          <p className="font-bold text-slate-900 mt-1">Rs. {Number(selectedOrderForDetail.paidAmount || 0).toLocaleString()} / Rs. {Math.max(0, Number(selectedOrderForDetail.totalAmount || 0) - Number(selectedOrderForDetail.paidAmount || 0)).toLocaleString()}</p>
+                          <p className="text-[10px] uppercase font-bold text-slate-500">{tr('Paid / Balance', 'ادا شدہ / بقایا', 'Ada / Baqaya')}</p>
+                          <p dir="ltr" className="font-bold text-slate-900 mt-1">Rs. {Number(selectedOrderForDetail.paidAmount || 0).toLocaleString()} / Rs. {Math.max(0, Number(selectedOrderForDetail.totalAmount || 0) - Number(selectedOrderForDetail.paidAmount || 0)).toLocaleString()}</p>
                         </div>
                       </div>
                       <div className="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-4">
-                        <p className="text-[10px] uppercase font-bold text-slate-500">Priority</p>
-                        <p className="font-bold text-slate-900 mt-1">{selectedOrderForDetail.priority || 'Normal'}</p>
-                        <p className="text-[10px] uppercase font-bold text-slate-500 mt-3">Notes</p>
-                        <p className="text-sm text-slate-700 mt-1 whitespace-pre-wrap">{selectedOrderForDetail.notes || 'No notes added.'}</p>
+                        <p className="text-[10px] uppercase font-bold text-slate-500">{tr('Priority', 'ترجیح', 'Tarjeeh')}</p>
+                        <p className="font-bold text-slate-900 mt-1">{translateOrderPriority(selectedOrderForDetail.priority, tr)}</p>
+                        <p className="text-[10px] uppercase font-bold text-slate-500 mt-3">{t('cust.notes', 'Notes')}</p>
+                        <p className="text-sm text-slate-700 mt-1 whitespace-pre-wrap">{selectedOrderForDetail.notes || tr('No notes added.', 'کوئی نوٹ درج نہیں۔', 'Koi note darj nahi.')}</p>
                       </div>
-                      <p className="text-center text-xs font-bold text-[#075B3A] mt-5 pointer-events-none">Click card to flip for payment &amp; status summary</p>
+                      <p className="text-center text-xs font-bold text-[#075B3A] mt-5 pointer-events-none">
+                        {tr('Click card to flip for payment & status summary', 'ادائیگی اور سٹیٹس کا خلاصہ دیکھنے کے لیے کلک کریں', 'Payment aur status ka khulasa dekhne ke liye click karein')}
+                      </p>
                     </div>
                   )}
                 </div>

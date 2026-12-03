@@ -55,7 +55,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   orders, 
   payments,
 }) => {
-  const { t, isUrdu } = useLanguage();
+  const { t, tr, isRTL } = useLanguage();
   const [range, setRange] = useState<ReportRange>('monthly');
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedYear, setSelectedYear] = useState(currentYear);
@@ -117,11 +117,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const reportTitle = range === 'monthly'
     ? `${monthNames[selectedMonth]} ${selectedYear}`
     : range === 'annual'
-      ? `${selectedYear} ${isUrdu ? 'سالانہ رپورٹ' : 'Annual Report'}`
-      : isUrdu ? 'مجموعی رپورٹ' : 'All Time Report';
+      ? `${selectedYear} ${tr('Annual Report', 'سالانہ رپورٹ', 'Salana Report')}`
+      : tr('All Time Report', 'مجموعی رپورٹ', 'Mukammal Report');
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-6 animate-in fade-in duration-200">
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
         <div>
           <h1 className="text-lg sm:text-xl font-bold text-slate-900 font-sans">{t('reports.title', 'Business Reports & Analytics')}</h1>
@@ -141,10 +141,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 }`}
               >
                 {option === 'monthly'
-                  ? isUrdu ? 'ماہانہ' : 'Monthly'
+                  ? tr('Monthly', 'ماہانہ', 'Mahana')
                   : option === 'annual'
-                    ? isUrdu ? 'سالانہ' : 'Annual'
-                    : isUrdu ? 'تمام' : 'All Time'}
+                    ? tr('Annual', 'سالانہ', 'Salana')
+                    : tr('All Time', 'تمام', 'Tamam')}
               </button>
             ))}
           </div>
@@ -222,10 +222,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {range === 'annual' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
           <div className="p-4 border-b border-slate-200">
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 font-sans">{isUrdu ? 'ماہانہ تفصیل' : 'Monthly Breakdown'} ({selectedYear})</h2>
+            <h2 className="text-sm sm:text-base font-bold text-slate-900 font-sans">{tr('Monthly Breakdown', 'ماہانہ تفصیل', 'Mahana Tafseel')} ({selectedYear})</h2>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm">
+            <table className="w-full text-start text-xs sm:text-sm">
               <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 uppercase tracking-wider text-xs">
                 <tr>
                   <th className="py-3 px-4">{t('reports.month', 'Month')}</th>

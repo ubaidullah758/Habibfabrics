@@ -78,6 +78,8 @@ import {
   saveCachedPayments
 } from './utils/inventoryCache';
 import { getPakistaniCoreNumber } from './utils/pakistanPhone';
+import { useLanguage } from './context/LanguageContext';
+import { translateOrderStatus, translateGarmentList } from './utils/i18nHelpers';
 
 const deduplicateCustomerList = (list: Customer[]): { unique: Customer[]; duplicateIds: string[] } => {
   const seenIds = new Set<string>();
@@ -115,6 +117,7 @@ const deduplicateOrderList = (list: TailoringOrder[]): { unique: TailoringOrder[
 };
 
 export default function App() {
+  const { tr } = useLanguage();
   // Synchronous session restore (Instant 0ms launch from local cache)
   const initialSession = React.useMemo(() => {
     try {
@@ -1539,7 +1542,7 @@ export default function App() {
 
       if (customerToEdit) {
         const saved = await persistCustomer(customerToEdit.id, data);
-        addToast(`Updated details for ${saved.name}`);
+        addToast(tr(`Updated details for ${saved.name}`, `${saved.name} کی تفصیلات اپڈیٹ ہو گئیں`, `${saved.name} ki tafseelat update ho gayin`));
         return;
       }
 
@@ -1609,12 +1612,18 @@ export default function App() {
       const updatedList = [saved, ...customers.filter(c => c.id !== saved.id && c.mobile !== saved.mobile)];
       updateCustomers(updatedList);
       saveCachedCustomers(bizId, updatedList);
-      addToast(!supabase ? `Customer ${saved.name} saved!` : (isOffline ? `Customer ${saved.name} saved offline (Pending Sync)` : `Customer ${saved.name} successfully registered!`));
+      addToast(
+        !supabase
+          ? tr(`Customer ${saved.name} saved!`, `کسٹمر ${saved.name} محفوظ ہو گیا!`, `Customer ${saved.name} save ho gaya!`)
+          : isOffline
+            ? tr(`Customer ${saved.name} saved offline (Pending Sync)`, `کسٹمر ${saved.name} آف لائن محفوظ ہو گیا`, `Customer ${saved.name} offline save ho gaya`)
+            : tr(`Customer ${saved.name} successfully registered!`, `کسٹمر ${saved.name} کامیابی سے رجسٹر ہو گیا!`, `Customer ${saved.name} kamyabi se register ho gaya!`)
+      );
       setSelectedCustomer(saved);
       setActiveTab('customers');
     } catch (error: any) {
       console.error('Customer save failed:', error);
-      addToast(error?.message || 'Unable to save customer', 'error');
+      addToast(error?.message || tr('Unable to save customer', 'کسٹمر محفوظ نہیں ہو سکا', 'Customer save nahi ho saka'), 'error');
     }
   };
 
@@ -1884,13 +1893,14 @@ export default function App() {
         updateCustomers(customers.map(c => c.id === customer.id ? { ...c, orderCount: (c.orderCount || 0) + 1, lastVisitDate: today, notes: [orderNote, ...(c.notes || [])] } : c));
       }
 
-      addToast(`Order HF-${finalOrder.orderNumber ? String(finalOrder.orderNumber).padStart(3, '0') : ''} saved successfully!`, 'success');
+      const orderCodeStr = `HF-${finalOrder.orderNumber ? String(finalOrder.orderNumber).padStart(3, '0') : ''}`;
+      addToast(tr(`Order ${orderCodeStr} saved successfully!`, `آرڈر ${orderCodeStr} کامیابی سے محفوظ ہو گیا!`, `Order ${orderCodeStr} kamyabi se save ho gaya!`), 'success');
       
       // Auto-open Print Slip modal for the newly created order
       setNewOrderSlip({ order: finalOrder, customer });
     } catch (error: any) {
       console.error('Order save failed:', error);
-      addToast(error?.message || 'Unable to save order', 'error');
+      addToast(error?.message || tr('Unable to save order', 'آرڈر محفوظ نہیں ہو سکا', 'Order save nahi ho saka'), 'error');
     }
   };
 
@@ -1963,10 +1973,14 @@ export default function App() {
         return next;
       });
 
-      addToast(`Payment of Rs. ${Number(details.amount).toLocaleString()} recorded successfully!`, 'success');
+      addToast(tr(
+        `Payment of Rs. ${Number(details.amount).toLocaleString()} recorded successfully!`,
+        `Rs. ${Number(details.amount).toLocaleString()} کی ادائیگی کامیابی سے درج ہو گئی!`,
+        `Rs. ${Number(details.amount).toLocaleString()} ki payment kamyabi se darj ho gayi!`
+      ), 'success');
     } catch (error: any) {
       console.error('Payment save failed:', error);
-      addToast(error?.message || 'Unable to record payment', 'error');
+      addToast(error?.message || tr('Unable to record payment', 'ادائیگی درج نہیں ہو سکی', 'Payment darj nahi ho saki'), 'error');
     }
   };
 
@@ -2200,7 +2214,12 @@ export default function App() {
     } : a));
 
     const displayId = targetOrder?.orderNumber;
-    addToast(`Order #${displayId ? String(displayId).padStart(3, '0') : ''} marked as ${status}!`);
+    const statusLabel = translateOrderStatus(status, tr);
+    addToast(tr(
+      `Order #${displayId ? String(displayId).padStart(3, '0') : ''} marked as ${status}!`,
+      `آرڈر #${displayId ? String(displayId).padStart(3, '0') : ''} کا سٹیٹس "${statusLabel}" ہو گیا!`,
+      `Order #${displayId ? String(displayId).padStart(3, '0') : ''} ka status "${statusLabel}" ho gaya!`
+    ));
 
     // 2. Persist to database asynchronously with offline fallback
     try {
@@ -2242,10 +2261,10 @@ export default function App() {
         return nextPayments;
       });
       setAssignments(prev => prev.filter(a => a.orderId !== orderId));
-      addToast('Order removed successfully', 'info');
+      addToast(tr('Order removed successfully', 'آرڈر حذف کر دیا گیا', 'Order delete ho gaya'), 'info');
     } catch (error: any) {
       console.error('Delete order failed:', error);
-      addToast(error?.message || 'Unable to delete order from database', 'error');
+      addToast(error?.message || tr('Unable to delete order from database', 'آرڈر حذف نہیں ہو سکا', 'Order delete nahi ho saka'), 'error');
     }
   };
 
@@ -2276,10 +2295,10 @@ export default function App() {
           return next;
         });
       }
-      addToast('Payment record removed and balance updated', 'info');
+      addToast(tr('Payment record removed and balance updated', 'ادائیگی حذف ہو گئی اور بقایا اپڈیٹ ہو گیا', 'Payment delete ho gayi aur baqaya update ho gaya'), 'info');
     } catch (error: any) {
       console.error('Payment delete failed:', error);
-      addToast(error?.message || 'Unable to remove payment', 'error');
+      addToast(error?.message || tr('Unable to remove payment', 'ادائیگی حذف نہیں ہو سکی', 'Payment delete nahi ho saki'), 'error');
     }
   };
 
@@ -2548,12 +2567,17 @@ export default function App() {
         };
       });
 
-      const profileLabel = targetProfile !== 'Self' ? ` for ${targetProfile}` : '';
-      addToast(`Saved ${garmentType} measurements (${unit})${profileLabel} successfully!`, 'success');
+      const profileLabel = targetProfile !== 'Self' ? ` (${targetProfile})` : '';
+      const garmentLabel = translateGarmentList(garmentType, tr);
+      addToast(tr(
+        `Saved ${garmentType} measurements (${unit})${profileLabel} successfully!`,
+        `${garmentLabel} کا ناپ (${unit === 'CM' ? 'سینٹی میٹر' : 'انچ'})${profileLabel} محفوظ ہو گیا!`,
+        `${garmentLabel} ka naap (${unit})${profileLabel} save ho gaya!`
+      ), 'success');
       return saved;
     } catch (error) {
       console.error('Failed to save measurement:', error);
-      addToast(error instanceof Error ? error.message : 'Could not save measurement', 'error');
+      addToast(error instanceof Error ? error.message : tr('Could not save measurement', 'ناپ محفوظ نہیں ہو سکا', 'Naap save nahi ho saka'), 'error');
     }
   };
 
@@ -2578,15 +2602,21 @@ export default function App() {
 
       updateCustomers(updatedList);
       saveCachedCustomers(bizId, updatedList);
-      addToast('Measurement record removed', 'info');
+      addToast(tr('Measurement record removed', 'ناپ کا ریکارڈ حذف کر دیا گیا', 'Naap ka record delete ho gaya'), 'info');
     } catch (error) {
       console.error('Failed to delete measurement:', error);
-      addToast(error instanceof Error ? error.message : 'Could not remove measurement', 'error');
+      addToast(error instanceof Error ? error.message : tr('Could not remove measurement', 'ناپ حذف نہیں ہو سکا', 'Naap delete nahi ho saka'), 'error');
     }
   };
 
   const handleDeleteCustomer = async (customer: Customer) => {
-    const confirmed = window.confirm(`Delete ${customer.name} and all of their orders, measurements and payment history? This cannot be undone.`);
+    const confirmed = window.confirm(
+      tr(
+        `Delete ${customer.name} and all of their orders, measurements and payment history? This cannot be undone.`,
+        `کیا آپ ${customer.name} اور ان کے تمام آرڈرز، ناپ اور ادائیگیوں کا ریکارڈ حذف کرنا چاہتے ہیں؟ یہ عمل واپس نہیں ہو سکے گا۔`,
+        `Kya aap ${customer.name} aur unke tamam orders, naap aur payments delete karna chahte hain?`
+      )
+    );
     if (!confirmed) return;
     try {
       const bizId = await getEffectiveBusinessId();
@@ -2624,10 +2654,10 @@ export default function App() {
       saveCachedPayments(bizId, nextPayments);
 
       if (selectedCustomer?.id === customer.id) { setSelectedCustomer(null); setActiveTab('customers'); }
-      addToast(`${customer.name} was deleted successfully`, 'info');
+      addToast(tr(`${customer.name} was deleted successfully`, `${customer.name} کا ریکارڈ حذف کر دیا گیا`, `${customer.name} ka record delete ho gaya`), 'info');
     } catch (error: any) {
       console.error('Customer delete failed:', error);
-      addToast(error?.message || 'Unable to delete customer', 'error');
+      addToast(error?.message || tr('Unable to delete customer', 'کسٹمر حذف نہیں ہو سکا', 'Customer delete nahi ho saka'), 'error');
     }
   };
 
@@ -2653,10 +2683,10 @@ export default function App() {
       const customer = customers.find((c) => c.id === customerId);
       if (!customer) return;
       await persistCustomer(customerId, { notes: [newNote, ...customer.notes] });
-      addToast('Client fitting note recorded');
+      addToast(tr('Client fitting note recorded', 'کسٹمر کا نوٹ محفوظ ہو گیا', 'Customer ka note save ho gaya'));
     } catch (error: any) {
       console.error('Note save failed:', error);
-      addToast(error?.message || 'Unable to save note', 'error');
+      addToast(error?.message || tr('Unable to save note', 'نوٹ محفوظ نہیں ہو سکا', 'Note save nahi ho saka'), 'error');
     }
   };
 
@@ -2667,10 +2697,10 @@ export default function App() {
       await persistCustomer(customerId, {
         notes: customer.notes.filter((n) => n.id !== noteId),
       });
-      addToast('Note deleted', 'info');
+      addToast(tr('Note deleted', 'نوٹ حذف کر دیا گیا', 'Note delete ho gaya'), 'info');
     } catch (error: any) {
       console.error('Note delete failed:', error);
-      addToast(error?.message || 'Unable to delete note', 'error');
+      addToast(error?.message || tr('Unable to delete note', 'نوٹ حذف نہیں ہو سکا', 'Note delete nahi ho saka'), 'error');
     }
   };
 
@@ -2863,12 +2893,18 @@ export default function App() {
           onOpenSettings={() => setActiveTab('settings')}
           activeTab={activeTab}
           isRestrictedPosOnly={false}
-          roleLabel={isOwnerOrAdmin ? 'Owner' : isManagerRole ? 'Shop Manager' : 'Staff'}
+          roleLabel={
+            isOwnerOrAdmin
+              ? tr('Owner', 'مالک', 'Owner')
+              : isManagerRole
+                ? tr('Shop Manager', 'شاپ مینیجر', 'Shop Manager')
+                : tr('Staff', 'اسٹاف', 'Staff')
+          }
           onBackToDashboard={() => handleSelectTab('dashboard')}
         />
 
         <main className="flex-1 w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-8 max-w-7xl">
-          <Suspense fallback={<div className="p-12 text-center text-slate-500 font-semibold">Loading HABIB FABRICS workspace…</div>}>
+          <Suspense fallback={<div className="p-12 text-center text-slate-500 font-semibold">{tr('Loading HABIB FABRICS workspace…', 'حبیب فیبرکس ورک اسپیس لوڈ ہو رہا ہے...', 'HABIB FABRICS workspace load ho raha hai...')}</div>}>
           {activeTab === 'admin' && userRole === 'super_admin' ? (
             <SuperAdminView />
           ) : activeTab === 'dashboard' && (

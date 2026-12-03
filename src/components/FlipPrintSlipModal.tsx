@@ -28,6 +28,7 @@ import {
   PrintSlipLanguage 
 } from '../utils/printSettings';
 import { formatCustomerCode, formatOrderCode } from '../utils/idGenerators';
+import { useLanguage } from '../context/LanguageContext';
 
 interface FlipPrintSlipModalProps {
   isOpen: boolean;
@@ -396,8 +397,11 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
   workshop,
   initialSlipType = 'order',
 }) => {
+  const { language: appLanguage, tr } = useLanguage();
   const [format, setFormat] = useState<PrintSlipFormat>(() => loadPrintFormat());
   const [lang, setLang] = useState<PrintSlipLanguage>(() => {
+    if (appLanguage === 'ur') return 'urdu';
+    if (appLanguage === 'en' || appLanguage === 'roman' || appLanguage === 'bilingual') return 'english';
     const l = loadPrintLanguage();
     return l === 'english' ? 'english' : 'urdu';
   });
@@ -412,10 +416,9 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
     if (isOpen) {
       setSlipType(initialSlipType === 'measurement' ? 'measurement' : 'order');
       setFormat(loadPrintFormat());
-      const l = loadPrintLanguage();
-      setLang(l === 'english' ? 'english' : 'urdu');
+      setLang(appLanguage === 'ur' ? 'urdu' : 'english');
     }
-  }, [isOpen, initialSlipType]);
+  }, [isOpen, initialSlipType, appLanguage]);
 
   const toggleFlip = () => {
     if (isFlipping) return;
@@ -856,11 +859,13 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                 type="button"
                 onClick={toggleFlip}
                 className="inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg bg-[#132F54] hover:bg-[#1B3E6E] text-white font-bold text-xs border border-[#C89214]/40 shadow-xs transition active:scale-95 cursor-pointer"
-                title="Flip between Order & Measurement Slip"
+                title={tr('Flip between Order & Measurement Slip', 'آرڈر اور ناپ کی پرچی تبدیل کریں', 'Order aur Naap ki slip badlein')}
               >
                 <RotateCw className={`w-3.5 h-3.5 shrink-0 ${isFlipping ? 'animate-spin' : ''}`} />
                 <span className="truncate">
-                  {slipType === 'order' ? 'Measurement Slip' : 'Order Slip'}
+                  {slipType === 'order'
+                    ? tr('Measurement Slip', 'ناپ کی پرچی', 'Naap Slip')
+                    : tr('Order Slip', 'آرڈر کی پرچی', 'Order Slip')}
                 </span>
               </button>
 
@@ -871,7 +876,7 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs border border-emerald-400/40 shadow-xs transition active:scale-95 cursor-pointer"
               >
                 <Phone className="w-3.5 h-3.5 text-emerald-100 shrink-0" />
-                <span>WhatsApp</span>
+                <span>{tr('WhatsApp', 'واٹس ایپ', 'WhatsApp')}</span>
               </button>
 
               {/* Print Slip Button */}
@@ -881,7 +886,7 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg bg-[#C89214] hover:bg-[#E4B334] text-[#071529] font-bold text-xs border border-[#E4B334]/60 shadow-xs transition active:scale-95 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5 text-[#071529] shrink-0" />
-                <span>Print Slip</span>
+                <span>{tr('Print Slip', 'پرنٹ سلپ', 'Slip Print')}</span>
               </button>
 
               {/* Close Button on Desktop */}

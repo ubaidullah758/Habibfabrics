@@ -18,6 +18,7 @@ import {
 import { Customer, ActiveTab, WorkshopProfile, TailoringOrder, PaymentRecord } from '../types';
 import { DEFAULT_WORKSHOP } from '../data/workshopProfile';
 import { useLanguage } from '../context/LanguageContext';
+import { translateOrderStatus, translateGarmentList } from '../utils/i18nHelpers';
 
 interface DashboardViewProps {
   customers: Customer[];
@@ -44,7 +45,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   payments,
   subscription,
 }) => {
-  const { t, isUrdu } = useLanguage();
+  const { t, tr, isUrdu, isRTL } = useLanguage();
   const [periodFilter, setPeriodFilter] = useState<'today' | 'week' | 'month' | 'all'>(() => {
     try {
       const saved = localStorage.getItem('darzzy_dashboard_period_filter');
@@ -148,10 +149,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     if (periodFilter === 'today') {
       const todayOrders = orders.filter(o => isDateInPeriod(o.date, 'today'));
       const slots = [
-        { label: 'Morning', start: 6, end: 12 },
-        { label: 'Afternoon', start: 12, end: 16 },
-        { label: 'Evening', start: 16, end: 20 },
-        { label: 'Night', start: 20, end: 24 },
+        { label: tr('Morning', 'صبح', 'Subah'), start: 6, end: 12 },
+        { label: tr('Afternoon', 'دوپہر', 'Dopahar'), start: 12, end: 16 },
+        { label: tr('Evening', 'شام', 'Shaam'), start: 16, end: 20 },
+        { label: tr('Night', 'رات', 'Raat'), start: 20, end: 24 },
       ];
       return slots.map(s => {
         const slotOrders = todayOrders.filter(o => {
@@ -170,10 +171,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     if (periodFilter === 'month') {
       const weeks = [
-        { label: 'Wk 1', startDays: 28, endDays: 21 },
-        { label: 'Wk 2', startDays: 21, endDays: 14 },
-        { label: 'Wk 3', startDays: 14, endDays: 7 },
-        { label: 'Wk 4', startDays: 7, endDays: 0 },
+        { label: tr('Wk 1', 'ہفتہ 1', 'Hafta 1'), startDays: 28, endDays: 21 },
+        { label: tr('Wk 2', 'ہفتہ 2', 'Hafta 2'), startDays: 21, endDays: 14 },
+        { label: tr('Wk 3', 'ہفتہ 3', 'Hafta 3'), startDays: 14, endDays: 7 },
+        { label: tr('Wk 4', 'ہفتہ 4', 'Hafta 4'), startDays: 7, endDays: 0 },
       ];
       const now = new Date();
       return weeks.map(w => {
@@ -240,13 +241,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const periodLabel = periodFilter === 'today' ? t('dash.today', 'Today') : periodFilter === 'week' ? t('dash.week', 'Weekly') : periodFilter === 'month' ? t('dash.month', 'Monthly') : t('dash.allTime', 'All Time');
 
   // Recent data is derived from the authenticated business only.
-  const recentCustomersList = customers.slice(0, 5).map((c, index) => ({ index: index + 1, id: c.id, name: c.name, initials: c.name.split(' ').map(x => x[0]).join('').slice(0,2).toUpperCase(), mobile: c.mobile, lastVisit: c.lastVisitDate, orders: c.orderCount, status: 'Active' as const, avatarBg: 'bg-[#0B1F3A] text-white' }));
+  const recentCustomersList = customers.slice(0, 5).map((c, index) => ({ index: index + 1, id: c.id, name: c.name, initials: c.name.split(' ').map(x => x[0]).join('').slice(0,2).toUpperCase(), mobile: c.mobile, lastVisit: c.lastVisitDate, orders: c.orderCount, status: tr('Active', 'فعال', 'Active'), avatarBg: 'bg-[#0B1F3A] text-white' }));
 
-  const recentOrdersList = orders.slice(0, 5).map(order => ({ id: order.orderNumber ? `HF-${String(order.orderNumber).padStart(3,'0')}` : '—', customerName: order.customerName, initials: order.customerName.split(' ').map(x => x[0]).join('').slice(0,2).toUpperCase(), avatarBg: 'bg-[#0B1F3A] text-white', item: order.garment, status: order.status, statusClass: order.status === 'Completed' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-amber-100 text-amber-900 border-amber-300', date: order.date }));
+  const recentOrdersList = orders.slice(0, 5).map(order => ({ id: order.orderNumber ? `HF-${String(order.orderNumber).padStart(3,'0')}` : '—', customerName: order.customerName, initials: order.customerName.split(' ').map(x => x[0]).join('').slice(0,2).toUpperCase(), avatarBg: 'bg-[#0B1F3A] text-white', item: translateGarmentList(order.garment, tr), status: translateOrderStatus(order.status, tr), rawStatus: order.status, statusClass: order.status === 'Completed' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-amber-100 text-amber-900 border-amber-300', date: order.date }));
 
   const todaysActivities = [
-    ...orders.filter(o => o.status === 'Pending').slice(0, 3).map(o => ({ time: o.dueDate || 'Upcoming', title: `${o.customerName} — ${o.garment}`, icon: FileText, iconBg: 'bg-amber-50 text-amber-700' })),
-    ...payments.slice(0, 2).map(p => ({ time: p.date, title: `${isUrdu ? 'وصول شدہ ادائیگی' : 'Payment received'} — ${p.customerName}`, sub: `Rs. ${p.amount.toLocaleString()} · ${p.orderNumber ? `HF-${String(p.orderNumber).padStart(3,'0')}` : 'Order'}`, icon: CreditCard, iconBg: 'bg-emerald-50 text-emerald-700' }))
+    ...orders.filter(o => o.status === 'Pending').slice(0, 3).map(o => ({ time: o.dueDate || tr('Upcoming', 'آنے والا', 'Aane Wala'), title: `${o.customerName} — ${translateGarmentList(o.garment, tr)}`, icon: FileText, iconBg: 'bg-amber-50 text-amber-700' })),
+    ...payments.slice(0, 2).map(p => ({ time: p.date, title: `${tr('Payment received', 'وصول شدہ ادائیگی', 'Payment Wasool')} — ${p.customerName}`, sub: `Rs. ${p.amount.toLocaleString()} · ${p.orderNumber ? `HF-${String(p.orderNumber).padStart(3,'0')}` : tr('Order', 'آرڈر', 'Order')}`, icon: CreditCard, iconBg: 'bg-emerald-50 text-emerald-700' }))
   ].slice(0, 4);
 
   const trimmedShopName = workshop.shopName?.trim();
@@ -254,7 +255,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const welcomeDisplayName = trimmedShopName || trimmedUserName || 'HABIB FABRICS';
 
   return (
-    <div dir={isUrdu ? 'rtl' : 'ltr'} className="space-y-4 animate-in fade-in duration-200">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-4 animate-in fade-in duration-200">
       {/* COMPACT GREETING & WORKSHOP PROFILE SECTION WITH TOP PERIOD FILTER */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-4 py-3 sm:px-5 sm:py-3.5 rounded-xl border border-slate-200/80 shadow-2xs">
         <div className="flex items-center gap-3">
@@ -324,7 +325,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
               <span className="text-[11px] sm:text-xs font-bold text-slate-800 truncate">
-                {periodFilter === 'all' ? t('dash.totalCustomers', 'Total Customers') : `${periodLabel} Customers`}
+                {periodFilter === 'all' ? t('dash.totalCustomers', 'Total Customers') : `${periodLabel} ${tr('Customers', 'کسٹمرز', 'Customers')}`}
               </span>
             </div>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 transition-colors shrink-0 ml-0.5" />
@@ -335,7 +336,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             {periodFilter !== 'all' && (
               <span className="text-[10px] text-slate-400 font-medium truncate">
-                {customers.length} total
+                {customers.length} {tr('total', 'کل', 'kul')}
               </span>
             )}
           </div>
@@ -352,7 +353,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </div>
               <span className="text-[11px] sm:text-xs font-bold text-slate-800 truncate">
-                {periodFilter === 'all' ? t('dash.activeOrders', 'Total Orders') : `${periodLabel} Orders`}
+                {periodFilter === 'all' ? t('dash.activeOrders', 'Total Orders') : `${periodLabel} ${tr('Orders', 'آرڈرز', 'Orders')}`}
               </span>
             </div>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 transition-colors shrink-0 ml-0.5" />
@@ -443,7 +444,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     {/* Tooltip on hover */}
                     {isHovered && (
                       <div className="absolute -top-9 bg-slate-900 text-white text-[10px] px-2 py-1 rounded shadow-lg z-30 font-medium whitespace-nowrap animate-in fade-in duration-150">
-                        {item.day}: {item.completed} Completed, {item.pending} Pending
+                        {item.day}: {item.completed} {t('dash.completed', 'Completed')}, {item.pending} {t('dash.pending', 'Pending')}
                       </div>
                     )}
 
@@ -712,13 +713,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
-                        {c.orders} ord
+                        {c.orders} {tr('ord', 'آرڈر', 'ord')}
                       </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        c.status === 'Active'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-rose-50 text-rose-700 border border-rose-200'
-                      }`}>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         {c.status}
                       </span>
                     </div>
@@ -726,20 +723,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 );
               })}
               {recentCustomersList.length === 0 && (
-                <div className="py-6 text-center text-slate-400 text-xs font-medium">No customers yet</div>
+                <div className="py-6 text-center text-slate-400 text-xs font-medium">{tr('No customers yet', 'ابھی تک کوئی کسٹمر درج نہیں', 'Abhi tak koi customer nahi')}</div>
               )}
             </div>
 
             {/* Tablet & Desktop View: Table */}
             <div className="hidden sm:block overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="text-slate-400 font-semibold border-b border-slate-100">
                     <th className="pb-2.5 px-2.5 font-normal w-6">#</th>
-                    <th className="pb-2.5 px-2.5 font-normal">{isUrdu ? 'نام' : 'Name'}</th>
-                    <th className="pb-2.5 px-2.5 font-normal">{isUrdu ? 'موبائل' : 'Mobile'}</th>
+                    <th className="pb-2.5 px-2.5 font-normal">{tr('Name', 'نام', 'Naam')}</th>
+                    <th className="pb-2.5 px-2.5 font-normal">{tr('Mobile', 'موبائل', 'Mobile')}</th>
                     <th className="pb-2.5 px-2.5 font-normal text-center">{t('cust.orders', 'Orders')}</th>
-                    <th className="pb-2.5 px-2.5 font-normal text-center">{isUrdu ? 'سٹیٹس' : 'Status'}</th>
+                    <th className="pb-2.5 px-2.5 font-normal text-center">{tr('Status', 'سٹیٹس', 'Status')}</th>
                     <th className="pb-2.5 px-2.5 font-normal w-6"></th>
                   </tr>
                 </thead>
@@ -763,18 +760,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             </span>
                           </div>
                         </td>
-                        <td className="py-2.5 px-2.5 font-mono text-slate-600 whitespace-nowrap text-[11px]">
+                        <td dir="ltr" className="py-2.5 px-2.5 font-mono text-slate-600 whitespace-nowrap text-[11px]">
                           {c.mobile || '—'}
                         </td>
                         <td className="py-2.5 px-2.5 text-center font-bold text-slate-800">
                           {c.orders}
                         </td>
                         <td className="py-2.5 px-2.5 text-center">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
-                            c.status === 'Active'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-rose-50 text-rose-700 border border-rose-200'
-                          }`}>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap bg-emerald-50 text-emerald-700 border border-emerald-200">
                             {c.status}
                           </span>
                         </td>
@@ -787,33 +780,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           </button>
 
                           {activeCustomerMenu === c.id && (
-                            <div className="absolute right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 w-36 text-left">
+                            <div className="absolute right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 w-36 text-start">
                               <button
                                 onClick={() => {
                                   if (customerObj) onSelectCustomer(customerObj);
                                   setActiveCustomerMenu(null);
                                 }}
-                                className="w-full px-3 py-1.5 text-left text-xs hover:bg-slate-50 text-slate-700 font-medium"
+                                className="w-full px-3 py-1.5 text-start text-xs hover:bg-slate-50 text-slate-700 font-medium"
                               >
-                                View Profile
+                                {tr('View Profile', 'پروفائل دیکھیں', 'Profile Dekhein')}
                               </button>
                               <button
                                 onClick={() => {
                                   if (customerObj) onQuickOrder(customerObj);
                                   setActiveCustomerMenu(null);
                                 }}
-                                className="w-full px-3 py-1.5 text-left text-xs hover:bg-slate-50 text-orange-600 font-semibold"
+                                className="w-full px-3 py-1.5 text-start text-xs hover:bg-slate-50 text-orange-600 font-semibold"
                               >
-                                New Order
+                                {t('dash.newOrder', 'New Order')}
                               </button>
                               <button
                                 onClick={() => {
                                   onNavigateTab('measurements');
                                   setActiveCustomerMenu(null);
                                 }}
-                                className="w-full px-3 py-1.5 text-left text-xs hover:bg-slate-50 text-emerald-700 font-semibold"
+                                className="w-full px-3 py-1.5 text-start text-xs hover:bg-slate-50 text-emerald-700 font-semibold"
                               >
-                                Measurements
+                                {t('dash.measurements', 'Measurements')}
                               </button>
                             </div>
                           )}
@@ -821,7 +814,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </tr>
                     );
                   })}
-                  {recentCustomersList.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-slate-400">{isUrdu ? 'ابھی تک کوئی کسٹمر درج نہیں' : 'No customers yet'}</td></tr>}
+                  {recentCustomersList.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-slate-400">{tr('No customers yet', 'ابھی تک کوئی کسٹمر درج نہیں', 'Abhi tak koi customer nahi')}</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -851,7 +844,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-50/80 transition rounded-xl px-1"
                 >
                   <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
+                    <span dir="ltr" className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
                       {order.id}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -872,26 +865,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               ))}
               {recentOrdersList.length === 0 && (
-                <div className="py-6 text-center text-slate-400 text-xs font-medium">No orders yet</div>
+                <div className="py-6 text-center text-slate-400 text-xs font-medium">{tr('No orders yet', 'ابھی تک کوئی آرڈر نہیں', 'Abhi tak koi order nahi')}</div>
               )}
             </div>
 
             {/* Tablet & Desktop View: Table */}
             <div className="hidden sm:block overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="text-slate-400 font-semibold border-b border-slate-100">
                     <th className="pb-2.5 px-2.5 font-normal w-12">#</th>
                     <th className="pb-2.5 px-2.5 font-normal">{t('orders.customer', 'Customer')}</th>
                     <th className="pb-2.5 px-2.5 font-normal">{t('orders.item', 'Item')}</th>
-                    <th className="pb-2.5 px-2.5 font-normal text-center">{isUrdu ? 'سٹیٹس' : 'Status'}</th>
+                    <th className="pb-2.5 px-2.5 font-normal text-center">{tr('Status', 'سٹیٹس', 'Status')}</th>
                     <th className="pb-2.5 px-2.5 font-normal w-6"></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {recentOrdersList.map((order) => (
                     <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-2.5 px-2.5 font-mono text-slate-500 font-bold text-[11px] whitespace-nowrap">
+                      <td dir="ltr" className="py-2.5 px-2.5 font-mono text-slate-500 font-bold text-[11px] whitespace-nowrap">
                         {order.id}
                       </td>
                       <td className="py-2.5 px-2.5">
@@ -921,31 +914,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </button>
 
                         {activeOrderMenu === order.id && (
-                          <div className="absolute right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 w-36 text-left">
+                          <div className="absolute right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 w-36 text-start">
                             <button
                               onClick={() => {
                                 onNavigateTab('orders');
                                 setActiveOrderMenu(null);
                               }}
-                              className="w-full px-3 py-1.5 text-left text-xs hover:bg-slate-50 text-slate-700 font-medium"
+                              className="w-full px-3 py-1.5 text-start text-xs hover:bg-slate-50 text-slate-700 font-medium"
                             >
-                              Order Details
+                              {tr('Order Details', 'آرڈر کی تفصیل', 'Order Details')}
                             </button>
                             <button
                               onClick={() => {
                                 onOpenPaymentModal();
                                 setActiveOrderMenu(null);
                               }}
-                              className="w-full px-3 py-1.5 text-left text-xs hover:bg-slate-50 text-emerald-700 font-semibold"
+                              className="w-full px-3 py-1.5 text-start text-xs hover:bg-slate-50 text-emerald-700 font-semibold"
                             >
-                              Receive Payment
+                              {t('dash.recordPayment', 'Receive Payment')}
                             </button>
                           </div>
                         )}
                       </td>
                     </tr>
                   ))}
-                  {recentOrdersList.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-slate-400">{isUrdu ? 'ابھی تک کوئی آرڈر نہیں' : 'No orders yet'}</td></tr>}
+                  {recentOrdersList.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-slate-400">{tr('No orders yet', 'ابھی تک کوئی آرڈر نہیں', 'Abhi tak koi order nahi')}</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -956,7 +949,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="lg:col-span-2 xl:col-span-3 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3.5">
-              <h2 className="font-bold text-sm text-slate-900">{isUrdu ? 'آج کی سرگرمی' : "Today's Activity"}</h2>
+              <h2 className="font-bold text-sm text-slate-900">{tr("Today's Activity", 'آج کی سرگرمی', 'Aaj Ki Sargarmi')}</h2>
               <button
                 onClick={() => onNavigateTab('orders')}
                 className="text-xs font-bold text-[#0B1F3A] hover:text-[#071529] flex items-center gap-0.5 cursor-pointer"
@@ -968,7 +961,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <div className="space-y-2.5">
               {todaysActivities.length === 0 && (
-                <div className="py-8 text-center text-slate-400 text-xs font-medium">{isUrdu ? 'آج کوئی سرگرمی نہیں' : 'No activity yet'}</div>
+                <div className="py-8 text-center text-slate-400 text-xs font-medium">{tr('No activity yet', 'آج کوئی سرگرمی نہیں', 'Aaj koi sargarmi nahi')}</div>
               )}
               {todaysActivities.map((act, index) => {
                 const Icon = act.icon;

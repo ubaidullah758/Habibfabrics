@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { savePrintLanguage } from '../utils/printSettings';
 
 export type Language = 'en' | 'ur' | 'roman' | 'bilingual';
 
@@ -6,6 +7,7 @@ export interface LanguageContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
   t: (key: string, fallback?: string) => string;
+  tr: (en: string, ur: string, roman?: string) => string;
   isUrdu: boolean;
   isRoman: boolean;
   isRTL: boolean;
@@ -190,11 +192,18 @@ export const translations: Record<string, { en: string; ur: string; roman: strin
 
   // Reports View
   'reports.title': { en: 'Business Reports & Analytics', ur: 'کاروباری و مالیاتی رپورٹس', roman: 'Karobari o Maliyati Reports' },
-  'reports.subtitle': { en: 'Income, expenses, order turnover, and workshop growth.', ur: 'سلائی کی آمدنی، ورکشاپ کے اخراجات اور منافع کا جائزہ۔', roman: 'Silai ki aamdani, workshop k ikhrajat aur munafa ka jaiza.' },
+  'reports.subtitle': { en: 'View your workshop performance by month, year, or all time.', ur: 'مہینے، سال یا مکمل ریکارڈ کے مطابق ورکشاپ کی کارکردگی دیکھیں۔', roman: 'Mahine, saal ya mukammal record k mutabiq workshop ki karkardagi dekhein.' },
   'reports.totalIncome': { en: 'Total Stitching Income', ur: 'سلائی کی کل آمدنی', roman: 'Silai Ki Kul Aamdani' },
   'reports.totalExpenses': { en: 'Total Expenses', ur: 'ورکشاپ کے کل اخراجات', roman: 'Workshop K Kul Ikhrajat' },
   'reports.netProfit': { en: 'Net Profit', ur: 'خالص منافع', roman: 'Khalis Munafa' },
   'reports.addExpense': { en: 'Add Expense', ur: 'نیا خرچہ درج کریں', roman: '+ Naya Kharcha Darj Karein' },
+  'reports.revenueReceived': { en: 'Revenue Received', ur: 'وصول شدہ آمدنی', roman: 'Wasool Shuda Aamdani' },
+  'reports.ordersValue': { en: 'Booked Orders Value', ur: 'بک شدہ آرڈرز کی مالیت', roman: 'Booked Orders Ki Maliyat' },
+  'reports.pendingBalances': { en: 'Pending Customer Balances', ur: 'کسٹمرز کے بقایا جات', roman: 'Customers K Baqaya Jaat' },
+  'reports.ordersBreakdown': { en: 'Orders (Active / Done)', ur: 'آرڈرز (جاری / مکمل)', roman: 'Orders (Jari / Mukammal)' },
+  'reports.month': { en: 'Month', ur: 'مہینہ', roman: 'Mahina' },
+  'reports.ordersCount': { en: 'Orders Count', ur: 'آرڈرز کی تعداد', roman: 'Orders Ki Tadaad' },
+  'reports.collectedRevenue': { en: 'Collected Revenue', ur: 'وصول شدہ رقم', roman: 'Wasool Shuda Raqam' },
 
   // Inventory View
   'inventory.title': { en: 'Inventory & POS', ur: 'انوینٹری اور کاؤنٹر سیل (POS)', roman: 'Inventory o Counter Sale' },
@@ -268,6 +277,7 @@ const LanguageContext = createContext<LanguageContextType>({
   language: 'en',
   setLanguage: () => {},
   t: (key: string, fallback?: string) => fallback || key,
+  tr: (en: string) => en,
   isUrdu: false,
   isRoman: false,
   isRTL: false,
@@ -286,6 +296,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     try {
       const key = getActiveAccountLangKey();
       localStorage.setItem(key, cleanLang);
+      savePrintLanguage(cleanLang === 'ur' ? 'urdu' : 'english');
     } catch {}
   };
 
@@ -307,6 +318,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   useEffect(() => {
+    document.documentElement.lang = language === 'ur' ? 'ur' : 'en';
     if (language === 'ur') {
       document.body.classList.add('lang-urdu');
       document.body.classList.remove('lang-roman');
@@ -327,8 +339,14 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return entry.en;
   };
 
+  const tr = (en: string, ur: string, roman?: string): string => {
+    if (language === 'ur') return ur;
+    if (language === 'roman' || language === 'bilingual') return roman || en;
+    return en;
+  };
+
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t, isUrdu, isRoman, isRTL }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t, tr, isUrdu, isRoman, isRTL }}>
       {children}
     </LanguageContext.Provider>
   );

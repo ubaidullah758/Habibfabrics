@@ -43,7 +43,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectTab,
   customerCount,
 }) => {
-  const { t, isUrdu } = useLanguage();
+  const { t, tr } = useLanguage();
 
   // Exact menu items for Dedicated Single-Shop Mode (Habib Fabrics & Tailoring Shop)
   const navItems = [
@@ -120,7 +120,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#C89214]/20 border border-[#C89214]/40 text-[#E4B334] font-bold">
-            {customerCount} {isUrdu ? 'کسٹمرز' : 'Clients'}
+            {customerCount} {tr('Clients', 'کسٹمرز', 'Customers')}
           </span>
         </div>
       </div>

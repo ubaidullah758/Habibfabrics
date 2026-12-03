@@ -40,7 +40,7 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [sortBy, setSortBy] = useState<'recent' | 'orders' | 'name'>('recent');
-  const { t, isUrdu } = useLanguage();
+  const { t, tr, isRTL } = useLanguage();
 
   // Real-time filtering with Pakistani mobile normalization
   const filteredCustomers = useMemo(() => {
@@ -64,7 +64,7 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
   }, [customers, searchQuery, sortBy]);
 
   return (
-    <div dir={isUrdu ? 'rtl' : 'ltr'} className="space-y-6 animate-in fade-in duration-200">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-6 animate-in fade-in duration-200">
       {/* Top Header & Search Bar */}
       <div className="bg-white rounded-2xl border-2 border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -127,8 +127,8 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
         </div>
         {/* Simple sort control */}
         <div className="flex justify-end pt-1 sm:pt-2">
-          <div className="flex items-center gap-2 text-xs text-slate-600">
-            <span className="font-medium text-slate-400">{isUrdu ? 'ترتیب:' : 'Sort by:'}</span>
+            <div className="flex items-center gap-2 text-xs text-slate-600">
+            <span className="font-medium text-slate-400">{tr('Sort by:', 'ترتیب:', 'Tarteeb:')}</span>
             <select id="customer-sort-select" value={sortBy} onChange={(e) => setSortBy(e.target.value as any)} className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-hidden focus:ring-1 focus:ring-[#075B3A]">
               <option value="recent">{t('cust.sortRecent', 'Last Visited')}</option>
               <option value="orders">{t('cust.sortOrders', 'Most Orders')}</option>
@@ -141,13 +141,13 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
       {/* Customer Count Summary Bar */}
       <div className="flex items-center justify-between px-1 text-xs text-slate-500 font-medium">
         <span>
-          {isUrdu ? 'مجموعی کسٹمرز:' : 'Showing'}{' '}
+          {tr('Showing', 'مجموعی کسٹمرز:', 'Kul Customers:')}{' '}
           <strong className="text-slate-900 font-semibold">{filteredCustomers.length}</strong>{' '}
-          {isUrdu ? `(کل ${customers.length})` : `of ${customers.length} registered clients`}
+          {tr(`of ${customers.length} registered clients`, `(کل ${customers.length})`, `(Kul ${customers.length})`)}
         </span>
         {searchQuery && (
           <span className="text-[#075B3A] font-semibold truncate max-w-[180px] sm:max-w-none">
-            {isUrdu ? 'تلاش کردہ:' : 'Filtered by:'} "{searchQuery}"
+            {tr('Filtered by:', 'تلاش کردہ:', 'Talash:')} "{searchQuery}"
           </span>
         )}
       </div>
@@ -232,9 +232,11 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
               {t('cust.noMatchTitle', 'No matching customers found')}
             </h3>
             <p className="text-slate-500 text-sm max-w-md mx-auto mt-1">
-              {isUrdu
-                ? 'کوئی کسٹمر نہیں ملا۔ آپ نیچے دیے گئے بٹن سے نیا کسٹمر فوراً شامل کر سکتے ہیں۔'
-                : `We couldn't find any customer matching "${searchQuery}". You can register them right away.`}
+              {tr(
+                `We couldn't find any customer matching "${searchQuery}". You can register them right away.`,
+                'کوئی کسٹمر نہیں ملا۔ آپ نیچے دیے گئے بٹن سے نیا کسٹمر فوراً شامل کر سکتے ہیں۔',
+                `"${searchQuery}" ke mutabiq koi customer nahi mila. Aap neeche diye gaye button se naya customer add kar sakte hain.`
+              )}
             </p>
           </div>
           <div className="flex items-center justify-center gap-3 pt-2">
@@ -243,7 +245,11 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] hover:bg-[#071529] text-white font-semibold text-sm shadow-xs transition-colors cursor-pointer"
             >
               <UserPlus className="w-4 h-4 text-[#E4B334]" />
-              <span>{searchQuery ? (isUrdu ? `"${searchQuery}" شامل کریں` : `Register "${searchQuery}"`) : t('cust.add', 'Add New Customer')}</span>
+              <span>
+                {searchQuery
+                  ? tr(`Register "${searchQuery}"`, `"${searchQuery}" شامل کریں`, `"${searchQuery}" Shamil Karein`)
+                  : t('cust.add', 'Add New Customer')}
+              </span>
             </button>
             <button
               onClick={() => {
@@ -251,7 +257,7 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
               }}
               className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition-colors"
             >
-              Reset Filters
+              {tr('Reset Filters', 'فلٹر صاف کریں', 'Filter Saaf Karein')}
             </button>
           </div>
         </div>

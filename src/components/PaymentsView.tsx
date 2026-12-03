@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CreditCard, Plus, Search, CheckCircle2, Clock, FileText, ArrowUpRight, DollarSign, Trash2 } from 'lucide-react';
 import { Customer, PaymentRecord } from '../types';
 import { useLanguage } from '../context/LanguageContext';
+import { translatePaymentMethod } from '../utils/i18nHelpers';
 
 interface PaymentsViewProps {
   customers: Customer[];
@@ -18,7 +19,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [selectedMethod, setSelectedMethod] = useState<string>('All');
-  const { t, isUrdu } = useLanguage();
+  const { t, tr, isRTL } = useLanguage();
 
   const totalCollected = payments.reduce((acc, p) => acc + (p.amount || 0), 0);
 
@@ -42,7 +43,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
   ];
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-6 animate-in fade-in duration-200">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -121,11 +122,11 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
       {/* Transactions Table */}
       <div className="bg-white rounded-2xl border-2 border-slate-200 shadow-xs overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="font-bold text-sm text-slate-900">{isUrdu ? 'ادائیگیوں کی فہرست' : 'Payment Transactions'} ({filteredPayments.length})</h2>
+          <h2 className="font-bold text-sm text-slate-900">{tr('Payment Transactions', 'ادائیگیوں کی فہرست', 'Payments Ki Fehrist')} ({filteredPayments.length})</h2>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
               <tr>
                 <th className="py-3 px-4">{t('payments.receiptNo', 'Receipt #')}</th>
@@ -142,19 +143,19 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
               {filteredPayments.length > 0 ? (
                 filteredPayments.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-bold text-slate-800">{p.paymentNumber ? `PAY-${String(p.paymentNumber).padStart(3, '0')}` : '—'}</td>
-                    <td className="py-3.5 px-4 font-mono text-[#075B3A] font-bold">{p.orderNumber ? `#${String(p.orderNumber).padStart(3, '0')}` : '—'}</td>
+                    <td dir="ltr" className="py-3.5 px-4 font-mono font-bold text-slate-800">{p.paymentNumber ? `PAY-${String(p.paymentNumber).padStart(3, '0')}` : '—'}</td>
+                    <td dir="ltr" className="py-3.5 px-4 font-mono text-[#075B3A] font-bold">{p.orderNumber ? `#${String(p.orderNumber).padStart(3, '0')}` : '—'}</td>
                     <td className="py-3.5 px-4">
                       <div className="font-bold text-slate-900">{p.customerName}</div>
-                      <div className="text-[11px] font-mono text-slate-500">{p.mobile}</div>
+                      <div dir="ltr" className="text-[11px] font-mono text-slate-500">{p.mobile}</div>
                     </td>
-                    <td className="py-3.5 px-4 text-slate-600 font-medium">{p.date}</td>
+                    <td dir="ltr" className="py-3.5 px-4 text-slate-600 font-medium">{p.date}</td>
                     <td className="py-3.5 px-4">
                       <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-800 font-bold text-[11px] border border-slate-200">
-                        {p.method}
+                        {translatePaymentMethod(p.method, tr)}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 text-sm">
+                    <td dir="ltr" className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 text-sm">
                       Rs. {p.amount.toLocaleString()}
                     </td>
                     <td className="py-3.5 px-4 text-slate-600 max-w-xs truncate">{p.note || '-'}</td>
@@ -163,7 +164,7 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({
                         <button
                           onClick={() => onDeletePayment(p.id)}
                           className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-                          title="Void / Delete Payment"
+                          title={tr('Void / Delete Payment', 'ادائیگی حذف کریں', 'Payment Delete Karein')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

@@ -6,6 +6,11 @@ import {
 import { Customer, StaffMember, StaffWorkType, InventoryItem } from '../types';
 import { formatCustomerCode } from '../utils/idGenerators';
 import { useLanguage } from '../context/LanguageContext';
+import {
+  translatePaymentMethod,
+  translateRelation,
+  translateGarmentList,
+} from '../utils/i18nHelpers';
 
 export interface OrderGarmentItem {
   id: string;
@@ -48,25 +53,25 @@ interface QuickOrderModalProps {
 // DARZZY BRAND GARMENTS & RELATIONS CONFIGURATION
 // -------------------------------------------------------------
 const FAMILY_RELATIONS = [
-  { id: 'Son', label: 'Son', urdu: 'بیٹا', gender: 'Male' },
-  { id: 'Brother', label: 'Brother', urdu: 'بھائی', gender: 'Male' },
-  { id: 'Father', label: 'Father', urdu: 'والد', gender: 'Male' },
-  { id: 'Nephew', label: 'Nephew', urdu: 'بھتیجا', gender: 'Male' },
-  { id: 'Uncle', label: 'Uncle', urdu: 'چچا / ماموں', gender: 'Male' },
-  { id: 'Friend', label: 'Friend', urdu: 'دوست', gender: 'Male' },
-  { id: 'Other', label: 'Other / Relative', urdu: 'دیگر', gender: 'Other' },
+  { id: 'Son', label: 'Son', urdu: 'بیٹا', roman: 'Beta', gender: 'Male' },
+  { id: 'Brother', label: 'Brother', urdu: 'بھائی', roman: 'Bhai', gender: 'Male' },
+  { id: 'Father', label: 'Father', urdu: 'والد', roman: 'Walid', gender: 'Male' },
+  { id: 'Nephew', label: 'Nephew', urdu: 'بھتیجا', roman: 'Bhatija', gender: 'Male' },
+  { id: 'Uncle', label: 'Uncle', urdu: 'چچا / ماموں', roman: 'Chacha / Mamoon', gender: 'Male' },
+  { id: 'Friend', label: 'Friend', urdu: 'دوست', roman: 'Dost', gender: 'Male' },
+  { id: 'Other', label: 'Other / Relative', urdu: 'دیگر', roman: 'Deegar', gender: 'Other' },
 ];
 
 const POPULAR_GARMENTS = [
-  { id: 'Shalwar Kameez', label: 'Shalwar Kameez', urdu: 'شلوار قمیض', defaultPrice: 1200, icon: '✂️' },
-  { id: 'Shalwar Kameez (With Lining)', label: 'Shalwar Kameez (With Lining)', urdu: 'شلوار قمیض (مع استر)', defaultPrice: 1600, icon: '🪡' },
-  { id: 'Kurta Pajama', label: 'Kurta Pajama', urdu: 'کُرتا پاجامہ', defaultPrice: 1000, icon: '👔' },
-  { id: 'Waistcoat', label: 'Waistcoat', urdu: 'واسکٹ', defaultPrice: 800, icon: '🧥' },
-  { id: 'Trouser / Pant', label: 'Trouser / Pant', urdu: 'پینٹ / ٹراؤزر', defaultPrice: 700, icon: '👖' },
-  { id: 'Formal Shirt', label: 'Formal Shirt', urdu: 'فارمل شرٹ', defaultPrice: 600, icon: '👔' },
-  { id: 'Sherwani / Prince Coat', label: 'Sherwani / Prince Coat', urdu: 'شیروانی / پرنس کوٹ', defaultPrice: 3500, icon: '👑' },
-  { id: 'Coat Suit (2-Piece / 3-Piece)', label: 'Coat Suit (2/3 Pc)', urdu: 'کوٹ سوٹ', defaultPrice: 4500, icon: '💼' },
-  { id: 'Alteration / Fitting', label: 'Alteration / Fitting', urdu: 'آلٹریشن / فٹنگ', defaultPrice: 300, icon: '🔧' },
+  { id: 'Shalwar Kameez', label: 'Shalwar Kameez', urdu: 'شلوار قمیض', roman: 'Shalwar Kameez', defaultPrice: 1200, icon: '✂️' },
+  { id: 'Shalwar Kameez (With Lining)', label: 'Shalwar Kameez (With Lining)', urdu: 'شلوار قمیض (مع استر)', roman: 'Shalwar Kameez (Astar)', defaultPrice: 1600, icon: '🪡' },
+  { id: 'Kurta Pajama', label: 'Kurta Pajama', urdu: 'کُرتا پاجامہ', roman: 'Kurta Pajama', defaultPrice: 1000, icon: '👔' },
+  { id: 'Waistcoat', label: 'Waistcoat', urdu: 'واسکٹ', roman: 'Waistcoat', defaultPrice: 800, icon: '🧥' },
+  { id: 'Trouser / Pant', label: 'Trouser / Pant', urdu: 'پینٹ / ٹراؤزر', roman: 'Pant / Trouser', defaultPrice: 700, icon: '👖' },
+  { id: 'Formal Shirt', label: 'Formal Shirt', urdu: 'فارمل شرٹ', roman: 'Formal Shirt', defaultPrice: 600, icon: '👔' },
+  { id: 'Sherwani / Prince Coat', label: 'Sherwani / Prince Coat', urdu: 'شیروانی / پرنس کوٹ', roman: 'Sherwani / Prince Coat', defaultPrice: 3500, icon: '👑' },
+  { id: 'Coat Suit (2-Piece / 3-Piece)', label: 'Coat Suit (2/3 Pc)', urdu: 'کوٹ سوٹ', roman: 'Coat Suit', defaultPrice: 4500, icon: '💼' },
+  { id: 'Alteration / Fitting', label: 'Alteration / Fitting', urdu: 'آلٹریشن / فٹنگ', roman: 'Alteration / Fitting', defaultPrice: 300, icon: '🔧' },
 ];
 
 export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({ 
@@ -77,7 +82,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
   staff, 
   onConfirmOrder 
 }) => {
-  const { isUrdu, t } = useLanguage();
+  const { isUrdu, isRoman, isRTL, tr, t } = useLanguage();
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(initialCustomer);
   
   // Order For: Self vs Family Member
@@ -337,8 +342,27 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
 
   const remainingBalance = Math.max(0, (parseFloat(totalAmount) || 0) - (parseFloat(advancePaid) || 0));
 
+  const getGarmentDisplay = (id: string) => {
+    const found = POPULAR_GARMENTS.find(g => g.id === id);
+    if (found) return isUrdu ? found.urdu : isRoman ? found.roman : found.label;
+    return translateGarmentList(id, tr);
+  };
+
+  const getWorkTypeLabel = (wt: StaffWorkType): string => {
+    switch (wt) {
+      case 'Full Order': return tr('Full Order', 'مکمل آرڈر', 'Mukammal Order');
+      case 'Cutting': return tr('Cutting', 'کٹنگ', 'Cutting');
+      case 'Stitching': return tr('Stitching', 'سلائی', 'Silai');
+      case 'Finishing': return tr('Finishing', 'فنشنگ / کاج بٹن', 'Finishing');
+      case 'Pressing': return tr('Pressing', 'پریس / استری', 'Pressing');
+      case 'Embroidery': return tr('Embroidery', 'کڑھائی', 'Kadhai');
+      case 'Alteration': return tr('Alteration', 'آلٹریشن / مرمت', 'Alteration');
+      default: return wt;
+    }
+  };
+
   return (
-    <div dir={isUrdu ? 'rtl' : 'ltr'} className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto bg-slate-900/60 backdrop-blur-xs">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto bg-slate-900/60 backdrop-blur-xs">
       <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 my-auto">
         
         {/* Header - HABIB FABRICS Navy Theme */}
@@ -349,10 +373,10 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-[#0B1F3A]">
-                {isUrdu ? 'نیا سلائی آرڈر' : 'New Tailored Order'}
+                {tr('New Tailored Order', 'نیا سلائی آرڈر', 'Naya Silai Order')}
               </h2>
               <p className="text-[11px] sm:text-xs text-slate-500">
-                {isUrdu ? 'کسٹمر کا آرڈر، کپڑوں کی تفصیل اور ناپ منسلک کریں' : 'Record customer order, family details, and measurements'}
+                {tr('Record customer order, family details, and measurements', 'کسٹمر کا آرڈر، کپڑوں کی تفصیل اور ناپ منسلک کریں', 'Customer ka order, kapre ki tafseel aur naap shamil karein')}
               </p>
             </div>
           </div>
@@ -375,9 +399,11 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                 {selectedCustomer ? selectedCustomer.name.charAt(0).toUpperCase() : <User className="w-4 h-4" />}
               </div>
               <div>
-                <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Customer Profile</span>
+                <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">
+                  {tr('Customer Profile', 'کسٹمر پروفائل', 'Customer Profile')}
+                </span>
                 <p className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <span>{selectedCustomer ? selectedCustomer.name : 'No customer selected'}</span>
+                  <span>{selectedCustomer ? selectedCustomer.name : tr('No customer selected', 'کوئی کسٹمر منتخب نہیں', 'Koi customer select nahi')}</span>
                   {selectedCustomer && (
                     <span className="text-[11px] font-mono font-bold text-slate-700 bg-slate-200/80 px-1.5 py-0.5 rounded border border-slate-300">
                       {formatCustomerCode(selectedCustomer.customerNumber || selectedCustomer.id)}
@@ -385,7 +411,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                   )}
                 </p>
                 {selectedCustomer && (
-                  <p className="text-xs font-mono text-[#075B3A] font-semibold flex items-center gap-1">
+                  <p dir="ltr" className="text-xs font-mono text-[#075B3A] font-semibold flex items-center gap-1">
                     <Phone className="w-3 h-3" />{selectedCustomer.mobile}
                   </p>
                 )}
@@ -413,11 +439,11 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
           </div>
 
           {/* ========================================================= */}
-          {/* ORDER FOR: SELF VS FAMILY MEMBER (DARZZY CLEAN THEME) */}
+          {/* ORDER FOR: SELF VS FAMILY MEMBER */}
           {/* ========================================================= */}
           <div className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-2xs space-y-3">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-800">
-              {isUrdu ? 'یہ آرڈر کس کے لیے ہے؟' : 'Who is this order for?'}
+              {tr('Who is this order for?', 'یہ آرڈر کس کے لیے ہے؟', 'Yeh order kis ke liye hai?')}
             </label>
 
             {/* Clean Segmented Toggle */}
@@ -435,7 +461,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                 }`}
               >
                 <User className="w-4 h-4" />
-                <span>{isUrdu ? 'اپنا (کسٹمر خود)' : 'Self (Customer)'}</span>
+                <span>{tr('Self (Customer)', 'اپنا (کسٹمر خود)', 'Khud (Customer)')}</span>
               </button>
 
               <button
@@ -448,7 +474,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                 }`}
               >
                 <Users className="w-4 h-4" />
-                <span>{isUrdu ? 'فیملی ممبر / رشتہ دار' : 'Family Member / Relative'}</span>
+                <span>{tr('Family Member / Relative', 'فیملی ممبر / رشتہ دار', 'Family Member / Rishtedar')}</span>
               </button>
             </div>
 
@@ -459,7 +485,11 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                 {savedFamilyProfiles.length > 0 && (
                   <div className="space-y-1.5 pb-1">
                     <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
-                      Saved Family Profiles for {selectedCustomer?.name}:
+                      {tr(
+                        `Saved Family Profiles for ${selectedCustomer?.name}:`,
+                        `${selectedCustomer?.name} کے محفوظ فیملی پروفائلز:`,
+                        `${selectedCustomer?.name} ke mehfooz family profiles:`
+                      )}
                     </span>
                     <div className="flex flex-wrap gap-1.5">
                       {savedFamilyProfiles.map((f) => {
@@ -478,7 +508,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                                 : 'bg-slate-50 border border-slate-300 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300'
                             }`}
                           >
-                            <span>👤 {f.label}</span>
+                            <span>👤 {translateRelation(f.relation, tr)}: {f.name}</span>
                           </button>
                         );
                       })}
@@ -487,7 +517,9 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                 )}
 
                 <div>
-                  <span className="text-xs font-semibold text-slate-600 mb-1.5 block">Select Relation:</span>
+                  <span className="text-xs font-semibold text-slate-600 mb-1.5 block">
+                    {tr('Select Relation:', 'رشتہ منتخب کریں:', 'Rishta muntakhib karein:')}
+                  </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                     {FAMILY_RELATIONS.map(rel => (
                       <button
@@ -500,7 +532,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                             : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                         }`}
                       >
-                        {rel.label}
+                        {isUrdu ? rel.urdu : isRoman ? rel.roman : rel.label}
                       </button>
                     ))}
                   </div>
@@ -508,13 +540,21 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                   <span className="text-xs font-bold text-slate-700 shrink-0">
-                    {familyRelation}'s Name:
+                    {tr(
+                      `${familyRelation}'s Name:`,
+                      `${translateRelation(familyRelation, tr)} کا نام:`,
+                      `${translateRelation(familyRelation, tr)} ka naam:`
+                    )}
                   </span>
                   <input
                     type="text"
                     value={personName}
                     onChange={e => setPersonName(e.target.value)}
-                    placeholder={`e.g. ${familyRelation}'s name (Ali, Fatima, Ahmed...)`}
+                    placeholder={tr(
+                      `e.g. ${familyRelation}'s name (Ali, Ahmed...)`,
+                      'مثلاً: علی، احمد...',
+                      'Maslan: Ali, Ahmed...'
+                    )}
                     className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold focus:border-[#075B3A] focus:bg-white outline-hidden"
                   />
                 </div>
@@ -525,13 +565,23 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                     <div className="flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 text-[#075B3A] shrink-0" />
                       <span>
-                        Saved measurements found for <strong>{personName || familyRelation}</strong> ({savedRecord.garmentType}): Length {savedRecord.values?.kameezLength || savedRecord.values?.length || '—'}", Chest {savedRecord.values?.chest || savedRecord.values?.chaati || '—'}"
+                        {tr(
+                          `Saved measurements found for ${personName || familyRelation} (${savedRecord.garmentType}): Length ${savedRecord.values?.kameezLength || savedRecord.values?.length || '—'}", Chest ${savedRecord.values?.chest || savedRecord.values?.chaati || '—'}"`,
+                          `${personName || translateRelation(familyRelation, tr)} کا محفوظ ناپ موجود ہے (${translateGarmentList(savedRecord.garmentType, tr)}): لمبائی ${savedRecord.values?.kameezLength || savedRecord.values?.length || '—'}، چھاتی ${savedRecord.values?.chest || savedRecord.values?.chaati || '—'}`,
+                          `${personName || translateRelation(familyRelation, tr)} ka mehfooz naap maujood hai (${translateGarmentList(savedRecord.garmentType, tr)}): Lambai ${savedRecord.values?.kameezLength || savedRecord.values?.length || '—'}, Chaati ${savedRecord.values?.chest || savedRecord.values?.chaati || '—'}`
+                        )}
                       </span>
                     </div>
                   </div>
                 ) : (
                   <div className="p-2.5 rounded-lg bg-slate-100 border border-slate-200 text-xs text-slate-600 flex items-center gap-1.5">
-                    <span>ℹ️ No specific measurements saved yet for {personName || familyRelation}. You can record them in customer measurements.</span>
+                    <span>
+                      {tr(
+                        `ℹ️ No specific measurements saved yet for ${personName || familyRelation}. You can record them in customer measurements.`,
+                        `ℹ️ ${personName || translateRelation(familyRelation, tr)} کا ناپ ابھی محفوظ نہیں ہے۔ آپ ناپ کے حصے میں درج کر سکتے ہیں۔`,
+                        `ℹ️ ${personName || translateRelation(familyRelation, tr)} ka naap abhi mehfooz nahi hai. Aap naap section mein darj kar sakte hain.`
+                      )}
+                    </span>
                   </div>
                 )}
               </div>
@@ -545,10 +595,10 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
                 <ShoppingBag className="w-4 h-4 text-[#0B1F3A]" />
-                <span>{isUrdu ? 'لباس اور آئٹمز منتخب کریں' : 'Select Garments & Items'}</span>
+                <span>{tr('Select Garments & Items', 'لباس اور آئٹمز منتخب کریں', 'Libas aur Items Muntakhib Karein')}</span>
               </label>
               <span className="text-xs font-semibold text-slate-500">
-                {isUrdu ? 'شامل کرنے کے لیے کلک کریں' : 'Click any garment to add'}
+                {tr('Click any garment to add', 'شامل کرنے کے لیے کلک کریں', 'Shamil karne ke liye click karein')}
               </span>
             </div>
 
@@ -562,8 +612,8 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-[#EEF3F9] hover:border-[#0B1F3A]/30 hover:text-[#0B1F3A] text-xs font-semibold text-slate-700 transition active:scale-95 cursor-pointer shadow-2xs"
                 >
                   <span>{g.icon}</span>
-                  <span>{isUrdu ? g.urdu : g.label}</span>
-                  <span className="text-[10px] text-slate-400 font-mono">Rs.{g.defaultPrice}</span>
+                  <span>{isUrdu ? g.urdu : isRoman ? g.roman : g.label}</span>
+                  <span dir="ltr" className="text-[10px] text-slate-400 font-mono">Rs.{g.defaultPrice}</span>
                 </button>
               ))}
             </div>
@@ -577,7 +627,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                       <span className="w-5 h-5 rounded-full bg-[#075B3A] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
-                      <span className="text-xs font-bold text-slate-900">{item.garment}</span>
+                      <span className="text-xs font-bold text-slate-900">{getGarmentDisplay(item.garment)}</span>
                       {item.forRelation && item.forRelation !== 'Self' && (
                         <span className="text-[10px] font-bold bg-blue-100 text-blue-800 px-1.5 py-0.2 rounded">
                           {item.forRelation}
@@ -589,7 +639,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                         type="button"
                         onClick={() => handleRemoveItem(item.id)}
                         className="text-rose-500 hover:text-rose-700 p-1 rounded-md cursor-pointer"
-                        title="Remove item"
+                        title={tr('Remove item', 'آئٹم ہٹائیں', 'Item hatayein')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -605,7 +655,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                         className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:border-[#0B1F3A] outline-hidden"
                       >
                         {POPULAR_GARMENTS.map(g => (
-                          <option key={g.id} value={g.id}>{isUrdu ? g.urdu : g.label}</option>
+                          <option key={g.id} value={g.id}>{isUrdu ? g.urdu : isRoman ? g.roman : g.label}</option>
                         ))}
                       </select>
                     </div>
@@ -617,7 +667,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                         min="1"
                         value={item.qty}
                         onChange={e => handleItemQtyChange(item.id, parseInt(e.target.value) || 1)}
-                        placeholder="Qty"
+                        placeholder={tr('Qty', 'تعداد', 'Tadaad')}
                         className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-center font-mono"
                       />
                     </div>
@@ -629,7 +679,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                         min="0"
                         value={item.unitPrice}
                         onChange={e => handleItemPriceChange(item.id, parseFloat(e.target.value) || 0)}
-                        placeholder="Rate (Rs)"
+                        placeholder={tr('Rate (Rs)', 'ریٹ (روپے)', 'Rate (Rs)')}
                         className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-center font-mono text-[#075B3A]"
                       />
                     </div>
@@ -640,7 +690,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                         type="text"
                         value={item.fabricDetails}
                         onChange={e => handleItemFabricChange(item.id, e.target.value)}
-                        placeholder="Fabric / Color details..."
+                        placeholder={tr('Fabric / Color details...', 'کپڑا یا رنگ کی تفصیل...', 'Kapra / rang ki tafseel...')}
                         className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs"
                       />
                     </div>
@@ -661,11 +711,16 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                   className="w-4 h-4 text-[#075B3A] rounded cursor-pointer accent-[#075B3A]"
                 />
                 <span className="text-xs sm:text-sm font-bold text-[#075B3A] flex items-center gap-1.5">
-                  <Ruler className="w-4 h-4" />Use Saved Measurements ({savedRecord.garmentType})
+                  <Ruler className="w-4 h-4" />
+                  {tr(
+                    `Use Saved Measurements (${savedRecord.garmentType})`,
+                    `محفوظ شدہ ناپ منسلک کریں (${translateGarmentList(savedRecord.garmentType, tr)})`,
+                    `Mehfooz Naap Istemal Karein (${translateGarmentList(savedRecord.garmentType, tr)})`
+                  )}
                 </span>
               </label>
               <span className="text-[11px] font-semibold text-[#075B3A] bg-white px-2 py-0.5 rounded shadow-2xs">
-                {savedRecord.unit}
+                {savedRecord.unit === 'CM' ? tr('CM', 'سینٹی میٹر', 'CM') : tr('Inches', 'انچ', 'Inches')}
               </span>
             </div>
           )}
@@ -677,7 +732,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {isUrdu ? 'کل بل (روپے) *' : 'Total Order Bill (Rs.) *'}
+                  {tr('Total Order Bill (Rs.) *', 'کل بل (روپے) *', 'Kul Bill (Rs.) *')}
                 </label>
                 <input 
                   required 
@@ -691,7 +746,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {isUrdu ? 'ایڈوانس رقم (روپے)' : 'Advance Deposit (Rs.)'}
+                  {tr('Advance Deposit (Rs.)', 'ایڈوانس رقم (روپے)', 'Advance Raqam (Rs.)')}
                 </label>
                 <input 
                   type="number" 
@@ -705,9 +760,9 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {isUrdu ? 'بقایا رقم' : 'Remaining Balance'}
+                  {tr('Remaining Balance', 'بقایا رقم', 'Baqaya Raqam')}
                 </label>
-                <div className="px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm font-extrabold text-[#A6770C] font-sans">
+                <div dir="ltr" className="px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm font-extrabold text-[#A6770C] font-sans">
                   Rs. {remainingBalance.toLocaleString()}
                 </div>
               </div>
@@ -715,7 +770,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
 
             {parseFloat(advancePaid) > 0 && (
               <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200">
-                <span className="text-xs font-bold text-slate-700">{isUrdu ? 'طریقہ ادائیگی:' : 'Advance Received Via:'}</span>
+                <span className="text-xs font-bold text-slate-700">{tr('Advance Received Via:', 'طریقہ ادائیگی:', 'Adaigi Ka Tariqa:')}</span>
                 {(['Cash', 'EasyPaisa', 'JazzCash', 'Bank Transfer'] as const).map(m => (
                   <button 
                     type="button" 
@@ -727,7 +782,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                         : 'bg-white border border-slate-200 hover:bg-slate-100 text-slate-700'
                     }`}
                   >
-                    {m}
+                    {translatePaymentMethod(m, tr)}
                   </button>
                 ))}
               </div>
@@ -738,7 +793,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                <Calendar className="w-3.5 h-3.5 inline mr-1 text-[#0B1F3A]" />{isUrdu ? 'واپسی / ڈیلیوری تاریخ *' : 'Target Delivery Date *'}
+                <Calendar className="w-3.5 h-3.5 inline mr-1 text-[#0B1F3A]" />{tr('Target Delivery Date *', 'واپسی / ڈیلیوری تاریخ *', 'Delivery Date *')}
               </label>
               <input 
                 required 
@@ -753,36 +808,36 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                   onClick={() => handleAddDays(3)}
                   className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
                 >
-                  {isUrdu ? '+3 دن' : '+3 Days'}
+                  {tr('+3 Days', '+3 دن', '+3 Din')}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAddDays(7)}
                   className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#EEF3F9] hover:bg-[#DDE7F3] text-[#0B1F3A] cursor-pointer"
                 >
-                  {isUrdu ? '+7 دن (1 ہفتہ)' : '+7 Days (1 Week)'}
+                  {tr('+7 Days (1 Week)', '+7 دن (1 ہفتہ)', '+7 Din (1 Hafta)')}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleAddDays(14)}
                   className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
                 >
-                  {isUrdu ? '+14 دن' : '+14 Days'}
+                  {tr('+14 Days', '+14 دن', '+14 Din')}
                 </button>
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                <Clock className="w-3.5 h-3.5 inline mr-1 text-[#0B1F3A]" />{isUrdu ? 'آرڈر ترجیح' : 'Production Priority'}
+                <Clock className="w-3.5 h-3.5 inline mr-1 text-[#0B1F3A]" />{tr('Production Priority', 'آرڈر ترجیح', 'Order Tarjeeh')}
               </label>
               <select 
                 value={priority} 
                 onChange={e => setPriority(e.target.value as any)} 
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold focus:border-[#0B1F3A] outline-hidden"
               >
-                <option value="Standard">{isUrdu ? 'عام (Standard)' : 'Standard'}</option>
-                <option value="Rush / Urgent">{isUrdu ? 'ارجنٹ (Rush / Urgent)' : 'Rush / Urgent'}</option>
+                <option value="Standard">{tr('Standard', 'عام', 'Aam (Standard)')}</option>
+                <option value="Rush / Urgent">{tr('Rush / Urgent', 'ارجنٹ (فوری)', 'Urgent / Fauri')}</option>
               </select>
             </div>
           </div>
@@ -792,36 +847,38 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
             <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2.5">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#075B3A]" />
-                <span className="text-xs font-bold text-slate-900">Work Assignment (Karigar / Staff)</span>
+                <span className="text-xs font-bold text-slate-900">
+                  {tr('Work Assignment (Karigar / Staff)', 'کاریگر کو کام تفویض کریں', 'Karigar Ko Kaam Dein')}
+                </span>
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Assign To Karigar</label>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    {tr('Assign To Karigar', 'کاریگر منتخب کریں', 'Karigar Muntakhib Karein')}
+                  </label>
                   <select 
                     value={assignedStaffId} 
                     onChange={e => setAssignedStaffId(e.target.value)} 
                     className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs"
                   >
-                    <option value="none">None — I will do it myself</option>
+                    <option value="none">{tr('None — I will do it myself', 'کوئی نہیں — میں خود سلائی کروں گا', 'Koi nahi — khud silai karunga')}</option>
                     {staff.filter(s => s.active && s.roleType !== 'cashier' && s.roleType !== 'inventory_staff' && !['POS Cashier', 'Inventory Staff', 'Manager', 'Store Manager'].includes(s.role)).map(s => (
                       <option key={s.id} value={s.id}>{s.name} · {s.role}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">Work Type</label>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    {tr('Work Type', 'کام کی نوعیت', 'Kaam Ki Qisam')}
+                  </label>
                   <select 
                     value={workType} 
                     onChange={e => setWorkType(e.target.value as StaffWorkType)} 
                     className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs"
                   >
-                    <option>Full Order</option>
-                    <option>Cutting</option>
-                    <option>Stitching</option>
-                    <option>Finishing</option>
-                    <option>Pressing</option>
-                    <option>Embroidery</option>
-                    <option>Alteration</option>
+                    {(['Full Order', 'Cutting', 'Stitching', 'Finishing', 'Pressing', 'Embroidery', 'Alteration'] as StaffWorkType[]).map((wt) => (
+                      <option key={wt} value={wt}>{getWorkTypeLabel(wt)}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -831,13 +888,13 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
           {/* Notes & Special Instructions */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              {isUrdu ? 'فٹنگ اور ڈیزائن نوٹس' : 'Fitting & Design Notes'}
+              {tr('Fitting & Design Notes', 'فٹنگ اور ڈیزائن نوٹس', 'Fitting aur Design Notes')}
             </label>
             <textarea 
               rows={2} 
               value={orderNotes} 
               onChange={e => setOrderNotes(e.target.value)} 
-              placeholder={isUrdu ? 'کالر، پٹی، کف، پاکٹ یا چمک سلائی کی تفصیل...' : 'Special cuts, collar thickness, cuff style, pocket preferences...'}
+              placeholder={tr('Special cuts, collar thickness, cuff style, pocket preferences...', 'کالر، پٹی، کف، پاکٹ یا چمک سلائی کی تفصیل...', 'Collar, patti, cuff, pocket ya silai ki tafseel...')}
               className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs resize-none focus:border-[#0B1F3A] focus:bg-white outline-hidden"
             />
           </div>
@@ -848,13 +905,13 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
           <div className="sticky bottom-0 bg-white/95 backdrop-blur-md p-3.5 sm:p-4 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0 mt-auto shadow-xs">
             <div className="min-w-0">
               <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block">
-                {isUrdu ? 'کل بل / بقایا' : 'Total / Balance'}
+                {tr('Total / Balance', 'کل بل / بقایا', 'Kul Bill / Baqaya')}
               </span>
               <div className="flex items-baseline gap-1.5 truncate">
-                <span className="font-extrabold text-slate-900 text-sm sm:text-base">Rs. {Number(totalAmount || 0).toLocaleString()}</span>
+                <span dir="ltr" className="font-extrabold text-slate-900 text-sm sm:text-base">Rs. {Number(totalAmount || 0).toLocaleString()}</span>
                 {remainingBalance > 0 && (
                   <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200/60 hidden xs:inline">
-                    {isUrdu ? 'بقایا:' : 'Bal:'} Rs. {remainingBalance.toLocaleString()}
+                    {tr('Bal:', 'بقایا:', 'Baqaya:')} <span dir="ltr">Rs. {remainingBalance.toLocaleString()}</span>
                   </span>
                 )}
               </div>
@@ -876,12 +933,12 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 text-white animate-spin" />
-                    <span>{isUrdu ? 'محفوظ ہو رہا ہے...' : 'Recording...'}</span>
+                    <span>{tr('Recording...', 'محفوظ ہو رہا ہے...', 'Save ho raha hai...')}</span>
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4 text-[#E4B334]" />
-                    <span>{isUrdu ? 'آرڈر محفوظ کریں' : 'Record Order'}</span>
+                    <span>{tr('Record Order', 'آرڈر محفوظ کریں', 'Order Save Karein')}</span>
                   </>
                 )}
               </button>

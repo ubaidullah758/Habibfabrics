@@ -37,7 +37,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   prefilledMobile = '',
   onSelectCustomer,
 }) => {
-  const { t, isUrdu } = useLanguage();
+  const { t, tr, isRTL } = useLanguage();
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
@@ -105,13 +105,17 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     const newErrors: { name?: string; mobile?: string } = {};
 
     if (!name.trim()) {
-      newErrors.name = 'Customer full name is required';
+      newErrors.name = tr('Customer full name is required', 'کسٹمر کا پورا نام درج کرنا ضروری ہے', 'Customer ka poora naam darj karna zaroori hai');
     }
 
     if (!mobile.trim()) {
-      newErrors.mobile = 'Mobile number is required (primary identifier)';
+      newErrors.mobile = tr('Mobile number is required (primary identifier)', 'موبائل نمبر درج کرنا ضروری ہے', 'Mobile number darj karna zaroori hai');
     } else if (duplicateCustomer) {
-      newErrors.mobile = `This mobile number is already assigned to ${duplicateCustomer.name}`;
+      newErrors.mobile = tr(
+        `This mobile number is already assigned to ${duplicateCustomer.name}`,
+        `یہ موبائل نمبر پہلے سے ${duplicateCustomer.name} کے نام درج ہے`,
+        `Yeh mobile number pehle se ${duplicateCustomer.name} ke naam darj hai`
+      );
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -142,7 +146,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   };
 
   return (
-    <div dir={isUrdu ? 'rtl' : 'ltr'} className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div 
         className="bg-white w-full max-w-xl lg:max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-8"
         onClick={(e) => e.stopPropagation()}
@@ -158,9 +162,9 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                 {existingCustomer ? t('cust.editCustomer', 'Edit Customer Details') : t('cust.registerNew', 'Register New Customer')}
               </h2>
               <p className="text-xs text-slate-500">
-                {isUrdu
-                  ? (existingCustomer ? 'کسٹمر کا پروفائل اور رابطہ معلومات اپڈیٹ کریں' : 'موبائل نمبر کسٹمر کی بنیادی شناخت کے طور پر استعمال ہوگا')
-                  : (existingCustomer ? 'Update tailoring patron profile and contact info' : 'Mobile number acts as the primary unique customer ID')}
+                {existingCustomer
+                  ? tr('Update tailoring patron profile and contact info', 'کسٹمر کا پروفائل اور رابطہ معلومات اپڈیٹ کریں', 'Customer ka profile aur rabta maloomat update karein')
+                  : tr('Mobile number acts as the primary unique customer ID', 'موبائل نمبر کسٹمر کی بنیادی شناخت کے طور پر استعمال ہوگا', 'Mobile number customer ki bunyadi shanakht ke taur par istemal hoga')}
               </p>
             </div>
           </div>
@@ -178,10 +182,10 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div className="space-y-1 text-xs">
               <p className="font-bold text-sm text-amber-950">
-                {isUrdu ? 'یہ موبائل نمبر پہلے سے درج ہے' : 'Duplicate Mobile Number Detected'}
+                {tr('Duplicate Mobile Number Detected', 'یہ موبائل نمبر پہلے سے درج ہے', 'Yeh Mobile Number Pehle Se Darj Hai')}
               </p>
               <p>
-                {isUrdu ? 'اس نمبر پر پہلے سے کسٹمر موجود ہے:' : 'A customer is already registered with this mobile number:'}{' '}
+                {tr('A customer is already registered with this mobile number:', 'اس نمبر پر پہلے سے کسٹمر موجود ہے:', 'Is number par pehle se customer maujood hai:')}{' '}
                 <strong>{duplicateCustomer.name}</strong> ({duplicateCustomer.mobile}).
               </p>
               <div className="pt-1">
@@ -193,7 +197,13 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                   }}
                   className="inline-flex items-center gap-1 font-semibold text-amber-900 underline hover:text-amber-950"
                 >
-                  <span>{isUrdu ? `${duplicateCustomer.name} کا پروفائل کھولیں` : `Open ${duplicateCustomer.name}'s Profile`}</span>
+                  <span>
+                    {tr(
+                      `Open ${duplicateCustomer.name}'s Profile`,
+                      `${duplicateCustomer.name} کا پروفائل کھولیں`,
+                      `${duplicateCustomer.name} ka profile kholein`
+                    )}
+                  </span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -213,7 +223,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                   <span>{t('cust.mobileNumber', 'Mobile Number')} *</span>
                 </span>
                 <span className="text-[11px] font-semibold text-[#0B1F3A] bg-[#EEF3F9] px-2 py-0.5 rounded border border-[#0B1F3A]/20">
-                  {isUrdu ? 'بنیادی نمبر' : 'Unique ID'}
+                  {tr('Unique ID', 'بنیادی نمبر', 'Unique ID')}
                 </span>
               </label>
               <input
@@ -248,7 +258,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={isUrdu ? 'مثلاً طارق محمود' : 'e.g. Tariq Mehmood'}
+                placeholder={tr('e.g. Tariq Mehmood', 'مثلاً طارق محمود', 'Maslan Tariq Mehmood')}
                 className={`w-full px-4 py-3 bg-slate-50 focus:bg-white border rounded-xl text-base text-[#172033] placeholder:text-slate-400 focus:outline-hidden transition-all ${
                   errors.name
                     ? 'border-red-400 ring-2 ring-red-400/20'
@@ -301,7 +311,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                placeholder={isUrdu ? 'مثلاً نصیر آباد، راولپنڈی' : 'e.g. Naseerabad, Rawalpindi'}
+                placeholder={tr('e.g. Naseerabad, Rawalpindi', 'مثلاً نصیر آباد، راولپنڈی', 'Maslan Naseerabad, Rawalpindi')}
                 className="w-full px-4 py-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm text-[#172033] placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A] transition-all"
               />
             </div>
@@ -317,7 +327,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
               type="text"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder={isUrdu ? 'گلی، مکان یا محلہ...' : 'Street, plaza, area...'}
+              placeholder={tr('Street, plaza, area...', 'گلی، مکان یا محلہ...', 'Gali, makaan ya mohalla...')}
               className="w-full px-4 py-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm text-[#172033] placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A] transition-all"
             />
           </div>
@@ -334,7 +344,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                 rows={2}
                 value={initialNote}
                 onChange={(e) => setInitialNote(e.target.value)}
-                placeholder={isUrdu ? 'مثلاً: فٹنگ یا کالر کے حوالے سے خاص نوٹ...' : 'e.g. Fitting preference, collar note...'}
+                placeholder={tr('e.g. Fitting preference, collar note...', 'مثلاً: فٹنگ یا کالر کے حوالے سے خاص نوٹ...', 'Maslan: fitting ya collar ke hawale se khas note...')}
                 className="w-full px-4 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm text-[#172033] placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A] transition-all resize-none"
               />
             </div>
@@ -359,7 +369,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
               {isSaving ? (
                 <>
                   <Loader2 className="w-4 h-4 text-white animate-spin" />
-                  <span>{isUrdu ? 'محفوظ ہو رہا ہے...' : 'Saving...'}</span>
+                  <span>{tr('Saving...', 'محفوظ ہو رہا ہے...', 'Save ho raha hai...')}</span>
                 </>
               ) : (
                 <>

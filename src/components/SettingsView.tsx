@@ -64,7 +64,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
   const canUseDigitalShop = canUseDigitalShopProp ?? true;
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
-  const { language, setLanguage, t, isUrdu } = useLanguage();
+  const { language, setLanguage, t, tr, isRTL } = useLanguage();
  const groups = [
    ['business', t('settings.businessProfile', 'Business Profile'), Building2],
    ['account', t('settings.accountSettings', 'Account Settings'), Shield],
@@ -469,9 +469,9 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
  const download=(name:string,data:any)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)};
  const backupAll=()=>download(`habib-fabrics-backup-${new Date().toISOString().slice(0,10)}.json`,{format:'HABIB_FABRICS_BACKUP_V1',version:'3.0',exportedAt:new Date().toISOString(),workshop,customers,orders,payments,staff,assignments,staffPayments,categories,units,inventory,inventoryLogs,posSales,expenses});
  const profileStats=(s:StaffMember)=>{const a=assignments.filter(x=>x.staffId===s.id);const completed=a.filter(x=>x.status==='Completed').length,pending=a.filter(x=>x.status!=='Completed').length;const completedWork=a.filter(x=>x.status==='Completed').length;const estimated=s.payType==='Monthly Salary'?s.payRate:completedWork*s.payRate;const paid=staffPayments.filter(p=>p.staffId===s.id).reduce((n,p)=>n+p.amount,0);return {a,completed,pending,estimated,paid,balance:Math.max(0,estimated-paid)}};
- return <div className="max-w-6xl space-y-5 animate-in fade-in duration-200 font-sans"><div><div className="flex items-center gap-2 text-[#0B1F3A] mb-1"><Settings className="w-4 h-4 text-[#C89214]"/><span className="text-xs font-semibold uppercase tracking-wider">HABIB FABRICS Control Center</span></div><h1 className="text-xl font-semibold text-slate-900">Settings</h1><p className="text-sm text-slate-500 mt-1">Manage your shop profile, account PIN, tailoring preferences, staff and backups.</p></div>{saved&&<div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2"><CheckCircle2 className="w-4 h-4"/>Changes saved successfully.</div>}{error&&<div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex justify-between"><span>{error}</span><button onClick={()=>setError('')}><X className="w-4 h-4"/></button></div>}
- <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-5 items-start"><aside className="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm lg:sticky lg:top-4">{groups.map(([id,label,I])=><button key={id} onClick={()=>setOpen(id)} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-semibold ${open===id?'bg-[#EEF3F9] text-[#0B1F3A] font-bold':'text-slate-600 hover:bg-slate-50'}`}><I className="w-4 h-4"/>{label}</button>)}</aside><div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
- {open==='business'&&<><SectionTitle icon={Building2} title="Business Profile" text="Your private business and owner identity."/><div className="grid sm:grid-cols-2 gap-4 mt-5"><Field label="Owner Name" value={ownerName} onChange={setOwnerName}/><Field label="Business Phone" value={mobile} onChange={setMobile}/><Field label="Email" value={email} onChange={setEmail}/><Field label="Business Logo / Profile Picture" value={logoUrl} onChange={setLogoUrl}/></div><input ref={logoRef} type="file" accept="image/*" onChange={imageUpload(setLogoUrl,'profile',700)} className="hidden"/><button onClick={()=>logoRef.current?.click()} className="mt-4 px-3 py-2 rounded-xl border text-xs font-semibold"><Upload className="w-3.5 h-3.5 inline mr-1"/>Upload Logo (auto-compressed to WebP ≤ 500 KB)</button></>}
+ return <div dir={isRTL ? 'rtl' : 'ltr'} className="max-w-6xl space-y-5 animate-in fade-in duration-200 font-sans"><div><div className="flex items-center gap-2 text-[#0B1F3A] mb-1"><Settings className="w-4 h-4 text-[#C89214]"/><span className="text-xs font-semibold uppercase tracking-wider">{tr('HABIB FABRICS Control Center', 'حبیب فیبرکس کنٹرول سینٹر', 'HABIB FABRICS Control Center')}</span></div><h1 className="text-xl font-semibold text-slate-900">{t('settings.title', 'Settings')}</h1><p className="text-sm text-slate-500 mt-1">{tr('Manage your shop profile, account PIN, tailoring preferences, staff and backups.', 'اپنی دکان کی پروفائل، اکاؤنٹ پن، سلائی کی ترجیحات، اسٹاف اور بیک اپ منظم کریں۔', 'Apni dukan ki profile, account PIN, silai ki tarjeehat, staff aur backup manage karein.')}</p></div>{saved&&<div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2"><CheckCircle2 className="w-4 h-4"/>{tr('Changes saved successfully.', 'تبدیلیاں کامیابی سے محفوظ ہو گئیں۔', 'Tabdeeliyan kamyabi se mehfooz ho gayin.')}</div>}{error&&<div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex justify-between"><span>{error}</span><button onClick={()=>setError('')}><X className="w-4 h-4"/></button></div>}
+ <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-5 items-start"><aside className="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm lg:sticky lg:top-4">{groups.map(([id,label,I])=><button key={id} onClick={()=>setOpen(id)} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-start text-xs font-semibold ${open===id?'bg-[#EEF3F9] text-[#0B1F3A] font-bold':'text-slate-600 hover:bg-slate-50'}`}><I className="w-4 h-4"/>{label}</button>)}</aside><div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+ {open==='business'&&<><SectionTitle icon={Building2} title={t('settings.businessProfile', 'Business Profile')} text={tr('Your private business and owner identity.', 'آپ کی دکان اور مالک کی تفصیلات۔', 'Aapki dukan aur malik ki tafseelat.')}/><div className="grid sm:grid-cols-2 gap-4 mt-5"><Field label={tr('Owner Name', 'مالک کا نام', 'Malik Ka Naam')} value={ownerName} onChange={setOwnerName}/><Field label={tr('Business Phone', 'دکان کا فون نمبر', 'Dukan Ka Phone')} value={mobile} onChange={setMobile}/><Field label={tr('Email', 'ای میل', 'Email')} value={email} onChange={setEmail}/><Field label={tr('Business Logo / Profile Picture', 'دکان کا لوگو / تصویر', 'Dukan Ka Logo / Tasveer')} value={logoUrl} onChange={setLogoUrl}/></div><input ref={logoRef} type="file" accept="image/*" onChange={imageUpload(setLogoUrl,'profile',700)} className="hidden"/><button onClick={()=>logoRef.current?.click()} className="mt-4 px-3 py-2 rounded-xl border text-xs font-semibold"><Upload className="w-3.5 h-3.5 inline mr-1"/>{tr('Upload Logo (auto-compressed to WebP ≤ 500 KB)', 'لوگو اپلوڈ کریں', 'Logo Upload Karein')}</button></>}
  {open==='plan'&&(() => {
     const planId = subscription?.plan_id || 'starter';
     const planName = planId === 'business' ? 'Business Plan' : planId === 'professional' ? 'Professional Plan' : 'Starter Plan (Free)';
@@ -737,8 +737,8 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
     <div className="space-y-6">
       <SectionTitle 
         icon={Shield} 
-        title="Account Settings" 
-        text="Manage owner information and security login PIN."
+        title={t('settings.accountSettings', 'Account Settings')} 
+        text={tr('Manage owner information and security login PIN.', 'مالک کی معلومات اور سیکیورٹی لاگ ان پن منظم کریں۔', 'Malik ki maloomat aur security login PIN manage karein.')}
       />
 
       <div className="space-y-4">
@@ -749,7 +749,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
               {ownerName.charAt(0).toUpperCase() || 'T'}
             </div>
             <div>
-              <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Workshop Owner</span>
+              <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">{tr('Workshop Owner', 'ورکشاپ مالک', 'Workshop Malik')}</span>
               <h3 className="text-base font-bold text-slate-900">{ownerName || 'Shahid Khan'}</h3>
               <p className="text-xs text-slate-500">{workshop.shopName || 'HABIB FABRICS & TAILORING SHOP'}</p>
             </div>
@@ -757,12 +757,12 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Login Mobile Number</span>
-              <span className="text-xs font-mono font-bold text-slate-900 mt-0.5 block">{mobile || 'Not set'}</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">{tr('Login Mobile Number', 'لاگ ان موبائل نمبر', 'Login Mobile Number')}</span>
+              <span dir="ltr" className="text-xs font-mono font-bold text-slate-900 mt-0.5 block">{mobile || tr('Not set', 'درج نہیں', 'Darj nahi')}</span>
             </div>
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
-              <span className="text-[10px] text-slate-400 font-bold uppercase block">Account Email</span>
-              <span className="text-xs font-mono font-semibold text-slate-700 mt-0.5 block truncate">{email || 'Not configured'}</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">{tr('Account Email', 'اکاؤنٹ ای میل', 'Account Email')}</span>
+              <span dir="ltr" className="text-xs font-mono font-semibold text-slate-700 mt-0.5 block truncate">{email || tr('Not configured', 'درج نہیں', 'Darj nahi')}</span>
             </div>
           </div>
         </div>
@@ -774,15 +774,15 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-slate-900">Security Login PIN</h4>
+              <h4 className="text-sm font-bold text-slate-900">{tr('Security Login PIN', 'سیکیورٹی لاگ ان پن', 'Security Login PIN')}</h4>
               <p className="text-xs text-slate-600 mt-0.5">
-                Used by the tailor/owner to quickly log in to the DARZZY dashboard.
+                {tr('Used by the tailor/owner to quickly log in to the dashboard.', 'ڈیش بورڈ میں فوری لاگ ان کے لیے استعمال ہوتا ہے۔', 'Dashboard mein fauri login ke liye istemal hota hai.')}
               </p>
               <div className="flex items-center gap-2 mt-2">
                 <span className="text-xs font-mono font-black tracking-widest text-[#075B3A] bg-white px-2.5 py-1 rounded-md border border-[#A7E2BE]">
                   ● ● ● ● ● ●
                 </span>
-                <span className="text-[11px] font-semibold text-emerald-700">Active &amp; Protected</span>
+                <span className="text-[11px] font-semibold text-emerald-700">{tr('Active & Protected', 'محفوظ اور فعال', 'Mehfooz aur Active')}</span>
               </div>
             </div>
           </div>
@@ -803,38 +803,38 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#075B3A] hover:bg-[#064E31] text-white text-xs font-bold shadow-xs transition shrink-0 active:scale-95 cursor-pointer"
           >
             <KeyRound className="w-4 h-4" />
-            Change Security PIN
+            {tr('Change Security PIN', 'سیکیورٹی پن تبدیل کریں', 'Security PIN Badlein')}
           </button>
         </div>
       </div>
     </div>
   )}
- {open==='tailoring'&&<><SectionTitle icon={Ruler} title="Tailoring Preferences" text="Set defaults used by your workshop."/><div className="mt-5 max-w-sm"><label className="block text-xs font-semibold mb-1.5">Default Measurement Unit</label><select value={defaultUnit} onChange={e=>setDefaultUnit(e.target.value as any)} className="w-full px-3.5 py-2.5 border rounded-xl text-sm"><option>Inches</option><option>CM</option></select></div></>}
+ {open==='tailoring'&&<><SectionTitle icon={Ruler} title={t('settings.tailoringPref', 'Tailoring Preferences')} text={tr('Set defaults used by your workshop.', 'ورکشاپ کی بنیادی ترتیبات منتخب کریں۔', 'Workshop ki bunyadi tarjeehat muntakhib karein.')}/><div className="mt-5 max-w-sm"><label className="block text-xs font-semibold mb-1.5">{tr('Default Measurement Unit', 'ناپ کا بنیادی یونٹ', 'Naap Ka Bunyadi Unit')}</label><select value={defaultUnit} onChange={e=>setDefaultUnit(e.target.value as any)} className="w-full px-3.5 py-2.5 border rounded-xl text-sm"><option value="Inches">{tr('Inches', 'انچ', 'Inches')}</option><option value="CM">{tr('CM', 'سینٹی میٹر', 'CM')}</option></select></div></>}
  
   {open==='backup'&&<div className="space-y-6">
-   <SectionTitle icon={Database} title="Data & Cloud Backup" text="Download complete snapshots of your workshop data or restore anytime with full Google Drive cloud compatibility."/>
+   <SectionTitle icon={Database} title={t('settings.backupData', 'Data & Cloud Backup')} text={tr('Download complete snapshots of your workshop data or restore anytime.', 'اپنے پورے ورکشاپ ڈیٹا کا مکمل بیک اپ ڈاؤن لوڈ کریں یا بحال کریں۔', 'Apne poore workshop data ka mukammal backup download ya restore karein.')}/>
    
    {/* Snapshot Stats */}
    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-       <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Customers</p>
+       <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{t('nav.customers', 'Customers')}</p>
        <p className="text-2xl font-bold text-slate-900 mt-1">{customers.length}</p>
-       <p className="text-[10px] text-emerald-700 font-medium mt-1">With Measurements</p>
+       <p className="text-[10px] text-emerald-700 font-medium mt-1">{tr('With Measurements', 'ناپ سمیت', 'Naap Samet')}</p>
      </div>
      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-       <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Orders</p>
+       <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{t('nav.orders', 'Orders')}</p>
        <p className="text-2xl font-bold text-slate-900 mt-1">{orders.length}</p>
-       <p className="text-[10px] text-emerald-700 font-medium mt-1">Active & History</p>
+       <p className="text-[10px] text-emerald-700 font-medium mt-1">{tr('Active & History', 'جاری و مکمل', 'Jari o Mukammal')}</p>
      </div>
      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-       <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Payments</p>
+       <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{t('nav.payments', 'Payments')}</p>
        <p className="text-2xl font-bold text-slate-900 mt-1">{payments.length}</p>
-       <p className="text-[10px] text-emerald-700 font-medium mt-1">Ledger Records</p>
+       <p className="text-[10px] text-emerald-700 font-medium mt-1">{tr('Ledger Records', 'کھاتہ ریکارڈز', 'Khata Records')}</p>
      </div>
      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-       <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Staff & Team</p>
+       <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{t('settings.staffTeam', 'Staff & Team')}</p>
        <p className="text-2xl font-bold text-slate-900 mt-1">{staff.length}</p>
-       <p className="text-[10px] text-emerald-700 font-medium mt-1">Assignments & Pay</p>
+       <p className="text-[10px] text-emerald-700 font-medium mt-1">{tr('Assignments & Pay', 'کام و تنخواہ', 'Kaam o Tankhwah')}</p>
      </div>
    </div>
 
@@ -845,13 +845,13 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
        <div>
          <div className="flex items-center gap-2.5 mb-2 text-[#075B3A]">
            <Download className="w-5 h-5"/>
-           <h3 className="text-sm font-bold text-slate-900">Download Full Backup (.json)</h3>
+           <h3 className="text-sm font-bold text-slate-900">{tr('Download Full Backup (.json)', 'مکمل بیک اپ ڈاؤن لوڈ کریں (.json)', 'Mukammal Backup Download Karein (.json)')}</h3>
          </div>
          <p className="text-xs text-slate-600 leading-relaxed">
-           Exports a 100% complete point-in-time snapshot of your customers, measurements, orders, payment history, and staff records.
+           {tr('Exports a 100% complete point-in-time snapshot of your customers, measurements, orders, payment history, and staff records.', 'کسٹمرز، ناپ، آرڈرز، ادائیگیوں اور اسٹاف کا 100٪ مکمل بیک اپ حاصل کریں۔', 'Customers, naap, orders, payments aur staff ka 100% mukammal backup hasil karein.')}
          </p>
          <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100/70 text-emerald-800 text-[11px] font-semibold">
-           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600"/> Full Standalone Snapshot
+           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600"/> {tr('Full Standalone Snapshot', 'مکمل بیک اپ فائل', 'Mukammal Backup File')}
          </div>
        </div>
        <button
@@ -860,7 +860,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
          className="mt-5 w-full py-3 px-4 rounded-xl bg-[#075B3A] hover:bg-[#064c30] active:scale-[0.98] text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm cursor-pointer"
        >
          <Download className="w-4 h-4"/>
-         Download Backup File
+         {tr('Download Backup File', 'بیک اپ فائل ڈاؤن لوڈ کریں', 'Backup File Download Karein')}
        </button>
      </div>
 
@@ -869,13 +869,13 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
        <div>
          <div className="flex items-center gap-2.5 mb-2 text-slate-800">
            <Upload className="w-5 h-5 text-slate-700"/>
-           <h3 className="text-sm font-bold text-slate-900">Restore from Backup</h3>
+           <h3 className="text-sm font-bold text-slate-900">{tr('Restore from Backup', 'بیک اپ سے ڈیٹا بحال کریں', 'Backup Se Data Bahal Karein')}</h3>
          </div>
          <p className="text-xs text-slate-600 leading-relaxed">
-           Upload a previously exported DARZZY <code className="text-[11px] font-mono bg-slate-100 px-1 py-0.5 rounded">.json</code> file to restore missing data or recover your records.
+           {tr('Upload a previously exported .json file to restore missing data or recover your records.', 'پہلے سے محفوظ .json بیک اپ فائل اپلوڈ کر کے ریکارڈ بحال کریں۔', 'Pehle se mehfooz .json backup file upload kar ke records bahal karein.')}
          </p>
          <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2 mt-3 font-medium">
-           Existing records with the same IDs will be updated with the backup data.
+           {tr('Existing records with the same IDs will be updated with the backup data.', 'موجودہ ریکارڈز بیک اپ فائل کے مطابق اپڈیٹ ہو جائیں گے۔', 'Maujooda records backup data ke mutabiq update ho jayenge.')}
          </p>
        </div>
        <div>
@@ -886,7 +886,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
            onChange={async (e) => {
              const file = e.target.files?.[0];
              if (!file) return;
-             if (!confirm('Are you sure you want to restore data from this backup file?')) {
+             if (!confirm(tr('Are you sure you want to restore data from this backup file?', 'کیا آپ اس بیک اپ فائل سے ڈیٹا بحال کرنا چاہتے ہیں؟', 'Kya aap is backup file se data restore karna chahte hain?'))) {
                e.target.value = '';
                return;
              }
@@ -909,7 +909,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
            className="mt-5 w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition flex items-center justify-center gap-2 border border-slate-300 cursor-pointer active:scale-[0.98]"
          >
            <Upload className="w-4 h-4"/>
-           Choose File &amp; Restore
+           {tr('Choose File & Restore', 'فائل منتخب کر کے بحال کریں', 'File Muntakhib Kar Ke Restore Karein')}
          </button>
        </div>
      </div>
@@ -952,7 +952,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
      </div>
    </div>
  </div>}
- {open==='notifications'&&<><SectionTitle icon={Bell} title="Notifications" text="Choose workshop reminders."/><div className="space-y-3 mt-5">{[['WhatsApp / Fitting Alerts',whatsappAlerts,setWhatsappAlerts],['New Order Alerts',orderAlerts,setOrderAlerts],['Payment Due Alerts',paymentAlerts,setPaymentAlerts],['Delivery Reminders',deliveryAlerts,setDeliveryAlerts]].map(([t,v,setter]:any)=><div className="flex items-center justify-between p-4 rounded-xl border bg-slate-50" key={t as string}><span className="text-xs font-semibold">{t as string}</span><Toggle checked={v as boolean} onChange={setter}/></div>)}</div></>}
+ {open==='notifications'&&<><SectionTitle icon={Bell} title={t('settings.notifications', 'Notifications')} text={tr('Choose workshop reminders.', 'ورکشاپ کی یاد دہانیوں کی سیٹنگز۔', 'Workshop ki yad-dehaniyan muntakhib karein.')}/><div className="space-y-3 mt-5">{[[tr('WhatsApp / Fitting Alerts', 'واٹس ایپ / فٹنگ الرٹس', 'WhatsApp / Fitting Alerts'),whatsappAlerts,setWhatsappAlerts],[tr('New Order Alerts', 'نئے آرڈر الرٹس', 'Naye Order Alerts'),orderAlerts,setOrderAlerts],[tr('Payment Due Alerts', 'بقایا ادائیگی الرٹس', 'Baqaya Payment Alerts'),paymentAlerts,setPaymentAlerts],[tr('Delivery Reminders', 'ڈیلیوری یاد دہانی', 'Delivery Reminders'),deliveryAlerts,setDeliveryAlerts]].map(([t,v,setter]:any)=><div className="flex items-center justify-between p-4 rounded-xl border bg-slate-50" key={t as string}><span className="text-xs font-semibold">{t as string}</span><Toggle checked={v as boolean} onChange={setter}/></div>)}</div></>}
   {open==='digital'&&(!canUseDigitalShop ? (
     <div className="min-h-[360px] flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl border border-emerald-200 bg-emerald-50/60 p-7 text-center shadow-sm">
@@ -1137,7 +1137,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
 
     return (
       <>
-        <SectionTitle icon={Users} title="Staff & Team" text="Manage tailoring workers and staff accounts."/>
+        <SectionTitle icon={Users} title={t('settings.staffTeam', 'Staff & Team')} text={tr('Manage tailoring workers and staff accounts.', 'درزی کاریگروں اور اسٹاف کے اکاؤنٹس سنبھالیں۔', 'Karigaron aur staff accounts manage karein.')}/>
         
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
@@ -1146,19 +1146,19 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
               onClick={() => setTeamFilter('tailors')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${teamFilter === 'tailors' ? 'bg-white text-[#075B3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
             >
-              ✂️ Tailoring Staff ({tailoringStaff.length})
+              ✂️ {tr('Tailoring Staff', 'سلائی اسٹاف', 'Silai Staff')} ({tailoringStaff.length})
             </button>
             <button
               type="button"
               onClick={() => setTeamFilter('all')}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${teamFilter === 'all' ? 'bg-white text-[#075B3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
             >
-              All ({staff.length})
+              {t('payments.all', 'All')} ({staff.length})
             </button>
           </div>
 
           <button onClick={openAddStaff} className="px-4 py-2.5 rounded-xl bg-[#075B3A] text-white text-xs font-semibold cursor-pointer shrink-0">
-            <Plus className="w-4 h-4 inline mr-1"/>Add Tailoring Staff
+            <Plus className="w-4 h-4 inline mr-1"/>{tr('Add Tailoring Staff', 'نیا کاریگر شامل کریں', 'Naya Karigar Shamil Karein')}
           </button>
         </div>
 
@@ -1208,15 +1208,15 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
     );
   })())}
  {open==='language'&&<div className="space-y-6">
-   <SectionTitle icon={MessageSquare} title={t('settings.languageDisplay', 'Language & Display')} text="Choose interface language and system preferences."/>
+   <SectionTitle icon={MessageSquare} title={t('settings.languageDisplay', 'Language & Display')} text={tr('Choose interface language and system preferences.', 'ایپ کی زبان اور ڈسپلے کی ترتیبات منتخب کریں۔', 'App ki zuban aur display ki tarjeehat muntakhib karein.')}/>
    <div className="grid sm:grid-cols-2 gap-5 mt-5">
      <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
-       <label className="text-xs font-bold text-slate-900 block">{t('settings.interfaceLanguage', 'Interface Language / سسٹم کی زبان')}</label>
+       <label className="text-xs font-bold text-slate-900 block">{t('settings.interfaceLanguage', 'Interface Language')}</label>
        <div className="space-y-2">
          {[
-           { id: 'en' as Language, title: 'English', desc: 'Standard English interface' },
-            { id: 'roman' as Language, title: 'Roman Urdu', desc: 'Roman Urdu interface (Gahak, Silai, Naap, Khata)' },
-            { id: 'ur' as Language, title: 'اردو (نستعلیق)', desc: 'مکمل اردو انٹرفیس مع نستعلیق خط' },
+           { id: 'en' as Language, title: 'English', desc: tr('Standard English interface', 'انگریزی انٹرفیس', 'Standard English interface') },
+            { id: 'roman' as Language, title: 'Roman Urdu', desc: tr('Roman Urdu interface (Customer, Silai, Naap, Khata)', 'رومن اردو انٹرفیس', 'Roman Urdu interface (Gahak, Silai, Naap, Khata)') },
+            { id: 'ur' as Language, title: 'اردو', desc: 'مکمل اردو انٹرفیس' },
          ].map((opt) => (
            <div
              key={opt.id}
@@ -1239,7 +1239,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
        </div>
      </div>
      <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
-       <label className="text-xs font-bold text-slate-900 block">{t('settings.currency', 'Currency / کرنسی')}</label>
+       <label className="text-xs font-bold text-slate-900 block">{t('settings.currency', 'Currency')}</label>
        <select value={currency} onChange={e=>setCurrency(e.target.value)} className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold">
          <option value="PKR">PKR (Rs. Pakistani Rupee)</option>
          <option value="SAR">SAR (Saudi Riyal)</option>
@@ -1248,12 +1248,18 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
        </select>
        <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900">
          <CheckCircle2 className="w-4 h-4 text-[#075B3A] inline mr-1" />
-         <span>اردو منتخب کرنے پر پوری ویب سائٹ، مینو، اور رجسٹریشن کے فارم فوراً اردو نستعلیق میں تبدیل ہو جاتے ہیں۔</span>
+         <span>
+           {tr(
+             'Changing language instantly updates all menus, measurements, orders, customers, payments, and print slips across the entire app.',
+             'زبان تبدیل کرنے پر پوری ایپ، ناپ، آرڈرز، کسٹمرز، ادائیگیاں اور پرنٹ سلپس فوراً منتخب زبان میں تبدیل ہو جاتے ہیں۔',
+             'Zuban badalne par poori app, naap, orders, customers, payments aur print slips fauran tabdeel ho jate hain.'
+           )}
+         </span>
        </div>
      </div>
    </div>
  </div>}
- <div className="pt-5 mt-5 border-t flex justify-end"><button onClick={save} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#075B3A] text-white text-xs font-semibold"><Save className="w-4 h-4"/>Save Settings</button></div></div></div>
+ <div className="pt-5 mt-5 border-t flex justify-end"><button onClick={save} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#075B3A] text-white text-xs font-semibold"><Save className="w-4 h-4"/>{tr('Save Settings', 'سیٹنگز محفوظ کریں', 'Settings Mehfooz Karein')}</button></div></div></div>
   {staffModal && (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl w-full max-w-2xl p-4 sm:p-6 shadow-2xl max-h-[calc(100vh-2rem)] overflow-y-auto">

@@ -41,7 +41,7 @@ export const MeasurementsMainView: React.FC<MeasurementsMainViewProps> = ({
   onOpenAddCustomer,
   canPrintSlip = true,
 }) => {
-  const { t, isUrdu } = useLanguage();
+  const { t, tr, isRTL } = useLanguage();
   const [customerSearch, setCustomerSearch] = useState('');
 
   const filteredCustomers = customers.filter((c) => matchCustomer(c, customerSearch));
@@ -50,7 +50,7 @@ export const MeasurementsMainView: React.FC<MeasurementsMainViewProps> = ({
     : (selectedCustomer || customers[0] || null);
 
   return (
-    <div dir={isUrdu ? 'rtl' : 'ltr'} className="space-y-6 animate-in fade-in duration-200">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-6 animate-in fade-in duration-200">
       {/* Measurement Book Header */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -95,9 +95,11 @@ export const MeasurementsMainView: React.FC<MeasurementsMainViewProps> = ({
           <div>
             <h3 className="text-lg font-bold text-slate-900 font-sans">{t('measure.selectCustomer', 'No Customer Selected')}</h3>
             <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
-              {isUrdu
-                ? 'ناپ دیکھنے یا نیا ناپ محفوظ کرنے کے لیے پہلے کسٹمر رجسٹر کریں یا فہرست سے منتخب کریں۔'
-                : 'Please register a customer or select one from the directory to view and record tailoring measurements.'}
+              {tr(
+                'Please register a customer or select one from the directory to view and record tailoring measurements.',
+                'ناپ دیکھنے یا نیا ناپ محفوظ کرنے کے لیے پہلے کسٹمر رجسٹر کریں یا فہرست سے منتخب کریں۔',
+                'Naap dekhne ya naya naap save karne ke liye pehle customer register karein ya list se select karein.'
+              )}
             </p>
           </div>
           <button

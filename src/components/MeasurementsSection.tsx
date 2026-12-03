@@ -17,6 +17,7 @@ import { Customer, CustomerMeasurementRecord, MeasurementUnit, WorkshopProfile }
 import { GARMENT_TEMPLATES, MeasurementFieldDef, StyleCheckboxDef } from '../data/garmentTemplates';
 import { FlipPrintSlipModal } from './FlipPrintSlipModal';
 import { DEFAULT_WORKSHOP } from '../data/workshopProfile';
+import { useLanguage } from '../context/LanguageContext';
 
 interface MeasurementsSectionProps {
   customer: Customer;
@@ -38,10 +39,10 @@ interface MeasurementsSectionProps {
 }
 
 const FAMILY_RELATIONS_LIST = [
-  { id: 'Son', en: 'Son', ur: 'بیٹا' },
-  { id: 'Brother', en: 'Brother', ur: 'بھائی' },
-  { id: 'Father', en: 'Father', ur: 'والد' },
-  { id: 'Other', en: 'Other', ur: 'دیگر' },
+  { id: 'Son', en: 'Son', ur: 'بیٹا', roman: 'Beta' },
+  { id: 'Brother', en: 'Brother', ur: 'بھائی', roman: 'Bhai' },
+  { id: 'Father', en: 'Father', ur: 'والد', roman: 'Walid' },
+  { id: 'Other', en: 'Other', ur: 'دیگر', roman: 'Deegar' },
 ];
 
 export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
@@ -52,6 +53,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
   onQuickOrder,
   canPrintSlip = true,
 }) => {
+  const { isUrdu, isRoman, isRTL, tr, t } = useLanguage();
   const [activeProfile, setActiveProfile] = useState<string>('Self');
   const [showAddFamilyModal, setShowAddFamilyModal] = useState(false);
   const [newFamilyRelation, setNewFamilyRelation] = useState('Son');
@@ -95,8 +97,8 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
 
   const translateRelation = (rel?: string): string => {
     const found = FAMILY_RELATIONS_LIST.find((r) => r.id.toLowerCase() === (rel || '').toLowerCase());
-    if (!found) return rel || 'فیملی';
-    return found.ur;
+    if (!found) return rel || tr('Family', 'فیملی', 'Family');
+    return isUrdu ? found.ur : isRoman ? found.roman : found.en;
   };
 
   const formatCleanLabel = (relation?: string, name?: string, fallbackKey?: string): string => {
@@ -128,7 +130,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
       }
     });
     return list;
-  }, [customer.familyMembers, customer.measurements]);
+  }, [customer.familyMembers, customer.measurements, isUrdu, isRoman]);
 
   const currentProfileInfo = allFamilyProfiles.find(
     (p) => p.key.toLowerCase() === activeProfile.toLowerCase() || isSameFamilyProfile(p, { key: activeProfile })
@@ -305,6 +307,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
     const val = formValues[field.key] || '';
     const isSelect = field.fieldType === 'select' && field.selectOptions && field.selectOptions.length > 0;
     const hasCustomVal = isSelect && val && !field.selectOptions!.some((o) => o.value === val);
+    const fieldLabel = isUrdu ? field.urduScript : isRoman ? (field.roman || field.label) : field.label;
 
     return (
       <div key={field.key} className="flex items-center justify-between gap-2.5">
@@ -312,7 +315,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
           htmlFor={`meas-${field.key}`}
           className="text-sm font-bold text-[#0B1F3A] leading-snug min-w-0"
         >
-          {field.urduScript}
+          {fieldLabel}
         </label>
 
         {isSelect ? (
@@ -322,11 +325,11 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
             onChange={(e) => handleFieldChange(field.key, e.target.value)}
             className="w-36 sm:w-40 shrink-0 px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
           >
-            <option value="">منتخب کریں...</option>
+            <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
             {hasCustomVal && <option value={val}>{val}</option>}
             {field.selectOptions!.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {opt.urdu}
+                {isUrdu ? opt.urdu : isRoman ? (opt.roman || opt.label) : opt.label}
               </option>
             ))}
           </select>
@@ -347,6 +350,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
 
   const renderCheckboxButton = (chk: StyleCheckboxDef) => {
     const checked = formValues[chk.key] === 'Y';
+    const chkLabel = isUrdu ? chk.urdu : isRoman ? (chk.roman || chk.label) : chk.label;
     return (
       <button
         key={chk.key}
@@ -356,10 +360,10 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
         className={`w-full px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-between gap-2 cursor-pointer transition text-start ${
           checked
             ? 'bg-[#0B1F3A] text-white ring-1 ring-[#C89214] shadow-2xs'
-            : 'bg-slate-50 text-[#0B1F3A] border border-slate-200 hover:border-slate-300 hover:bg-slate-100/70'
+            : 'bg-white text-[#0B1F3A] border border-slate-200 hover:border-slate-300 hover:bg-slate-100/70'
         }`}
       >
-        <span className="leading-snug">{chk.urdu}</span>
+        <span className="leading-snug">{chkLabel}</span>
         <span
           className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
             checked ? 'bg-[#E4B334] border-[#E4B334] text-[#071529]' : 'bg-white border-slate-400 text-transparent'
@@ -371,10 +375,24 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
     );
   };
 
-  const entryTitle = selectedTemplate.entryTitleUrdu || `${selectedTemplate.urduName} اندراج`;
+  const garmentDisplayName = isUrdu
+    ? selectedTemplate.urduName
+    : isRoman
+      ? (selectedTemplate.romanName || selectedTemplate.name)
+      : selectedTemplate.name;
+
+  const entryTitle = isUrdu
+    ? (selectedTemplate.entryTitleUrdu || `${selectedTemplate.urduName} اندراج`)
+    : isRoman
+      ? (selectedTemplate.entryTitleRoman || `${selectedTemplate.romanName || selectedTemplate.name} Naap Indraj`)
+      : (selectedTemplate.entryTitleEng || `${selectedTemplate.name} Measurements`);
+
+  const unitLabel = selectedUnit === 'CM'
+    ? tr('CM', 'سینٹی میٹر', 'CM')
+    : tr('Inches', 'انچ', 'Inches');
 
   return (
-    <div dir="rtl" className="space-y-4 pb-24 lg:pb-6 animate-in fade-in duration-200 max-w-5xl mx-auto">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-4 pb-24 lg:pb-6 animate-in fade-in duration-200 max-w-5xl mx-auto">
       {/* Compact Header Card: Profile Chips, Garment & Unit, Actions */}
       <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -410,7 +428,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
               className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#EEF3F9] text-[#0B1F3A] hover:bg-[#DDE7F3] cursor-pointer inline-flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>فیملی ممبر</span>
+              <span>{tr('Family Member', 'فیملی ممبر', 'Family Member')}</span>
             </button>
           </div>
 
@@ -423,7 +441,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B1F3A] text-white font-bold text-xs cursor-pointer"
               >
                 <Edit3 className="w-3.5 h-3.5 text-[#E4B334]" />
-                <span>ترمیم</span>
+                <span>{t('action.edit', 'Edit')}</span>
               </button>
             )}
             {canPrintSlip && (
@@ -434,7 +452,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#0B1F3A] text-[#0B1F3A] hover:bg-[#EEF3F9] font-bold text-xs cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>پرنٹ سلپ</span>
+                <span>{t('measure.printSlip', 'Print Slip')}</span>
               </button>
             )}
             {onQuickOrder && (
@@ -445,14 +463,18 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C89214] text-[#071529] font-bold text-xs cursor-pointer"
               >
                 <Scissors className="w-3.5 h-3.5" />
-                <span>نیا آرڈر</span>
+                <span>{t('orders.newOrder', 'New Order')}</span>
               </button>
             )}
             {activeRecord && (
               <button
                 type="button"
                 onClick={() => {
-                  const msg = `کیا آپ ${selectedTemplate.urduName} کا ناپ حذف کرنا چاہتے ہیں؟`;
+                  const msg = tr(
+                    `Are you sure you want to delete ${garmentDisplayName} measurements?`,
+                    `کیا آپ ${garmentDisplayName} کا ناپ حذف کرنا چاہتے ہیں؟`,
+                    `Kya aap ${garmentDisplayName} ka naap delete karna chahte hain?`
+                  );
                   if (window.confirm(msg)) {
                     onDeleteMeasurement(customer.id, activeRecord.id);
                     setFormValues({});
@@ -460,7 +482,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                   }
                 }}
                 className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
-                title="حذف کریں"
+                title={t('action.delete', 'Delete')}
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -483,7 +505,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
           >
             {GARMENT_TEMPLATES.map((tmpl) => (
               <option key={tmpl.id} value={tmpl.id}>
-                {tmpl.urduName}
+                {isUrdu ? tmpl.urduName : isRoman ? (tmpl.romanName || tmpl.name) : tmpl.name}
               </option>
             ))}
           </select>
@@ -497,25 +519,29 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
             }}
             className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-[#0B1F3A] focus:border-[#0B1F3A] outline-hidden"
           >
-            <option value="Inches">انچ</option>
-            <option value="CM">سینٹی میٹر</option>
+            <option value="Inches">{tr('Inches', 'انچ', 'Inches')}</option>
+            <option value="CM">{tr('CM', 'سینٹی میٹر', 'CM')}</option>
           </select>
         </div>
       </div>
 
-      {/* SCREENSHOT-MATCHED URDU MULTI-COLUMN MEASUREMENT ENTRY FORM */}
+      {/* MULTI-COLUMN MEASUREMENT ENTRY FORM */}
       <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
         <div className="px-4 sm:px-6 py-3 bg-[#F4F6FA] border-b border-slate-200 flex items-center justify-between gap-3">
           <h2 className="text-base sm:text-lg font-extrabold text-[#0B1F3A]">{entryTitle}</h2>
           <span className="text-xs font-bold text-slate-600 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
-            {selectedUnit === 'CM' ? 'سینٹی میٹر' : 'انچ'}
+            {unitLabel}
           </span>
         </div>
 
         <div className="p-4 sm:p-5 space-y-5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {selectedTemplate.sections.map((section, sIdx) => {
-              const sectionTitle = section.title.match(/\((.*?)\)/)?.[1]?.trim() || section.title;
+              const sectionTitle = isUrdu
+                ? (section.title.match(/\((.*?)\)/)?.[1]?.trim() || section.title)
+                : isRoman
+                  ? (section.titleRoman || section.title.replace(/\s*\(.*?\)/, '').trim())
+                  : section.title.replace(/\s*\(.*?\)/, '').trim();
               const isLastSection = sIdx === selectedTemplate.sections.length - 1;
 
               return (
@@ -541,7 +567,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                         htmlFor="measurement-notes-input"
                         className="text-sm font-bold text-[#0B1F3A] pt-1.5 shrink-0"
                       >
-                        ایکسٹرا
+                        {tr('Extra / Notes', 'ایکسٹرا', 'Extra / Notes')}
                       </label>
                       <textarea
                         id="measurement-notes-input"
@@ -551,7 +577,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                           enterEdit();
                           setMeasurementNotes(e.target.value);
                         }}
-                        placeholder="تفصیل لکھیں..."
+                        placeholder={tr('Write details...', 'تفصیل لکھیں...', 'Tafseel likhein...')}
                         className="w-36 sm:w-44 px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden resize-none"
                       />
                     </div>
@@ -566,13 +592,13 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 id="garment-style-checkboxes-card"
                 className={`${
                   hasTwoSections ? 'lg:col-span-4' : 'lg:col-span-6'
-                } bg-white border border-slate-200 rounded-xl p-3.5 space-y-3`}
+                } bg-slate-50/60 border border-slate-200/80 rounded-xl p-3.5 space-y-3`}
               >
-                <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-                  <span className="text-xs sm:text-sm font-extrabold text-[#0B1F3A]">
-                    سٹائل آپشنز
+                <div className="relative flex items-center justify-center pb-1.5 border-b border-slate-200">
+                  <span className="px-3 py-0.5 rounded-md bg-[#0B1F3A] text-white text-xs sm:text-sm font-extrabold tracking-wide">
+                    {tr('Style Options', 'سٹائل آپشنز', 'Style Options')}
                   </span>
-                  <span className="text-[11px] font-bold text-slate-500">
+                  <span className="absolute end-0 text-[11px] font-bold text-slate-500">
                     {styleCheckboxes.filter((c) => formValues[c.key] === 'Y').length}/{styleCheckboxes.length}
                   </span>
                 </div>
@@ -608,12 +634,12 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                   {isSaving ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin text-[#E4B334]" />
-                      <span>محفوظ ہو رہا ہے...</span>
+                      <span>{tr('Saving...', 'محفوظ ہو رہا ہے...', 'Save ho raha hai...')}</span>
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="w-4 h-4 text-[#E4B334]" />
-                      <span>محفوظ کریں</span>
+                      <span>{t('action.save', 'Save')}</span>
                     </>
                   )}
                 </button>
@@ -627,7 +653,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                     }}
                     className="min-w-[110px] py-2.5 px-5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-sm cursor-pointer"
                   >
-                    منسوخ کریں
+                    {t('action.cancel', 'Cancel')}
                   </button>
                 )}
               </>
@@ -640,7 +666,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 className="min-w-[130px] py-2.5 px-5 rounded-xl border border-[#0B1F3A] text-[#0B1F3A] hover:bg-[#EEF3F9] font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
-                <span>پرنٹ سلپ</span>
+                <span>{t('measure.printSlip', 'Print Slip')}</span>
               </button>
             )}
           </div>
@@ -652,13 +678,13 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-2">
           <div className="flex items-center gap-2 text-sm font-bold text-[#0B1F3A]">
             <History className="w-4 h-4" />
-            <span>پرانے ناپ کا ریکارڈ</span>
+            <span>{t('measure.history', 'Measurement History')}</span>
           </div>
           <div className="divide-y divide-slate-100">
             {garmentHistory.map((rec) => (
               <div key={rec.id} className="py-2 flex items-center justify-between text-xs">
                 <span className="font-semibold text-slate-700">
-                  {new Date(rec.updatedAt).toLocaleDateString()} • {rec.unit === 'CM' ? 'سینٹی میٹر' : 'انچ'}
+                  {new Date(rec.updatedAt).toLocaleDateString()} • {rec.unit === 'CM' ? tr('CM', 'سینٹی میٹر', 'CM') : tr('Inches', 'انچ', 'Inches')}
                 </span>
                 <button
                   type="button"
@@ -666,7 +692,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF3F9] text-[#0B1F3A] font-bold cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>بحال کریں</span>
+                  <span>{t('measure.restore', 'Restore')}</span>
                 </button>
               </div>
             ))}
@@ -681,7 +707,9 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <User className="w-5 h-5 text-[#0B1F3A]" />
-                <h3 className="text-base font-bold text-slate-900">فیملی ممبر شامل کریں</h3>
+                <h3 className="text-base font-bold text-slate-900">
+                  {tr('Add Family Member', 'فیملی ممبر شامل کریں', 'Family Member Shamil Karein')}
+                </h3>
               </div>
               <button type="button" onClick={() => setShowAddFamilyModal(false)} className="p-1 text-slate-400">
                 <X className="w-4 h-4" />
@@ -698,7 +726,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                       newFamilyRelation === rel.id ? 'bg-[#0B1F3A] text-white' : 'bg-slate-100 text-slate-700'
                     }`}
                   >
-                    {rel.ur}
+                    {isUrdu ? rel.ur : isRoman ? rel.roman : rel.en}
                   </button>
                 ))}
               </div>
@@ -707,7 +735,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 required
                 value={newFamilyName}
                 onChange={(e) => setNewFamilyName(e.target.value)}
-                placeholder="نام درج کریں"
+                placeholder={tr('Enter name', 'نام درج کریں', 'Naam darj karein')}
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold outline-hidden"
                 autoFocus
               />
@@ -717,10 +745,10 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                   onClick={() => setShowAddFamilyModal(false)}
                   className="flex-1 py-2.5 rounded-xl border border-slate-300 text-xs font-bold cursor-pointer"
                 >
-                  منسوخ کریں
+                  {t('action.cancel', 'Cancel')}
                 </button>
                 <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-bold cursor-pointer">
-                  محفوظ کریں
+                  {t('action.save', 'Save')}
                 </button>
               </div>
             </form>
