@@ -2862,7 +2862,7 @@ export default function App() {
 
   return (
     <AppErrorBoundary key="main-app">
-    <div className="premium-app-shell min-h-screen bg-[#F8F7F2] text-[#0B1F3A] flex flex-col lg:flex-row font-sans selection:bg-[#0B1F3A]/20 selection:text-[#0B1F3A] pb-20 lg:pb-0" style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}>
+    <div className="premium-app-shell min-h-screen bg-[#F5F4EF] text-[#0B1F3A] flex flex-col lg:flex-row font-sans selection:bg-[#0B1F3A]/20 selection:text-[#0B1F3A] pb-20 lg:pb-0" style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}>
       <Navbar
         activeTab={activeTab}
         workshop={workshop}
@@ -2963,25 +2963,25 @@ export default function App() {
               <TrackOrderView orders={orders} />
             ) : (
               <div className="min-h-[55vh] flex items-center justify-center p-4">
-                <div className="max-w-md w-full text-center bg-white border border-emerald-200 rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
-                  <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-[#075B3A] flex items-center justify-center mb-3.5 shadow-inner">
-                    <Crown className="w-7 h-7 text-amber-500" />
+                <div className="max-w-md w-full text-center bg-white border border-[#C89214]/40 rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+                  <div className="w-14 h-14 mx-auto rounded-2xl bg-[#0B1F3A] text-[#E4B334] flex items-center justify-center mb-3.5 shadow-inner">
+                    <Crown className="w-7 h-7 text-[#E4B334]" />
                   </div>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#075B3A] text-xs font-bold uppercase tracking-wider mb-2.5">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FDF9EE] border border-[#C89214]/40 text-[#0B1F3A] text-xs font-bold uppercase tracking-wider mb-2.5">
                     Professional Feature
                   </span>
-                  <h2 className="text-xl font-bold text-slate-900">Live Order Tracking</h2>
+                  <h2 className="text-xl font-bold text-[#0B1F3A]">Live Order Tracking</h2>
                   <p className="text-xs text-slate-600 mt-2 leading-relaxed">
                     Online customer tracking is available on the Professional and Business plans. Upgrade your plan to send live status links and WhatsApp updates to your clients.
                   </p>
 
-                  <div className="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-left space-y-1.5 text-xs text-slate-700">
+                  <div className="mt-5 p-3.5 rounded-2xl bg-[#F7F6F2] border border-slate-200 text-left space-y-1.5 text-xs text-slate-700">
                     <div className="flex items-center gap-2">
-                      <span className="text-[#075B3A] font-bold">✓</span>
+                      <span className="text-[#B8860B] font-bold">✓</span>
                       <span>100 Monthly Orders &amp; 100 Saved Customers</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[#075B3A] font-bold">✓</span>
+                      <span className="text-[#B8860B] font-bold">✓</span>
                       <span>Live Customer Portal &amp; QR Code Tracking</span>
                     </div>
                   </div>
@@ -2994,7 +2994,7 @@ export default function App() {
                         setSettingsAutoUpgradePlan('professional');
                         setActiveTab('settings');
                       }}
-                      className="w-full py-3 rounded-xl bg-[#075B3A] hover:bg-[#064E31] text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-1.5"
+                      className="w-full py-3 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] text-white font-bold text-xs shadow-md border border-[#C89214]/40 transition cursor-pointer flex items-center justify-center gap-1.5"
                     >
                       <span>Upgrade to Professional (Rs. 499 / mo)</span>
                       <ArrowRight className="w-4 h-4" />

@@ -38,15 +38,15 @@ interface Props {
   onRestoreBackup:(file:File)=>Promise<void>; 
 }
 
-const Field:React.FC<{label:string;value:string;onChange:(v:string)=>void;placeholder?:string;type?:string}>=({label,value,onChange,placeholder,type='text'})=><div><label className="block text-xs font-semibold text-slate-700 mb-1.5">{label}</label><input type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#075B3A]/10"/></div>;
+const Field:React.FC<{label:string;value:string;onChange:(v:string)=>void;placeholder?:string;type?:string}>=({label,value,onChange,placeholder,type='text'})=><div><label className="block text-xs font-semibold text-slate-700 mb-1.5">{label}</label><input type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/10"/></div>;
 const Toggle:React.FC<{checked:boolean;onChange:(v:boolean)=>void}>=({checked,onChange})=>(
   <button
     type="button"
     role="switch"
     aria-checked={checked}
     onClick={()=>onChange(!checked)}
-    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#075B3A] focus:ring-offset-2 ${
-      checked ? 'bg-[#075B3A]' : 'bg-slate-300'
+    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#0B1F3A] focus:ring-offset-2 ${
+      checked ? 'bg-[#0B1F3A]' : 'bg-slate-300'
     }`}
   >
     <span
@@ -56,7 +56,7 @@ const Toggle:React.FC<{checked:boolean;onChange:(v:boolean)=>void}>=({checked,on
     />
   </button>
 );
-const SectionTitle:React.FC<{icon:React.ElementType;title:string;text:string}>=({icon:Icon,title,text})=><div className="pb-4 border-b border-slate-100"><div className="flex items-center gap-2 text-slate-900"><Icon className="w-4 h-4 text-[#075B3A]"/><h2 className="text-base font-semibold">{title}</h2></div><p className="text-xs text-slate-500 mt-1">{text}</p></div>;
+const SectionTitle:React.FC<{icon:React.ElementType;title:string;text:string}>=({icon:Icon,title,text})=><div className="pb-4 border-b border-slate-100"><div className="flex items-center gap-2 text-slate-900"><Icon className="w-4 h-4 text-[#0B1F3A]"/><h2 className="text-base font-semibold">{title}</h2></div><p className="text-xs text-slate-500 mt-1">{text}</p></div>;
 
 export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection,autoOpenUpgradePlan,onClearAutoOpenUpgrade,onUpdateWorkshop,customers=[],orders=[],payments=[],staff,assignments,staffPayments,categories=[],units=[],inventory=[],inventoryLogs=[],posSales=[],expenses=[],onAddStaff,canManageStaff: canManageStaffProp,canUseDigitalShop: canUseDigitalShopProp,onUpdateStaff,onDeleteStaff,onUpdateAssignment,onHandover,onAddStaffPayment,onConfirmOrderComplete,onRestoreBackup})=>{
   const currentPlan = (subscription?.plan_id || workshop.subscription_plan || 'starter').toLowerCase();
@@ -491,7 +491,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
             <div className="flex items-center gap-2 text-slate-900">
-              <Crown className="w-4 h-4 text-[#075B3A]"/>
+              <Crown className="w-4 h-4 text-[#0B1F3A]"/>
               <h2 className="text-base font-semibold">Subscription &amp; Plans</h2>
             </div>
             <p className="text-xs text-slate-500 mt-1">View your current usage quotas, feature access, or upgrade your plan anytime.</p>
@@ -499,7 +499,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           <button
             type="button"
             onClick={() => handleOpenUpgrade(planId === 'professional' ? 'business' : 'professional')}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#075B3A] to-[#0D7A4E] hover:opacity-95 text-white text-xs font-bold shadow-sm transition shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#0B1F3A] to-[#163661] hover:opacity-95 text-white text-xs font-bold shadow-sm transition shrink-0 cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
             Upgrade Plan
@@ -507,7 +507,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
         </div>
 
         {/* ACTIVE PLAN HERO CARD */}
-        <div className="p-6 rounded-2xl bg-gradient-to-br from-[#073B28] to-[#075B3A] text-white shadow-md relative overflow-hidden">
+        <div className="p-6 rounded-2xl bg-gradient-to-br from-[#0B1F3A] to-[#0B1F3A] text-white shadow-md relative overflow-hidden">
           <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 w-48 h-48 bg-emerald-400/10 rounded-full blur-2xl pointer-events-none" />
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
             <div>
@@ -555,7 +555,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#075B3A]" />
+              <Sparkles className="w-4 h-4 text-[#0B1F3A]" />
               Available Upgrade Options
             </h4>
             <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
@@ -565,10 +565,10 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
 
           <div className="grid md:grid-cols-2 gap-4">
             {/* Professional Plan Card */}
-            <div className={`p-5 rounded-2xl border-2 transition relative flex flex-col justify-between ${planId === 'professional' ? 'border-[#075B3A] bg-emerald-50/30' : 'border-slate-200 hover:border-emerald-300 bg-white'}`}>
+            <div className={`p-5 rounded-2xl border-2 transition relative flex flex-col justify-between ${planId === 'professional' ? 'border-[#0B1F3A] bg-emerald-50/30' : 'border-slate-200 hover:border-emerald-300 bg-white'}`}>
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#075B3A] bg-[#EAF7EE] px-2.5 py-1 rounded-lg">Professional</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A] bg-[#FDF9EE] px-2.5 py-1 rounded-lg">Professional</span>
                   <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md">Save 25%</span>
                 </div>
                 <div className="flex items-baseline gap-2 mt-2">
@@ -580,27 +580,27 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 
                 <ul className="mt-4 space-y-2 text-xs text-slate-700">
                   <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0" />
                     <span><b>100</b> Customers &amp; Measurements</span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0" />
                     <span><b>100</b> Orders per month</span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0" />
                     <span>WhatsApp Order Details Sharing (1-Click)</span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0" />
                     <span>Automated Email Notifications (On Order Create)</span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0" />
                     <span>Live Customer Portal (Track Order)</span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0" />
                     <span>Advanced Business &amp; Revenue Reports</span>
                   </li>
                 </ul>
@@ -615,7 +615,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                   <button
                     type="button"
                     onClick={() => handleOpenUpgrade('professional')}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#075B3A] hover:bg-[#064e32] text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-xs cursor-pointer"
                   >
                     Upgrade to Professional (Rs. 499)
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -625,7 +625,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
             </div>
 
             {/* Business Plan Card */}
-            <div className={`p-5 rounded-2xl border-2 transition relative flex flex-col justify-between ${planId === 'business' ? 'border-[#075B3A] bg-emerald-50/30' : 'border-amber-400 hover:border-[#075B3A] bg-gradient-to-b from-amber-50/40 via-white to-white ring-1 ring-amber-300/50'}`}>
+            <div className={`p-5 rounded-2xl border-2 transition relative flex flex-col justify-between ${planId === 'business' ? 'border-[#0B1F3A] bg-emerald-50/30' : 'border-amber-400 hover:border-[#0B1F3A] bg-gradient-to-b from-amber-50/40 via-white to-white ring-1 ring-amber-300/50'}`}>
               <div>
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <div className="flex items-center gap-1.5">
@@ -643,19 +643,19 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 
                 <ul className="mt-4 space-y-2 text-xs text-slate-700">
                   <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0" />
                     <span><b>Everything in Professional</b></span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0" />
                     <span><b>Multi-Staff &amp; Team Accounts</b> (Karigar / Master)</span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0" />
                     <span><b>Full Retail POS &amp; Fabric Inventory</b></span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="w-3.5 h-3.5 text-[#075B3A] shrink-0" />
+                    <Check className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0" />
                     <span>Staff Wage &amp; Commission Ledger</span>
                   </li>
                 </ul>
@@ -670,7 +670,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                   <button
                     type="button"
                     onClick={() => handleOpenUpgrade('business')}
-                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#075B3A] to-[#0A6B44] hover:opacity-95 text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#0B1F3A] to-[#163661] hover:opacity-95 text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-xs cursor-pointer"
                   >
                     Upgrade to Business (Rs. 999)
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -684,7 +684,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
         {/* INCLUDED FEATURES MATRIX */}
         <div className="p-5 rounded-2xl border border-slate-200 bg-white shadow-2xs space-y-4">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#075B3A]" />
+            <Sparkles className="w-4 h-4 text-[#0B1F3A]" />
             <h4 className="text-sm font-bold text-slate-900">Subscription Capabilities &amp; Features</h4>
           </div>
 
@@ -700,7 +700,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
               { title: 'Advanced Business Analytics', desc: 'Revenue breakdowns, profit reports, and customer loyalty trends', included: planId !== 'starter' }
             ].map((f, i) => (
               <div key={i} className={`p-3.5 rounded-xl border flex items-start gap-3 transition ${f.included ? 'bg-emerald-50/40 border-emerald-200/80' : 'bg-slate-50 border-slate-200 opacity-60'}`}>
-                <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${f.included ? 'bg-emerald-100 text-[#075B3A]' : 'bg-slate-200 text-slate-400'}`}>
+                <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${f.included ? 'bg-emerald-100 text-[#0B1F3A]' : 'bg-slate-200 text-slate-400'}`}>
                   {f.included ? <Check className="w-3.5 h-3.5" /> : <LockKeyhole className="w-3 h-3" />}
                 </div>
                 <div>
@@ -723,7 +723,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           <button
             type="button"
             onClick={() => handleOpenUpgrade('professional')}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#075B3A] hover:bg-[#064c30] text-white text-xs font-bold shadow-xs transition shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B1F3A] hover:bg-[#064c30] text-white text-xs font-bold shadow-xs transition shrink-0 cursor-pointer"
           >
             <CreditCard className="w-4 h-4" />
             Pay &amp; Upgrade Now
@@ -745,7 +745,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
         {/* Profile Card */}
         <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-[#EAF5EF] text-[#075B3A] border border-[#A7E2BE] flex items-center justify-center font-bold text-lg">
+            <div className="w-12 h-12 rounded-2xl bg-[#FDF9EE] text-[#0B1F3A] border border-[#E5D39E] flex items-center justify-center font-bold text-lg">
               {ownerName.charAt(0).toUpperCase() || 'T'}
             </div>
             <div>
@@ -768,9 +768,9 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
         </div>
 
         {/* Security PIN Card */}
-        <div className="p-5 rounded-2xl bg-gradient-to-br from-[#F1F8F4] to-white border border-[#A7E2BE]/70 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-5 rounded-2xl bg-gradient-to-br from-[#FDF9EE] to-white border border-[#E5D39E]/70 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-[#075B3A] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <div className="w-10 h-10 rounded-xl bg-[#0B1F3A] text-white flex items-center justify-center shrink-0 shadow-xs">
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
@@ -779,7 +779,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 {tr('Used by the tailor/owner to quickly log in to the dashboard.', 'ڈیش بورڈ میں فوری لاگ ان کے لیے استعمال ہوتا ہے۔', 'Dashboard mein fauri login ke liye istemal hota hai.')}
               </p>
               <div className="flex items-center gap-2 mt-2">
-                <span className="text-xs font-mono font-black tracking-widest text-[#075B3A] bg-white px-2.5 py-1 rounded-md border border-[#A7E2BE]">
+                <span className="text-xs font-mono font-black tracking-widest text-[#0B1F3A] bg-white px-2.5 py-1 rounded-md border border-[#E5D39E]">
                   ● ● ● ● ● ●
                 </span>
                 <span className="text-[11px] font-semibold text-emerald-700">{tr('Active & Protected', 'محفوظ اور فعال', 'Mehfooz aur Active')}</span>
@@ -800,7 +800,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
               setShowConfirmPin(false);
               setPinModalOpen(true);
             }}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#075B3A] hover:bg-[#064E31] text-white text-xs font-bold shadow-xs transition shrink-0 active:scale-95 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] text-white text-xs font-bold shadow-xs transition shrink-0 active:scale-95 cursor-pointer"
           >
             <KeyRound className="w-4 h-4" />
             {tr('Change Security PIN', 'سیکیورٹی پن تبدیل کریں', 'Security PIN Badlein')}
@@ -843,7 +843,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
      {/* Export Card */}
      <div className="p-5 rounded-2xl border-2 border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 to-white flex flex-col justify-between shadow-sm">
        <div>
-         <div className="flex items-center gap-2.5 mb-2 text-[#075B3A]">
+         <div className="flex items-center gap-2.5 mb-2 text-[#0B1F3A]">
            <Download className="w-5 h-5"/>
            <h3 className="text-sm font-bold text-slate-900">{tr('Download Full Backup (.json)', 'مکمل بیک اپ ڈاؤن لوڈ کریں (.json)', 'Mukammal Backup Download Karein (.json)')}</h3>
          </div>
@@ -857,7 +857,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
        <button
          type="button"
          onClick={backupAll}
-         className="mt-5 w-full py-3 px-4 rounded-xl bg-[#075B3A] hover:bg-[#064c30] active:scale-[0.98] text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+         className="mt-5 w-full py-3 px-4 rounded-xl bg-[#0B1F3A] hover:bg-[#064c30] active:scale-[0.98] text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm cursor-pointer"
        >
          <Download className="w-4 h-4"/>
          {tr('Download Backup File', 'بیک اپ فائل ڈاؤن لوڈ کریں', 'Backup File Download Karein')}
@@ -918,7 +918,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
    {/* Google Drive & Cloud Sync Guide */}
    <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
      <div className="flex items-center gap-2 text-slate-900 font-semibold text-sm">
-       <Globe2 className="w-4 h-4 text-[#075B3A]"/>
+       <Globe2 className="w-4 h-4 text-[#0B1F3A]"/>
        <span>Google Drive Cloud Auto-Sync Guide</span>
      </div>
      <p className="text-xs text-slate-600 leading-relaxed">
@@ -926,23 +926,23 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
      </p>
      <div className="grid sm:grid-cols-3 gap-3 pt-1">
        <div className="p-3 bg-white rounded-xl border border-slate-200">
-         <span className="text-[10px] font-bold text-[#075B3A] bg-emerald-50 px-2 py-0.5 rounded-full">Step 1</span>
+         <span className="text-[10px] font-bold text-[#0B1F3A] bg-emerald-50 px-2 py-0.5 rounded-full">Step 1</span>
          <p className="text-xs font-bold text-slate-900 mt-2">Google Drive Desktop</p>
          <p className="text-[11px] text-slate-500 mt-1">Install Google Drive on your computer to have a synced local Drive folder.</p>
        </div>
        <div className="p-3 bg-white rounded-xl border border-slate-200">
-         <span className="text-[10px] font-bold text-[#075B3A] bg-emerald-50 px-2 py-0.5 rounded-full">Step 2</span>
+         <span className="text-[10px] font-bold text-[#0B1F3A] bg-emerald-50 px-2 py-0.5 rounded-full">Step 2</span>
          <p className="text-xs font-bold text-slate-900 mt-2">Save to Drive Folder</p>
          <p className="text-[11px] text-slate-500 mt-1">When downloading backups, save them directly in your <span className="font-mono text-[10px] bg-slate-100 px-1 rounded">Google Drive\DARZZY</span> folder.</p>
        </div>
        <div className="p-3 bg-white rounded-xl border border-slate-200">
-         <span className="text-[10px] font-bold text-[#075B3A] bg-emerald-50 px-2 py-0.5 rounded-full">Step 3</span>
+         <span className="text-[10px] font-bold text-[#0B1F3A] bg-emerald-50 px-2 py-0.5 rounded-full">Step 3</span>
          <p className="text-xs font-bold text-slate-900 mt-2">Automatic Cloud Sync</p>
          <p className="text-[11px] text-slate-500 mt-1">Google Drive automatically uploads your new snapshots to the cloud instantly.</p>
        </div>
      </div>
      <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2">
-       <CheckCircle2 className="w-4 h-4 text-[#075B3A] shrink-0 mt-0.5"/>
+       <CheckCircle2 className="w-4 h-4 text-[#0B1F3A] shrink-0 mt-0.5"/>
        <div>
          <span className="font-bold">Weekly / Monthly Full Snapshot Strategy:</span>
          <p className="text-[11px] text-emerald-800 mt-0.5">
@@ -956,7 +956,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
   {open==='digital'&&(!canUseDigitalShop ? (
     <div className="min-h-[360px] flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl border border-emerald-200 bg-emerald-50/60 p-7 text-center shadow-sm">
-        <div className="mx-auto w-12 h-12 rounded-2xl bg-white border border-emerald-200 text-[#075B3A] flex items-center justify-center">
+        <div className="mx-auto w-12 h-12 rounded-2xl bg-white border border-emerald-200 text-[#0B1F3A] flex items-center justify-center">
           <Globe2 className="w-6 h-6"/>
         </div>
         <h2 className="mt-4 text-lg font-bold text-slate-900">Digital Shop is a Paid Feature</h2>
@@ -967,7 +967,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           <button
             type="button"
             onClick={() => handleOpenUpgrade('professional')}
-            className="w-full py-3 rounded-xl bg-[#075B3A] hover:bg-[#064E31] text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-1.5"
+            className="w-full py-3 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-1.5"
           >
             <span>Upgrade to Professional (Rs. 499 / mo)</span>
             <ArrowRight className="w-4 h-4" />
@@ -975,7 +975,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           <button
             type="button"
             onClick={() => setOpen('plan')}
-            className="w-full py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#075B3A] transition cursor-pointer"
+            className="w-full py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#0B1F3A] transition cursor-pointer"
           >
             View all plans &amp; pricing →
           </button>
@@ -989,7 +989,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
         <div>
           <div className="flex items-center gap-2">
             <p className="text-sm font-bold text-slate-900">Publish on Find Tailors</p>
-            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${publicShop ? 'bg-emerald-100 text-[#075B3A] border-emerald-300' : 'bg-slate-200 text-slate-600 border-slate-300'}`}>
+            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${publicShop ? 'bg-emerald-100 text-[#0B1F3A] border-emerald-300' : 'bg-slate-200 text-slate-600 border-slate-300'}`}>
               {publicShop ? '✓ Active & Published' : 'Hidden / Offline'}
             </span>
           </div>
@@ -1009,7 +1009,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           <div className="mt-3 p-4 rounded-2xl border border-emerald-200 bg-white shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <Store className="w-4 h-4 text-[#075B3A]" />
+                <Store className="w-4 h-4 text-[#0B1F3A]" />
                 <p className="text-xs font-bold text-slate-900">Your Direct Digital Shop Link</p>
               </div>
               <p className="text-xs text-slate-500 font-mono mt-0.5 truncate select-all">{shopUrl}</p>
@@ -1024,7 +1024,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                     setTimeout(() => setSaved(false), 2000);
                   }
                 }}
-                className="px-3 py-1.5 rounded-xl bg-[#EAF7EE] hover:bg-emerald-100 text-[#075B3A] text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-[#FDF9EE] hover:bg-emerald-100 text-[#0B1F3A] text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5" />
                 <span>Copy Link</span>
@@ -1056,7 +1056,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
         <div className="rounded-2xl border p-4 bg-slate-50/60">
           <div className="flex items-center gap-3 mb-4">
             <div className="relative shrink-0">
-              {logoUrl ? <img src={logoUrl} className="w-20 h-20 rounded-full object-cover border-2 border-[#075B3A]"/> : <div className="w-20 h-20 rounded-full bg-white border flex items-center justify-center text-[11px] text-slate-400">Master Tailor</div>}
+              {logoUrl ? <img src={logoUrl} className="w-20 h-20 rounded-full object-cover border-2 border-[#0B1F3A]"/> : <div className="w-20 h-20 rounded-full bg-white border flex items-center justify-center text-[11px] text-slate-400">Master Tailor</div>}
             </div>
             <div>
               <input ref={logoRef} type="file" accept="image/*" onChange={imageUpload(setLogoUrl,'profile',700)} className="hidden"/>
@@ -1077,7 +1077,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 {logoUrl ? <img src={logoUrl} className="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full object-cover border-2 border-white"/> : <div className="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full bg-white/80"/>}
               </div>
               <div>
-                <p className="text-[11px] font-bold text-[#075B3A]">Find Tailors Preview</p>
+                <p className="text-[11px] font-bold text-[#0B1F3A]">Find Tailors Preview</p>
                 <p className="text-[10px] text-slate-600">Cover photo + shop name + Master Tailor profile photo.</p>
               </div>
             </div>
@@ -1114,7 +1114,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           <button
             type="button"
             onClick={() => handleOpenUpgrade('business')}
-            className="w-full py-3 rounded-xl bg-[#075B3A] hover:bg-[#064E31] text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-1.5"
+            className="w-full py-3 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center justify-center gap-1.5"
           >
             <span>Upgrade to Business Plan (Rs. 999 / mo)</span>
             <ArrowRight className="w-4 h-4" />
@@ -1122,7 +1122,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           <button
             type="button"
             onClick={() => setOpen('plan')}
-            className="w-full py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#075B3A] transition cursor-pointer"
+            className="w-full py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-[#0B1F3A] transition cursor-pointer"
           >
             View all plans &amp; pricing →
           </button>
@@ -1144,20 +1144,20 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
             <button
               type="button"
               onClick={() => setTeamFilter('tailors')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${teamFilter === 'tailors' ? 'bg-white text-[#075B3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${teamFilter === 'tailors' ? 'bg-white text-[#0B1F3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
             >
               ✂️ {tr('Tailoring Staff', 'سلائی اسٹاف', 'Silai Staff')} ({tailoringStaff.length})
             </button>
             <button
               type="button"
               onClick={() => setTeamFilter('all')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${teamFilter === 'all' ? 'bg-white text-[#075B3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${teamFilter === 'all' ? 'bg-white text-[#0B1F3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
             >
               {t('payments.all', 'All')} ({staff.length})
             </button>
           </div>
 
-          <button onClick={openAddStaff} className="px-4 py-2.5 rounded-xl bg-[#075B3A] text-white text-xs font-semibold cursor-pointer shrink-0">
+          <button onClick={openAddStaff} className="px-4 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold cursor-pointer shrink-0">
             <Plus className="w-4 h-4 inline mr-1"/>{tr('Add Tailoring Staff', 'نیا کاریگر شامل کریں', 'Naya Karigar Shamil Karein')}
           </button>
         </div>
@@ -1167,10 +1167,10 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
             const st = profileStats(s);
             const isTailor = isTailorMember(s);
             return (
-              <button key={s.id} onClick={() => setSelectedStaff(s)} className="text-left p-4 rounded-2xl border border-slate-200 hover:border-[#075B3A]/40 hover:shadow-sm transition">
+              <button key={s.id} onClick={() => setSelectedStaff(s)} className="text-left p-4 rounded-2xl border border-slate-200 hover:border-[#0B1F3A]/40 hover:shadow-sm transition">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-2.5">
-                    <div className={`w-10 h-10 rounded-xl ${isTailor ? 'bg-[#EAF7EE] text-[#075B3A]' : 'bg-amber-50 text-amber-800 border border-amber-200'} flex items-center justify-center font-bold`}>
+                    <div className={`w-10 h-10 rounded-xl ${isTailor ? 'bg-[#FDF9EE] text-[#0B1F3A]' : 'bg-amber-50 text-amber-800 border border-amber-200'} flex items-center justify-center font-bold`}>
                       {isTailor ? <UserRound className="w-5 h-5"/> : <BriefcaseBusiness className="w-5 h-5"/>}
                     </div>
                     <div>
@@ -1223,7 +1223,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
              onClick={() => setLanguage(opt.id)}
              className={`p-3 rounded-xl border flex items-center justify-between cursor-pointer transition ${
                language === opt.id
-                 ? 'border-[#075B3A] bg-emerald-50 text-[#075B3A] font-bold ring-2 ring-[#075B3A]/20'
+                 ? 'border-[#0B1F3A] bg-emerald-50 text-[#0B1F3A] font-bold ring-2 ring-[#0B1F3A]/20'
                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
              }`}
            >
@@ -1231,7 +1231,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                <p className={`text-sm ${opt.id === 'ur' ? 'font-urdu font-bold text-base' : 'font-bold'}`}>{opt.title}</p>
                <p className="text-[11px] text-slate-500 mt-0.5">{opt.desc}</p>
              </div>
-             <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${language === opt.id ? 'border-[#075B3A] bg-[#075B3A] text-white' : 'border-slate-300'}`}>
+             <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${language === opt.id ? 'border-[#0B1F3A] bg-[#0B1F3A] text-white' : 'border-slate-300'}`}>
                {language === opt.id && <Check className="w-3 h-3" />}
              </div>
            </div>
@@ -1247,7 +1247,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
          <option value="USD">USD ($ US Dollar)</option>
        </select>
        <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900">
-         <CheckCircle2 className="w-4 h-4 text-[#075B3A] inline mr-1" />
+         <CheckCircle2 className="w-4 h-4 text-[#0B1F3A] inline mr-1" />
          <span>
            {tr(
              'Changing language instantly updates all menus, measurements, orders, customers, payments, and print slips across the entire app.',
@@ -1259,7 +1259,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
      </div>
    </div>
  </div>}
- <div className="pt-5 mt-5 border-t flex justify-end"><button onClick={save} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#075B3A] text-white text-xs font-semibold"><Save className="w-4 h-4"/>{tr('Save Settings', 'سیٹنگز محفوظ کریں', 'Settings Mehfooz Karein')}</button></div></div></div>
+ <div className="pt-5 mt-5 border-t flex justify-end"><button onClick={save} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold"><Save className="w-4 h-4"/>{tr('Save Settings', 'سیٹنگز محفوظ کریں', 'Settings Mehfooz Karein')}</button></div></div></div>
   {staffModal && (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl w-full max-w-2xl p-4 sm:p-6 shadow-2xl max-h-[calc(100vh-2rem)] overflow-y-auto">
@@ -1288,7 +1288,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 setStaffRoleType('tailor');
                 setStaffDirectPos(false);
               }}
-              className="flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer bg-white text-[#075B3A] shadow-xs"
+              className="flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer bg-white text-[#0B1F3A] shadow-xs"
             >
               <span>✂️ Tailoring Staff</span>
             </button>
@@ -1340,7 +1340,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
 
             {/* Login & Security PIN for Tailor */}
             <div className="sm:col-span-2 p-3.5 bg-emerald-50/50 border border-emerald-200/80 rounded-xl space-y-2">
-              <p className="text-xs font-bold text-[#075B3A]">Tailor Mobile Login &amp; Security PIN</p>
+              <p className="text-xs font-bold text-[#0B1F3A]">Tailor Mobile Login &amp; Security PIN</p>
               <p className="text-[11px] text-slate-500">The tailor will log in on mobile using their mobile number and 6-digit PIN to check assigned suits.</p>
               <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
                 <Field label="Mobile Number (Login ID) *" value={staffPhone} onChange={setStaffPhone} placeholder="0300-1234567" />
@@ -1376,7 +1376,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
 
             {/* Login Credentials & PIN for Inventory / POS Staff */}
             <div className="sm:col-span-2 p-3.5 bg-emerald-50/60 border border-emerald-200/80 rounded-xl space-y-2">
-              <p className="text-xs font-bold text-[#075B3A]">POS / Inventory Login PIN</p>
+              <p className="text-xs font-bold text-[#0B1F3A]">POS / Inventory Login PIN</p>
               <p className="text-[11px] text-slate-600">The cashier or inventory user will log in on mobile/tablet using their mobile number and this PIN.</p>
               <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
                 <Field label="Security PIN (4-6 Digits) *" value={staffPin} onChange={setStaffPin} type="password" placeholder="e.g. 123456" />
@@ -1421,7 +1421,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
               type="button" 
               disabled={isSubmittingStaff} 
               onClick={submitStaff} 
-              className="px-5 py-2 rounded-xl bg-[#075B3A] hover:bg-[#064E31] disabled:opacity-50 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] disabled:opacity-50 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               {isSubmittingStaff ? (
                 <>
@@ -1449,21 +1449,21 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
     </div>
     <div className="mt-5 p-4 rounded-xl border bg-slate-50"><h3 className="text-sm font-semibold">Work by Type</h3><div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">{(['Cutting','Stitching','Finishing','Pressing','Embroidery','Alteration','Full Order','Other'] as StaffWorkType[]).map(w=><div key={w} className="p-2 rounded-lg bg-white border text-center"><b className="text-sm">{st.a.filter(x=>x.workType===w).length}</b><p className="text-[9px] text-slate-500">{w}</p></div>)}</div></div>
     <div className="mt-6"><div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3"><h3 className="text-sm font-semibold">Work History & Assignments</h3><button type="button" onClick={()=>{setSelectedStaff(null);openEditStaff(selectedStaff)}} className="text-xs font-semibold px-3 py-2 bg-slate-100 rounded-lg active:scale-[0.98]">Edit Staff</button></div>
-     <div className="space-y-2">{st.a.map(a=>{const o=orders.find(x=>x.id===a.orderId);return <div key={a.id} className="p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center gap-3"><div className="flex-1"><b className="text-xs">{o?.orderNumber?`Order #${String(o.orderNumber).padStart(3,'0')}`:'Order'}</b><p className="text-[11px] text-slate-500">{o?.customerName||''} · {a.workType} · {a.status}</p></div>{a.status!=='Completed'&&<button type="button" onClick={()=>onUpdateAssignment(a.id,{status:'Completed',completedAt:new Date().toISOString()})} className="px-3 py-2 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-semibold active:scale-[0.98] transition">Mark Done</button>}{a.status==='Completed'&&o?.status!=='Completed'&&<button type="button" onClick={()=>confirmAssignmentOrder(a.orderId)} className="px-3 py-2 bg-[#075B3A] text-white rounded-lg text-xs font-semibold active:scale-[0.98] transition">Confirm Order Complete</button>}<button type="button" onClick={()=>{setHandoverId(a.id);setHandoverStaff('');setHandoverNote('')}} className="px-3 py-2 bg-slate-100 rounded-lg text-xs font-semibold active:scale-[0.98] transition"><ArrowRightLeft className="w-3.5 h-3.5 inline mr-1"/>Handover</button></div>})}{!st.a.length&&<div className="p-8 text-center text-xs text-slate-500 border border-dashed rounded-xl">No assigned work yet.</div>}</div>
+     <div className="space-y-2">{st.a.map(a=>{const o=orders.find(x=>x.id===a.orderId);return <div key={a.id} className="p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center gap-3"><div className="flex-1"><b className="text-xs">{o?.orderNumber?`Order #${String(o.orderNumber).padStart(3,'0')}`:'Order'}</b><p className="text-[11px] text-slate-500">{o?.customerName||''} · {a.workType} · {a.status}</p></div>{a.status!=='Completed'&&<button type="button" onClick={()=>onUpdateAssignment(a.id,{status:'Completed',completedAt:new Date().toISOString()})} className="px-3 py-2 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-semibold active:scale-[0.98] transition">Mark Done</button>}{a.status==='Completed'&&o?.status!=='Completed'&&<button type="button" onClick={()=>confirmAssignmentOrder(a.orderId)} className="px-3 py-2 bg-[#0B1F3A] text-white rounded-lg text-xs font-semibold active:scale-[0.98] transition">Confirm Order Complete</button>}<button type="button" onClick={()=>{setHandoverId(a.id);setHandoverStaff('');setHandoverNote('')}} className="px-3 py-2 bg-slate-100 rounded-lg text-xs font-semibold active:scale-[0.98] transition"><ArrowRightLeft className="w-3.5 h-3.5 inline mr-1"/>Handover</button></div>})}{!st.a.length&&<div className="p-8 text-center text-xs text-slate-500 border border-dashed rounded-xl">No assigned work yet.</div>}</div>
     </div>
-    <div className="mt-6 p-4 rounded-xl border"><div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div><h3 className="text-sm font-semibold">Salary / Work Payments</h3><p className="text-[11px] text-slate-500">Paid Rs. {st.paid.toLocaleString()} · Remaining Rs. {st.balance.toLocaleString()}</p></div><button type="button" onClick={()=>{setPaymentStaff(selectedStaff);setPaymentAmount('');setPaymentNote('')}} className="px-3 py-2 bg-[#075B3A] text-white rounded-lg text-xs font-semibold active:scale-[0.98] transition"><Banknote className="w-3.5 h-3.5 inline mr-1"/>Record Payment</button></div><div className="mt-3 space-y-2">{staffPayments.filter(p=>p.staffId===selectedStaff.id).slice(0,10).map(p=><div key={p.id} className="flex justify-between text-xs p-2 rounded-lg bg-slate-50"><span>{p.paymentType} · {new Date(p.paymentDate).toLocaleDateString()}</span><b>Rs. {p.amount.toLocaleString()}</b></div>)}</div></div>
+    <div className="mt-6 p-4 rounded-xl border"><div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div><h3 className="text-sm font-semibold">Salary / Work Payments</h3><p className="text-[11px] text-slate-500">Paid Rs. {st.paid.toLocaleString()} · Remaining Rs. {st.balance.toLocaleString()}</p></div><button type="button" onClick={()=>{setPaymentStaff(selectedStaff);setPaymentAmount('');setPaymentNote('')}} className="px-3 py-2 bg-[#0B1F3A] text-white rounded-lg text-xs font-semibold active:scale-[0.98] transition"><Banknote className="w-3.5 h-3.5 inline mr-1"/>Record Payment</button></div><div className="mt-3 space-y-2">{staffPayments.filter(p=>p.staffId===selectedStaff.id).slice(0,10).map(p=><div key={p.id} className="flex justify-between text-xs p-2 rounded-lg bg-slate-50"><span>{p.paymentType} · {new Date(p.paymentDate).toLocaleDateString()}</span><b>Rs. {p.amount.toLocaleString()}</b></div>)}</div></div>
    </> })()}
   </div>
  </div> }
- {handoverId&&<div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"><div className="bg-white rounded-2xl w-full max-w-md p-4 sm:p-6 max-h-[calc(100vh-2rem)] overflow-y-auto"><h2 className="font-semibold">Handover Work</h2><p className="text-xs text-slate-500 mt-1">Choose another active staff member for this work.</p><select value={handoverStaff} onChange={e=>setHandoverStaff(e.target.value)} className="w-full mt-4 px-3 py-2.5 border rounded-xl text-sm"><option value="">Select staff member</option>{staff.filter(s=>s.active&&s.id!==selectedStaff?.id).map(s=><option key={s.id} value={s.id}>{s.name} · {s.role}</option>)}</select><Field label="Handover Note" value={handoverNote} onChange={setHandoverNote} placeholder="Optional reason / note"/><div className="flex justify-end gap-2 mt-5"><button onClick={()=>setHandoverId(null)} className="px-4 py-2 bg-slate-100 rounded-xl text-xs">Cancel</button><button disabled={!handoverStaff} onClick={async()=>{try{const a=assignments.find(x=>x.id===handoverId);if(a&&selectedStaff)await onHandover(handoverId,handoverStaff,a.workType,handoverNote);setHandoverId(null)}catch(e:any){setError(e.message||'Handover failed')}}} className="px-4 py-2 bg-[#075B3A] text-white rounded-xl text-xs disabled:opacity-50">Confirm Handover</button></div></div></div>}
- {paymentStaff&&<div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"><div className="bg-white rounded-2xl w-full max-w-md p-4 sm:p-6 max-h-[calc(100vh-2rem)] overflow-y-auto"><h2 className="font-semibold">Record Payment — {paymentStaff.name}</h2><div className="space-y-3 mt-5"><Field label="Amount (Rs.)" value={paymentAmount} onChange={setPaymentAmount} type="number"/><div><label className="text-xs font-semibold">Payment Type</label><select value={paymentType} onChange={e=>setPaymentType(e.target.value as any)} className="w-full mt-1 px-3 py-2.5 border rounded-xl text-sm"><option>Salary</option><option>Work Payment</option><option>Advance</option><option>Adjustment</option></select></div><Field label="Note" value={paymentNote} onChange={setPaymentNote}/></div><div className="flex justify-end gap-2 mt-5"><button onClick={()=>setPaymentStaff(null)} className="px-4 py-2 bg-slate-100 rounded-xl text-xs">Cancel</button><button onClick={async()=>{try{await onAddStaffPayment(paymentStaff.id,Number(paymentAmount)||0,paymentType,paymentNote);setPaymentStaff(null)}catch(e:any){setError(e.message||'Payment failed')}}} className="px-4 py-2 bg-[#075B3A] text-white rounded-xl text-xs">Save Payment</button></div></div></div>}
+ {handoverId&&<div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"><div className="bg-white rounded-2xl w-full max-w-md p-4 sm:p-6 max-h-[calc(100vh-2rem)] overflow-y-auto"><h2 className="font-semibold">Handover Work</h2><p className="text-xs text-slate-500 mt-1">Choose another active staff member for this work.</p><select value={handoverStaff} onChange={e=>setHandoverStaff(e.target.value)} className="w-full mt-4 px-3 py-2.5 border rounded-xl text-sm"><option value="">Select staff member</option>{staff.filter(s=>s.active&&s.id!==selectedStaff?.id).map(s=><option key={s.id} value={s.id}>{s.name} · {s.role}</option>)}</select><Field label="Handover Note" value={handoverNote} onChange={setHandoverNote} placeholder="Optional reason / note"/><div className="flex justify-end gap-2 mt-5"><button onClick={()=>setHandoverId(null)} className="px-4 py-2 bg-slate-100 rounded-xl text-xs">Cancel</button><button disabled={!handoverStaff} onClick={async()=>{try{const a=assignments.find(x=>x.id===handoverId);if(a&&selectedStaff)await onHandover(handoverId,handoverStaff,a.workType,handoverNote);setHandoverId(null)}catch(e:any){setError(e.message||'Handover failed')}}} className="px-4 py-2 bg-[#0B1F3A] text-white rounded-xl text-xs disabled:opacity-50">Confirm Handover</button></div></div></div>}
+ {paymentStaff&&<div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"><div className="bg-white rounded-2xl w-full max-w-md p-4 sm:p-6 max-h-[calc(100vh-2rem)] overflow-y-auto"><h2 className="font-semibold">Record Payment — {paymentStaff.name}</h2><div className="space-y-3 mt-5"><Field label="Amount (Rs.)" value={paymentAmount} onChange={setPaymentAmount} type="number"/><div><label className="text-xs font-semibold">Payment Type</label><select value={paymentType} onChange={e=>setPaymentType(e.target.value as any)} className="w-full mt-1 px-3 py-2.5 border rounded-xl text-sm"><option>Salary</option><option>Work Payment</option><option>Advance</option><option>Adjustment</option></select></div><Field label="Note" value={paymentNote} onChange={setPaymentNote}/></div><div className="flex justify-end gap-2 mt-5"><button onClick={()=>setPaymentStaff(null)} className="px-4 py-2 bg-slate-100 rounded-xl text-xs">Cancel</button><button onClick={async()=>{try{await onAddStaffPayment(paymentStaff.id,Number(paymentAmount)||0,paymentType,paymentNote);setPaymentStaff(null)}catch(e:any){setError(e.message||'Payment failed')}}} className="px-4 py-2 bg-[#0B1F3A] text-white rounded-xl text-xs">Save Payment</button></div></div></div>}
    {/* UPGRADE PLAN & EASYPAISA PAYMENT MODAL */}
   {upgradeModalOpen && (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
       <div className="bg-white rounded-3xl w-full max-w-xl shadow-2xl border border-slate-100 overflow-hidden my-auto max-h-[calc(100vh-2rem)] flex flex-col">
         
         {/* Modal Header */}
-        <div className="px-6 py-5 bg-gradient-to-r from-[#073B28] to-[#075B3A] text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-5 bg-gradient-to-r from-[#0B1F3A] to-[#0B1F3A] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20">
               <Crown className="w-5 h-5 text-amber-300" />
@@ -1487,7 +1487,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           {upgradeSubmitted ? (
             /* SUBMITTED SUCCESS STATE */
             <div className="py-6 px-4 text-center space-y-4 animate-in zoom-in-95 duration-200">
-              <div className="w-16 h-16 rounded-full bg-emerald-100 text-[#075B3A] flex items-center justify-center mx-auto shadow-inner">
+              <div className="w-16 h-16 rounded-full bg-emerald-100 text-[#0B1F3A] flex items-center justify-center mx-auto shadow-inner">
                 <CheckCircle2 className="w-10 h-10" />
               </div>
               <div className="space-y-1.5">
@@ -1504,7 +1504,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Amount:</span>
-                  <span className="font-bold text-[#075B3A]">Rs. {upgradePlan === 'professional' ? (upgradeCycle === 'yearly' ? '4,999' : '499') : (upgradeCycle === 'yearly' ? '9,999' : '999')}</span>
+                  <span className="font-bold text-[#0B1F3A]">Rs. {upgradePlan === 'professional' ? (upgradeCycle === 'yearly' ? '4,999' : '499') : (upgradeCycle === 'yearly' ? '9,999' : '999')}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Payment Account:</span>
@@ -1526,7 +1526,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 <button
                   type="button"
                   onClick={() => setUpgradeModalOpen(false)}
-                  className="w-full max-w-md mx-auto py-3 rounded-xl bg-[#075B3A] hover:bg-[#064e32] text-white text-xs font-bold shadow-md transition cursor-pointer"
+                  className="w-full max-w-md mx-auto py-3 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] text-white text-xs font-bold shadow-md transition cursor-pointer"
                 >
                   Done / Close
                 </button>
@@ -1552,7 +1552,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                     <button
                       type="button"
                       onClick={() => setUpgradeCycle('yearly')}
-                      className={`px-2.5 py-1 rounded-md transition flex items-center gap-1 ${upgradeCycle === 'yearly' ? 'bg-[#075B3A] text-white shadow-2xs font-bold' : 'text-slate-500'}`}
+                      className={`px-2.5 py-1 rounded-md transition flex items-center gap-1 ${upgradeCycle === 'yearly' ? 'bg-[#0B1F3A] text-white shadow-2xs font-bold' : 'text-slate-500'}`}
                     >
                       Annual <span className="text-[9px] text-amber-300 font-black">2 Mo Free</span>
                     </button>
@@ -1563,7 +1563,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                   {/* Pro Choice */}
                   <div
                     onClick={() => setUpgradePlan('professional')}
-                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition relative ${upgradePlan === 'professional' ? 'border-[#075B3A] bg-emerald-50/40 ring-2 ring-[#075B3A]/20' : 'border-slate-200 hover:border-slate-300 bg-white'}`}
+                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition relative ${upgradePlan === 'professional' ? 'border-[#0B1F3A] bg-emerald-50/40 ring-2 ring-[#0B1F3A]/20' : 'border-slate-200 hover:border-slate-300 bg-white'}`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-xs font-bold text-slate-900">Professional</span>
@@ -1578,7 +1578,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                   {/* Business Choice */}
                   <div
                     onClick={() => setUpgradePlan('business')}
-                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition relative ${upgradePlan === 'business' ? 'border-[#075B3A] bg-emerald-50/40 ring-2 ring-[#075B3A]/20' : 'border-amber-300 hover:border-amber-400 bg-white'}`}
+                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition relative ${upgradePlan === 'business' ? 'border-[#0B1F3A] bg-emerald-50/40 ring-2 ring-[#0B1F3A]/20' : 'border-amber-300 hover:border-amber-400 bg-white'}`}
                   >
                     <div className="flex items-center justify-between mb-1.5">
                       <div className="flex items-center gap-1">
@@ -1599,10 +1599,10 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
               <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <CreditCard className="w-4 h-4 text-[#075B3A]" />
+                    <CreditCard className="w-4 h-4 text-[#0B1F3A]" />
                     <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">2. Send Payment via EasyPaisa</span>
                   </div>
-                  <span className="text-xs font-black text-[#075B3A] bg-emerald-100/80 px-2.5 py-1 rounded-lg">
+                  <span className="text-xs font-black text-[#0B1F3A] bg-emerald-100/80 px-2.5 py-1 rounded-lg">
                     Pay: Rs. {upgradePlan === 'professional' ? (upgradeCycle === 'yearly' ? '4,999' : '499') : (upgradeCycle === 'yearly' ? '9,999' : '999')}
                   </span>
                 </div>
@@ -1616,7 +1616,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                   <button
                     type="button"
                     onClick={handleCopyEasyPaisa}
-                    className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#075B3A] text-xs font-bold transition flex items-center gap-1.5 shrink-0 border border-emerald-200 cursor-pointer"
+                    className="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0B1F3A] text-xs font-bold transition flex items-center gap-1.5 shrink-0 border border-emerald-200 cursor-pointer"
                   >
                     {copiedEasyPaisa ? (
                       <>
@@ -1652,7 +1652,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                       value={upgradeSenderMobile}
                       onChange={e => setUpgradeSenderMobile(e.target.value)}
                       placeholder="03001234567"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#075B3A]/20"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/20"
                     />
                   </div>
 
@@ -1665,7 +1665,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                       value={upgradeTrxId}
                       onChange={e => setUpgradeTrxId(e.target.value)}
                       placeholder="e.g. TRX-1837492"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#075B3A]/20"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/20"
                     />
                   </div>
                 </div>
@@ -1715,9 +1715,9 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                       <button
                         type="button"
                         onClick={() => upgradeReceiptRef.current?.click()}
-                        className="w-full py-3.5 px-4 border-2 border-dashed border-slate-200 hover:border-[#075B3A] rounded-2xl bg-slate-50/50 hover:bg-emerald-50/30 text-slate-600 hover:text-[#075B3A] transition flex flex-col items-center justify-center gap-1.5 cursor-pointer text-center"
+                        className="w-full py-3.5 px-4 border-2 border-dashed border-slate-200 hover:border-[#0B1F3A] rounded-2xl bg-slate-50/50 hover:bg-emerald-50/30 text-slate-600 hover:text-[#0B1F3A] transition flex flex-col items-center justify-center gap-1.5 cursor-pointer text-center"
                       >
-                        <Upload className="w-5 h-5 text-slate-400 group-hover:text-[#075B3A]" />
+                        <Upload className="w-5 h-5 text-slate-400 group-hover:text-[#0B1F3A]" />
                         <span className="text-xs font-bold">Click to upload EasyPaisa screenshot / receipt</span>
                         <span className="text-[10px] text-slate-400">Supports JPG, PNG, WebP (auto compressed)</span>
                       </button>
@@ -1732,7 +1732,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                   type="button"
                   disabled={isSubmittingUpgrade}
                   onClick={handleSubmitUpgrade}
-                  className="w-full py-3 rounded-xl bg-gradient-to-r from-[#075B3A] to-[#0A6B44] hover:opacity-95 disabled:opacity-50 text-white text-xs font-bold shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-[#0B1F3A] to-[#163661] hover:opacity-95 disabled:opacity-50 text-white text-xs font-bold shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {isSubmittingUpgrade ? (
                     <>
@@ -1762,7 +1762,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
       <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-slate-100 overflow-hidden my-auto flex flex-col">
         {/* Header */}
-        <div className="px-6 py-5 bg-gradient-to-r from-[#073B28] to-[#075B3A] text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-5 bg-gradient-to-r from-[#0B1F3A] to-[#0B1F3A] text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20">
               <KeyRound className="w-5 h-5 text-emerald-300" />
@@ -1791,8 +1791,8 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           )}
 
           {pinSuccess && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-[#075B3A] font-bold flex items-center gap-2 animate-in zoom-in-95">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-[#075B3A]" />
+            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-[#0B1F3A] font-bold flex items-center gap-2 animate-in zoom-in-95">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-[#0B1F3A]" />
               <span>{pinSuccess}</span>
             </div>
           )}
@@ -1810,7 +1810,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 value={oldPin}
                 onChange={e => setOldPin(e.target.value)}
                 placeholder="Enter current PIN (e.g. 786786)"
-                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#075B3A]/20"
+                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/20"
               />
               <button
                 type="button"
@@ -1835,7 +1835,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 value={newPin}
                 onChange={e => setNewPin(e.target.value.replace(/\D/g, ''))}
                 placeholder="Enter 4 to 6 digit new PIN"
-                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#075B3A]/20"
+                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/20"
               />
               <button
                 type="button"
@@ -1861,7 +1861,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 value={confirmPin}
                 onChange={e => setConfirmPin(e.target.value.replace(/\D/g, ''))}
                 placeholder="Re-enter new PIN"
-                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#075B3A]/20"
+                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/20"
               />
               <button
                 type="button"
@@ -1885,7 +1885,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
             <button
               type="submit"
               disabled={pinBusy || !oldPin || !newPin || !confirmPin}
-              className="px-6 py-2.5 rounded-xl bg-[#075B3A] hover:bg-[#064E31] disabled:opacity-50 text-white text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer"
+              className="px-6 py-2.5 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] disabled:opacity-50 text-white text-xs font-bold transition flex items-center gap-2 shadow-xs cursor-pointer"
             >
               {pinBusy ? (
                 <>

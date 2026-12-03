@@ -64,7 +64,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       {/* DESKTOP SIDEBAR - HABIB FABRICS Navy & Gold Branding */}
-      <aside className="hidden lg:flex flex-col w-64 bg-[#0B1F3A] text-white shrink-0 min-h-screen select-none justify-between border-r border-[#17335A] font-sans">
+      <aside className="hidden lg:flex flex-col w-64 bg-[#0B1F3A] text-white shrink-0 min-h-screen select-none justify-between border-r border-[#162D4D] font-sans">
         <div>
           {/* Brand Header with official HF Monogram Logo */}
           <div className="px-5 pt-6 pb-5 border-b border-white/10">
@@ -72,7 +72,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Navigation Links */}
-          <nav className="px-4 py-4 space-y-1.5">
+          <nav className="px-3.5 py-5 space-y-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -81,15 +81,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                   key={item.id}
                   id={`sidebar-nav-${item.id}`}
                   onClick={() => handleNavClick(item.id)}
-                  className={`w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                  className={`w-full flex items-center gap-3.5 px-4 py-2.5 rounded-xl text-sm transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-[#C89214] text-[#071529] shadow-xs font-bold'
-                      : 'text-white/80 hover:text-white hover:bg-white/10'
+                      ? 'bg-gradient-to-r from-[#E4B334] to-[#C89214] text-[#0B1F3A] shadow-[0_4px_14px_rgba(200,146,20,0.28)] font-bold'
+                      : 'text-slate-200/85 hover:text-white hover:bg-white/10 font-semibold'
                   }`}
                 >
                   <Icon
                     className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-[#071529]' : 'text-amber-200/80'
+                      isActive ? 'text-[#0B1F3A] stroke-[2.3]' : 'text-[#E4B334]/85 stroke-[1.9]'
                     }`}
                   />
                   <span>{item.label}</span>
@@ -100,34 +100,21 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Bottom Sidebar - Habib Fabrics Footer */}
-        <div className="p-5 pt-4 border-t border-white/10">
-          <div className="mb-2.5">
-            <p className="text-xs font-extrabold text-white tracking-wide">HABIB FABRICS</p>
-            <p className="text-[11px] text-[#E4B334] font-semibold">Gents Specialist • Tailoring Shop</p>
+        <div className="m-3.5 p-4 rounded-2xl bg-white/5 border border-white/10">
+          <div className="mb-2">
+            <p className="text-xs font-extrabold text-white tracking-wider">HABIB FABRICS</p>
+            <p className="text-[11px] text-[#E4B334] font-semibold mt-0.5">Gents Specialist • Tailoring Shop</p>
           </div>
-          <div className="text-[11px] text-slate-300/80 space-y-0.5 font-mono">
+          <div className="text-[11px] text-slate-300/85 space-y-0.5 font-mono">
             <div>+92 341 0004 294</div>
             <div>+92 302 2000 685</div>
           </div>
         </div>
       </aside>
 
-      {/* MOBILE TOP BAR */}
-      <div className="lg:hidden sticky top-0 z-40 bg-[#0B1F3A] text-white border-b border-[#17335A] px-4 py-2.5 flex items-center justify-between font-sans shadow-xs">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <DarzzyLogo size="sm" variant="dark" showTagline={false} />
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#C89214]/20 border border-[#C89214]/40 text-[#E4B334] font-bold">
-            {customerCount} {tr('Clients', 'کسٹمرز', 'Customers')}
-          </span>
-        </div>
-      </div>
-
-      {/* MOBILE BOTTOM HORIZONTAL SCROLLABLE NAVIGATION BAR */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-2 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] font-sans">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth touch-pan-x px-1 py-0.5">
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-6px_24px_rgba(11,31,58,0.06)] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] font-sans">
+        <div className="flex items-center justify-between gap-1 overflow-x-auto no-scrollbar scroll-smooth touch-pan-x px-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -135,14 +122,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 key={item.id}
                 onClick={() => handleNavClick(item.id)}
-                className={`flex flex-col items-center justify-center shrink-0 min-w-[64px] max-w-[85px] py-1 px-2 rounded-xl transition-all select-none cursor-pointer ${
+                className={`flex flex-col items-center justify-center shrink-0 min-w-[64px] flex-1 py-1 px-1.5 rounded-xl transition-all select-none cursor-pointer ${
                   isActive
-                    ? 'bg-[#EEF3F9] text-[#0B1F3A] font-bold shadow-xs ring-1 ring-[#C89214]/40'
-                    : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
+                    ? 'text-[#0B1F3A]'
+                    : 'text-slate-400 hover:text-slate-700'
                 }`}
               >
-                <div className={`p-1 rounded-lg transition-transform ${isActive ? 'scale-110' : ''}`}>
-                  <Icon className={`w-5 h-5 ${isActive ? 'text-[#0B1F3A] stroke-[2.4]' : 'text-slate-500 stroke-[1.8]'}`} />
+                <div className={`px-3 py-1 rounded-xl transition-all ${isActive ? 'bg-[#FDF3DC] text-[#B8860B] shadow-2xs' : ''}`}>
+                  <Icon className={`w-5 h-5 ${isActive ? 'text-[#0B1F3A] stroke-[2.2]' : 'text-slate-400 stroke-[1.8]'}`} />
                 </div>
                 <span className={`text-[10px] tracking-tight mt-0.5 truncate w-full text-center ${isActive ? 'font-bold text-[#0B1F3A]' : 'font-medium text-slate-500'}`}>
                   {item.label}

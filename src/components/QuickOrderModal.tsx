@@ -393,16 +393,16 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-sm">
           
           {/* Customer Selection / Info Card */}
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-3.5 rounded-xl bg-[#F7F6F2] border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#EAF5EF] text-[#075B3A] border border-[#A7E2BE] flex items-center justify-center font-bold text-sm shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[#0B1F3A] text-[#E4B334] border border-[#C89214]/40 flex items-center justify-center font-bold text-sm shrink-0">
                 {selectedCustomer ? selectedCustomer.name.charAt(0).toUpperCase() : <User className="w-4 h-4" />}
               </div>
               <div>
                 <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">
                   {tr('Customer Profile', 'کسٹمر پروفائل', 'Customer Profile')}
                 </span>
-                <p className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <p className="text-sm font-bold text-[#0B1F3A] flex items-center gap-2">
                   <span>{selectedCustomer ? selectedCustomer.name : tr('No customer selected', 'کوئی کسٹمر منتخب نہیں', 'Koi customer select nahi')}</span>
                   {selectedCustomer && (
                     <span className="text-[11px] font-mono font-bold text-slate-700 bg-slate-200/80 px-1.5 py-0.5 rounded border border-slate-300">
@@ -411,7 +411,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                   )}
                 </p>
                 {selectedCustomer && (
-                  <p dir="ltr" className="text-xs font-mono text-[#075B3A] font-semibold flex items-center gap-1">
+                  <p dir="ltr" className="text-xs font-mono text-[#B8860B] font-semibold flex items-center gap-1">
                     <Phone className="w-3 h-3" />{selectedCustomer.mobile}
                   </p>
                 )}
@@ -426,7 +426,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                     const found = customers.find(c => c.id === e.target.value);
                     if (found) setSelectedCustomer(found);
                   }}
-                  className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:border-[#075B3A] outline-hidden"
+                  className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:border-[#0B1F3A] outline-hidden"
                 >
                   {customers.map(c => (
                     <option key={c.id} value={c.id}>
@@ -504,8 +504,8 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                             }}
                             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs ${
                               isSelected
-                                ? 'bg-[#075B3A] text-white ring-2 ring-emerald-400/50'
-                                : 'bg-slate-50 border border-slate-300 text-slate-700 hover:bg-emerald-50 hover:border-emerald-300'
+                                ? 'bg-[#0B1F3A] text-white ring-2 ring-[#C89214]/50'
+                                : 'bg-[#F7F6F2] border border-slate-300 text-[#0B1F3A] hover:bg-[#FDF9EE] hover:border-[#C89214]/50'
                             }`}
                           >
                             <span>👤 {translateRelation(f.relation, tr)}: {f.name}</span>
@@ -528,7 +528,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                         onClick={() => setFamilyRelation(rel.id)}
                         className={`py-1.5 px-2.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
                           familyRelation === rel.id
-                            ? 'bg-[#075B3A] text-white border-[#075B3A] shadow-2xs font-bold'
+                            ? 'bg-[#0B1F3A] text-white border-[#0B1F3A] shadow-2xs font-bold'
                             : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                         }`}
                       >
@@ -555,15 +555,15 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                       'مثلاً: علی، احمد...',
                       'Maslan: Ali, Ahmed...'
                     )}
-                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold focus:border-[#075B3A] focus:bg-white outline-hidden"
+                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold focus:border-[#0B1F3A] focus:bg-white outline-hidden"
                   />
                 </div>
 
                 {/* Live Measurement Detection Status */}
                 {savedRecord ? (
-                  <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between">
+                  <div className="p-2.5 rounded-lg bg-[#FDF9EE] border border-[#C89214]/40 text-xs text-[#0B1F3A] flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-[#075B3A] shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-[#B8860B] shrink-0" />
                       <span>
                         {tr(
                           `Saved measurements found for ${personName || familyRelation} (${savedRecord.garmentType}): Length ${savedRecord.values?.kameezLength || savedRecord.values?.length || '—'}", Chest ${savedRecord.values?.chest || savedRecord.values?.chaati || '—'}"`,
@@ -624,7 +624,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                 <div key={item.id} className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 shadow-2xs">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-[#075B3A] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                      <span className="w-5 h-5 rounded-full bg-[#0B1F3A] text-[#E4B334] text-[10px] font-bold flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
                       <span className="text-xs font-bold text-slate-900">{getGarmentDisplay(item.garment)}</span>
@@ -680,7 +680,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                         value={item.unitPrice}
                         onChange={e => handleItemPriceChange(item.id, parseFloat(e.target.value) || 0)}
                         placeholder={tr('Rate (Rs)', 'ریٹ (روپے)', 'Rate (Rs)')}
-                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-center font-mono text-[#075B3A]"
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold text-center font-mono text-[#0B1F3A]"
                       />
                     </div>
 
@@ -702,16 +702,16 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
 
           {/* Saved Measurement Bar */}
           {savedRecord && (
-            <div className="p-3 rounded-xl bg-[#F1F8F4] border border-[#075B3A]/20 flex items-center justify-between">
+            <div className="p-3 rounded-xl bg-[#FDF9EE] border border-[#C89214]/40 flex items-center justify-between">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input 
                   type="checkbox" 
                   checked={useSavedMeasurements} 
                   onChange={e => setUseSavedMeasurements(e.target.checked)} 
-                  className="w-4 h-4 text-[#075B3A] rounded cursor-pointer accent-[#075B3A]"
+                  className="w-4 h-4 text-[#0B1F3A] rounded cursor-pointer accent-[#0B1F3A]"
                 />
-                <span className="text-xs sm:text-sm font-bold text-[#075B3A] flex items-center gap-1.5">
-                  <Ruler className="w-4 h-4" />
+                <span className="text-xs sm:text-sm font-bold text-[#0B1F3A] flex items-center gap-1.5">
+                  <Ruler className="w-4 h-4 text-[#B8860B]" />
                   {tr(
                     `Use Saved Measurements (${savedRecord.garmentType})`,
                     `محفوظ شدہ ناپ منسلک کریں (${translateGarmentList(savedRecord.garmentType, tr)})`,
@@ -719,7 +719,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                   )}
                 </span>
               </label>
-              <span className="text-[11px] font-semibold text-[#075B3A] bg-white px-2 py-0.5 rounded shadow-2xs">
+              <span className="text-[11px] font-semibold text-[#0B1F3A] bg-white px-2 py-0.5 rounded shadow-2xs">
                 {savedRecord.unit === 'CM' ? tr('CM', 'سینٹی میٹر', 'CM') : tr('Inches', 'انچ', 'Inches')}
               </span>
             </div>
@@ -846,7 +846,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
           {staff && staff.length > 0 && (
             <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2.5">
               <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#075B3A]" />
+                <Users className="w-4 h-4 text-[#0B1F3A]" />
                 <span className="text-xs font-bold text-slate-900">
                   {tr('Work Assignment (Karigar / Staff)', 'کاریگر کو کام تفویض کریں', 'Karigar Ko Kaam Dein')}
                 </span>

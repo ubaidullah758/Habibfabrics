@@ -4,16 +4,15 @@ import {
   FileText, 
   Ruler, 
   BarChart2, 
-  TrendingUp, 
   ChevronRight, 
   UserPlus, 
   CreditCard, 
-  Car, 
-  Check, 
   MoreHorizontal,
-  ArrowRight,
   PackageSearch,
-  Calendar
+  Calendar,
+  Plus,
+  RefreshCw,
+  ChevronDown
 } from 'lucide-react';
 import { Customer, ActiveTab, WorkshopProfile, TailoringOrder, PaymentRecord } from '../types';
 import { DEFAULT_WORKSHOP } from '../data/workshopProfile';
@@ -133,14 +132,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const totalOrdersCount = filteredOrders.length;
   const totalIncome = useMemo(() => filteredPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0), [filteredPayments]);
   const completedOrders = useMemo(() => filteredOrders.filter(o => o.status === 'Completed').length, [filteredOrders]);
-  const pendingOrders = useMemo(() => filteredOrders.filter(o => o.status === 'Pending').length, [filteredOrders]);
+  const pendingOrders = Math.max(0, totalOrdersCount - completedOrders);
   const repeatPatronsCount = useMemo(() => (periodFilter === 'all' ? customers : filteredCustomers).filter(c => (c.orderCount || 0) >= 2).length, [periodFilter, customers, filteredCustomers]);
 
-  // Donut chart calculations
+  // Donut chart calculations (Pending & Completed only)
   const radius = 36;
   const circumference = 2 * Math.PI * radius;
-  const completedPct = totalOrdersCount ? Math.round((completedOrders / totalOrdersCount) * 100) : 0;
-  const pendingPct = totalOrdersCount ? 100 - completedPct : 0;
+  const completedPct = totalOrdersCount ? (completedOrders / totalOrdersCount) * 100 : 0;
+  const pendingPct = totalOrdersCount ? (pendingOrders / totalOrdersCount) * 100 : 0;
   const strokeCompleted = (completedPct / 100) * circumference;
   const strokePending = (pendingPct / 100) * circumference;
 
@@ -243,192 +242,307 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Recent data is derived from the authenticated business only.
   const recentCustomersList = customers.slice(0, 5).map((c, index) => ({ index: index + 1, id: c.id, name: c.name, initials: c.name.split(' ').map(x => x[0]).join('').slice(0,2).toUpperCase(), mobile: c.mobile, lastVisit: c.lastVisitDate, orders: c.orderCount, status: tr('Active', 'فعال', 'Active'), avatarBg: 'bg-[#0B1F3A] text-white' }));
 
-  const recentOrdersList = orders.slice(0, 5).map(order => ({ id: order.orderNumber ? `HF-${String(order.orderNumber).padStart(3,'0')}` : '—', customerName: order.customerName, initials: order.customerName.split(' ').map(x => x[0]).join('').slice(0,2).toUpperCase(), avatarBg: 'bg-[#0B1F3A] text-white', item: translateGarmentList(order.garment, tr), status: translateOrderStatus(order.status, tr), rawStatus: order.status, statusClass: order.status === 'Completed' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-amber-100 text-amber-900 border-amber-300', date: order.date }));
+  const recentOrdersList = orders.slice(0, 5).map((order, idx) => ({ uid: order.id || String(idx), id: order.orderNumber ? `HF-${String(order.orderNumber).padStart(3,'0')}` : '—', customerName: order.customerName, initials: order.customerName.split(' ').map(x => x[0]).join('').slice(0,2).toUpperCase(), avatarBg: 'bg-[#0B1F3A] text-white', item: translateGarmentList(order.garment, tr), status: translateOrderStatus(order.status, tr), rawStatus: order.status, statusClass: order.status === 'Completed' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-amber-100 text-amber-900 border-amber-300', date: order.date }));
 
   const todaysActivities = [
     ...orders.filter(o => o.status === 'Pending').slice(0, 3).map(o => ({ time: o.dueDate || tr('Upcoming', 'آنے والا', 'Aane Wala'), title: `${o.customerName} — ${translateGarmentList(o.garment, tr)}`, icon: FileText, iconBg: 'bg-amber-50 text-amber-700' })),
     ...payments.slice(0, 2).map(p => ({ time: p.date, title: `${tr('Payment received', 'وصول شدہ ادائیگی', 'Payment Wasool')} — ${p.customerName}`, sub: `Rs. ${p.amount.toLocaleString()} · ${p.orderNumber ? `HF-${String(p.orderNumber).padStart(3,'0')}` : tr('Order', 'آرڈر', 'Order')}`, icon: CreditCard, iconBg: 'bg-emerald-50 text-emerald-700' }))
   ].slice(0, 4);
 
-  const trimmedShopName = workshop.shopName?.trim();
-  const trimmedUserName = workshop.ownerName?.trim();
-  const welcomeDisplayName = trimmedShopName || trimmedUserName || 'HABIB FABRICS';
+  const formattedTodayDate = new Intl.DateTimeFormat(isUrdu ? 'ur-PK' : 'en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date());
 
   return (
-    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-4 animate-in fade-in duration-200">
-      {/* COMPACT GREETING & WORKSHOP PROFILE SECTION WITH TOP PERIOD FILTER */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-4 py-3 sm:px-5 sm:py-3.5 rounded-xl border border-slate-200/80 shadow-2xs">
-        <div className="flex items-center gap-3">
-          {workshop.logoUrl ? (
-            <img
-              src={workshop.logoUrl}
-              alt={welcomeDisplayName}
-              className="w-10 h-10 rounded-xl object-cover border border-emerald-700 shadow-xs shrink-0"
-            />
-          ) : (
-            <div className="w-10 h-10 rounded-xl bg-[#073B28] text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0 uppercase tracking-wider">
-              {welcomeDisplayName.slice(0, 2)}
-            </div>
-          )}
-          <div>
-            <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-1.5 font-sans leading-tight">
-              <span>{t('dash.welcome', 'Welcome')} {welcomeDisplayName}</span>
-              <span className="text-lg">👋</span>
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">{t('dash.subtitle', 'Manage your tailoring business simply and efficiently.')}</p>
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
+      {/* EXECUTIVE GREETING & PERIOD FILTER CARD */}
+      <div className="bg-white px-4 py-3.5 sm:px-6 sm:py-4 rounded-2xl border border-slate-200/70 shadow-[0_2px_12px_rgba(11,31,58,0.04)] flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[11px] sm:text-xs font-medium text-slate-400 truncate">
+            {formattedTodayDate}
           </div>
+          <h1 className="text-lg sm:text-xl font-extrabold text-[#0B1F3A] tracking-tight leading-snug mt-0.5 truncate">
+            {tr('Welcome back', 'خوش آمدید', 'Khush Amdeed')}
+          </h1>
         </div>
 
-        {/* Top Controls: Mobile layout has Left Column (Branch on top, Period below) & Right Column (Date Badge) */}
-        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-          <div className="flex items-center gap-1.5 flex-1 sm:flex-initial min-w-0">
-            {/* Period Dropdown */}
-            <div className="flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100/80 border border-slate-200/90 px-2.5 py-1 rounded-xl shadow-2xs transition-colors h-[32px] sm:h-[34px] w-full sm:w-auto min-w-0">
-              <Calendar className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-              <span className="text-[11px] font-semibold text-slate-500 shrink-0">{t('dash.period', 'Period')}:</span>
-              <select
-                value={periodFilter}
-                onChange={(e) => {
-                  const val = e.target.value as 'today' | 'week' | 'month' | 'all';
-                  setPeriodFilter(val);
-                  try { localStorage.setItem('darzzy_dashboard_period_filter', val); } catch {}
-                }}
-                className="flex-1 w-full min-w-0 text-[11px] font-bold text-[#075B3A] bg-transparent focus:outline-hidden cursor-pointer truncate"
-              >
-                <option value="today">{t('dash.today', 'Today')}</option>
-                <option value="week">{t('dash.week', 'This Week')}</option>
-                <option value="month">{t('dash.month', 'This Month')}</option>
-                <option value="all">{t('dash.allTime', 'All Time')}</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Right Column on Mobile / Alongside on Desktop: Date Badge */}
-          <div className="flex flex-col items-center justify-center px-2.5 sm:px-3 py-1 self-stretch sm:self-auto sm:h-[34px] rounded-xl bg-[#EAF5EF] border border-[#A7E2BE] text-[#075B3A] text-[10px] sm:text-[11px] font-bold shrink-0 text-center leading-tight">
-            <span className="sm:hidden text-[9px] font-semibold text-emerald-700">{new Intl.DateTimeFormat('en-PK', { weekday: 'short' }).format(new Date())}</span>
-            <span className="sm:hidden text-[10px] font-extrabold">{new Intl.DateTimeFormat('en-PK', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date()).replace(/,/g, '')}</span>
-            <span className="hidden sm:inline">{new Intl.DateTimeFormat('en-PK', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date()).replace(/,/g, '')}</span>
-          </div>
+        {/* Sleek Warm-Ivory Period Dropdown Pill */}
+        <div className="relative flex items-center gap-2 bg-[#F6F5F0] hover:bg-[#EFECE3] border border-slate-200/80 px-3 py-2 rounded-xl transition-colors shrink-0 cursor-pointer">
+          <Calendar className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0 pointer-events-none" />
+          <span className="text-xs font-bold text-[#0B1F3A] pointer-events-none whitespace-nowrap">
+            {periodFilter === 'today' ? t('dash.today', 'Today') : periodFilter === 'week' ? t('dash.week', 'This Week') : periodFilter === 'month' ? t('dash.month', 'This Month') : t('dash.allTime', 'All Time')}
+          </span>
+          <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0 pointer-events-none" />
+          <select
+            aria-label={t('dash.period', 'Period')}
+            value={periodFilter}
+            onChange={(e) => {
+              const val = e.target.value as 'today' | 'week' | 'month' | 'all';
+              setPeriodFilter(val);
+              try { localStorage.setItem('darzzy_dashboard_period_filter', val); } catch {}
+            }}
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          >
+            <option value="all">{t('dash.allTime', 'All Time')}</option>
+            <option value="today">{t('dash.today', 'Today')}</option>
+            <option value="week">{t('dash.week', 'This Week')}</option>
+            <option value="month">{t('dash.month', 'This Month')}</option>
+          </select>
         </div>
       </div>
 
-      {/* COMPACT TOP 4 STAT CARDS (Dynamically calculated based on period) */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3">
-        {/* Card 1: Total Customers */}
-        <div 
+      {/* 4 EXECUTIVE KPI CARDS (2x2 Mobile, 4-Column Desktop) */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        {/* Card 1: Customers */}
+        <div
           onClick={() => onNavigateTab('customers')}
-          className="bg-white rounded-xl p-3 sm:p-3.5 border border-slate-200/80 shadow-2xs hover:shadow-md transition-all cursor-pointer group overflow-hidden"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] hover:shadow-md hover:border-[#0B1F3A]/20 transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between mb-1.5 gap-1 min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#E8F8EE] text-[#10B981] flex items-center justify-center shrink-0">
-                <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </div>
-              <span className="text-[11px] sm:text-xs font-bold text-slate-800 truncate">
-                {periodFilter === 'all' ? t('dash.totalCustomers', 'Total Customers') : `${periodLabel} ${tr('Customers', 'کسٹمرز', 'Customers')}`}
-              </span>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 transition-colors shrink-0 ml-0.5" />
+          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-3.5">
+            <Users className="w-4.5 h-4.5 stroke-[2]" />
           </div>
-          <div className="flex items-baseline justify-between gap-1">
-            <div className="text-xl sm:text-2xl font-bold text-slate-900 font-sans tracking-tight">
-              {totalCustomersCount}
-            </div>
-            {periodFilter !== 'all' && (
-              <span className="text-[10px] text-slate-400 font-medium truncate">
-                {customers.length} {tr('total', 'کل', 'kul')}
-              </span>
-            )}
+          <div className="text-2xl sm:text-[28px] font-extrabold text-[#0B1F3A] tracking-tight leading-none tabular-nums">
+            {totalCustomersCount}
+          </div>
+          <div className="text-xs font-medium text-slate-500 mt-1.5 truncate">
+            {periodFilter === 'all' ? tr('Customers', 'کسٹمرز', 'Customers') : `${periodLabel} ${tr('Customers', 'کسٹمرز', 'Customers')}`}
           </div>
         </div>
 
         {/* Card 2: Total Orders */}
-        <div 
+        <div
           onClick={() => onNavigateTab('orders')}
-          className="bg-white rounded-xl p-3 sm:p-3.5 border border-slate-200/80 shadow-2xs hover:shadow-md transition-all cursor-pointer group overflow-hidden"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] hover:shadow-md hover:border-[#0B1F3A]/20 transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between mb-1.5 gap-1 min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#EBF5FF] text-[#2563EB] flex items-center justify-center shrink-0">
-                <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </div>
-              <span className="text-[11px] sm:text-xs font-bold text-slate-800 truncate">
-                {periodFilter === 'all' ? t('dash.activeOrders', 'Total Orders') : `${periodLabel} ${tr('Orders', 'آرڈرز', 'Orders')}`}
-              </span>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 transition-colors shrink-0 ml-0.5" />
+          <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3.5">
+            <FileText className="w-4.5 h-4.5 stroke-[2]" />
           </div>
-          <div className="text-xl sm:text-2xl font-bold text-slate-900 font-sans tracking-tight">
+          <div className="text-2xl sm:text-[28px] font-extrabold text-[#0B1F3A] tracking-tight leading-none tabular-nums">
             {totalOrdersCount}
           </div>
+          <div className="text-xs font-medium text-slate-500 mt-1.5 truncate">
+            {periodFilter === 'all' ? t('dash.activeOrders', 'Total Orders') : `${periodLabel} ${tr('Orders', 'آرڈرز', 'Orders')}`}
+          </div>
         </div>
 
-        {/* Card 3: Total Income / Payments */}
-        <div 
+        {/* Card 3: Total Income */}
+        <div
           onClick={() => onNavigateTab('payments')}
-          className="bg-white rounded-xl p-3 sm:p-3.5 border border-slate-200/80 shadow-2xs hover:shadow-md transition-all cursor-pointer group overflow-hidden"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] hover:shadow-md hover:border-[#0B1F3A]/20 transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between mb-1.5 gap-1 min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#EAF5EF] text-[#075B3A] flex items-center justify-center shrink-0">
-                <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </div>
-              <span className="text-[11px] sm:text-xs font-bold text-slate-800 truncate">
-                {periodFilter === 'all' ? t('dash.totalIncome', 'Total Income') : `${periodLabel} ${t('dash.totalIncome', 'Income')}`}
-              </span>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 transition-colors shrink-0 ml-0.5" />
+          <div className="w-9 h-9 rounded-xl bg-amber-50 text-[#B8860B] flex items-center justify-center mb-3.5">
+            <CreditCard className="w-4.5 h-4.5 stroke-[2]" />
           </div>
-          <div className="text-lg sm:text-2xl font-bold text-[#075B3A] font-sans tracking-tight truncate">
-            Rs. {totalIncome.toLocaleString()}
+          <div className="flex items-baseline gap-1 text-[#0B1F3A] leading-none truncate">
+            <span className="text-xs sm:text-sm font-semibold text-slate-500">Rs.</span>
+            <span className="text-2xl sm:text-[28px] font-extrabold tracking-tight tabular-nums truncate">
+              {totalIncome.toLocaleString()}
+            </span>
+          </div>
+          <div className="text-xs font-medium text-slate-500 mt-1.5 truncate">
+            {periodFilter === 'all' ? t('dash.totalIncome', 'Total Income') : `${periodLabel} ${t('dash.totalIncome', 'Income')}`}
           </div>
         </div>
 
-        {/* Card 4: Repeat Patrons */}
-        <div 
+        {/* Card 4: Repeat Customers */}
+        <div
           onClick={() => onNavigateTab('customers')}
-          className="bg-white rounded-xl p-3 sm:p-3.5 border border-slate-200/80 shadow-2xs hover:shadow-md transition-all cursor-pointer group overflow-hidden"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] hover:shadow-md hover:border-[#0B1F3A]/20 transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between mb-1.5 gap-1 min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F3E8FF] text-[#8B5CF6] flex items-center justify-center shrink-0">
-                <BarChart2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </div>
-              <span className="text-[11px] sm:text-xs font-bold text-slate-800 truncate">{t('dash.repeatPatrons', 'Repeat Customers')}</span>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 transition-colors shrink-0 ml-0.5" />
+          <div className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center mb-3.5">
+            <RefreshCw className="w-4.5 h-4.5 stroke-[2]" />
           </div>
-          <div className="text-xl sm:text-2xl font-bold text-slate-900 font-sans tracking-tight">
+          <div className="text-2xl sm:text-[28px] font-extrabold text-[#0B1F3A] tracking-tight leading-none tabular-nums">
             {repeatPatronsCount}
+          </div>
+          <div className="text-xs font-medium text-slate-500 mt-1.5 truncate">
+            {t('dash.repeatPatrons', 'Repeat Customers')}
           </div>
         </div>
       </div>
 
-      {/* MIDDLE ROW (3 COLUMNS) - Laptop: Overview left (col 1), Status middle (col 2), Quick Actions right (col 3). Mobile: Status top (order-1), Overview (order-2), Quick Actions (order-3) */}
+      {/* PROMINENT 3-BUTTON ACTION BAR (+ New Order, Add Customer, Measurement) */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+        <button
+          type="button"
+          onClick={() => {
+            const firstCustomer = customers[0];
+            if (firstCustomer) {
+              onQuickOrder(firstCustomer);
+            } else {
+              onOpenAddCustomer();
+            }
+          }}
+          className="bg-[#0B1F3A] hover:bg-[#102B4F] text-white rounded-2xl py-3.5 px-2.5 sm:px-4 shadow-[0_6px_18px_rgba(11,31,58,0.16)] transition-all active:scale-[0.98] flex flex-col items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <Plus className="w-5 h-5 text-[#E4B334] stroke-[2.4]" />
+          <span className="text-[11px] sm:text-xs font-bold tracking-tight truncate max-w-full">
+            {t('dash.newOrder', 'New Order')}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenAddCustomer}
+          className="bg-white hover:bg-slate-50/90 text-[#0B1F3A] rounded-2xl py-3.5 px-2.5 sm:px-4 border border-slate-200/80 shadow-[0_2px_8px_rgba(11,31,58,0.03)] transition-all active:scale-[0.98] flex flex-col items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <UserPlus className="w-5 h-5 text-[#0B1F3A] stroke-[1.9]" />
+          <span className="text-[11px] sm:text-xs font-bold tracking-tight truncate max-w-full">
+            {t('dash.addCustomer', 'Add Customer')}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateTab('measurements')}
+          className="bg-white hover:bg-slate-50/90 text-[#0B1F3A] rounded-2xl py-3.5 px-2.5 sm:px-4 border border-slate-200/80 shadow-[0_2px_8px_rgba(11,31,58,0.03)] transition-all active:scale-[0.98] flex flex-col items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <Ruler className="w-5 h-5 text-[#0B1F3A] stroke-[1.9]" />
+          <span className="text-[11px] sm:text-xs font-bold tracking-tight truncate max-w-full">
+            {tr('Measurement', 'ناپ', 'Naap')}
+          </span>
+        </button>
+      </div>
+
+      {/* MIDDLE ANALYTICS ROW: Orders Status (Mobile First) + Orders Overview + Quick Links */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-        {/* Card 1 on Laptop (Card 2 on Mobile): Orders Overview (Chart) - 5 cols on desktop */}
-        <div className="order-2 lg:order-1 lg:col-span-5 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+        {/* Orders Status Donut Card */}
+        <div className="order-1 lg:order-2 lg:col-span-5 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-bold text-sm text-slate-900">{t('dash.ordersOverview', 'Orders Overview')}</h2>
-            <span className="text-xs font-bold text-[#075B3A] bg-[#EAF5EF] px-2 py-0.5 rounded-md">
+            <h2 className="font-bold text-sm sm:text-base text-[#0B1F3A] tracking-tight">
+              {t('dash.orderStatus', 'Orders Status')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('orders')}
+              className="text-xs font-bold text-[#1D4ED8] hover:text-[#0B1F3A] transition-colors cursor-pointer"
+            >
+              {t('dash.viewAll', 'View all')}
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-5 sm:gap-6 py-2">
+            {/* Clean 2-Segment SVG Donut (Pending & Completed) */}
+            <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
+              <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                <circle
+                  cx="50"
+                  cy="50"
+                  r={radius}
+                  fill="transparent"
+                  stroke="#ECE8DF"
+                  strokeWidth="12"
+                />
+                {completedOrders > 0 && (
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r={radius}
+                    fill="transparent"
+                    stroke="#10B981"
+                    strokeWidth="12"
+                    strokeDasharray={`${strokeCompleted} ${circumference}`}
+                    strokeDashoffset="0"
+                  />
+                )}
+                {pendingOrders > 0 && (
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r={radius}
+                    fill="transparent"
+                    stroke="#D4AF37"
+                    strokeWidth="12"
+                    strokeDasharray={`${strokePending} ${circumference}`}
+                    strokeDashoffset={`-${strokeCompleted}`}
+                  />
+                )}
+              </svg>
+
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span className="text-2xl font-extrabold text-[#0B1F3A] leading-none tabular-nums">
+                  {totalOrdersCount}
+                </span>
+                <span className="text-[11px] text-slate-400 font-medium mt-0.5">
+                  {tr('orders', 'آرڈرز', 'orders')}
+                </span>
+              </div>
+            </div>
+
+            {/* Clean Aligned Legend Rows */}
+            <div className="flex-1 space-y-3.5">
+              <div className="flex items-center justify-between text-xs sm:text-sm">
+                <div className="flex items-center gap-2.5 text-slate-600 font-medium">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#D4AF37] shrink-0" />
+                  <span>{t('dash.pending', 'Pending')}</span>
+                </div>
+                <span className="font-bold text-[#0B1F3A] tabular-nums">{pendingOrders}</span>
+              </div>
+
+              <div className="flex items-center justify-between text-xs sm:text-sm">
+                <div className="flex items-center gap-2.5 text-slate-600 font-medium">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#10B981] shrink-0" />
+                  <span>{t('dash.completed', 'Completed')}</span>
+                </div>
+                <span className="font-bold text-[#0B1F3A] tabular-nums">{completedOrders}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Secondary Quick Shortcuts Strip */}
+          <div className="grid grid-cols-3 gap-2 pt-4 mt-3 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={onOpenPaymentModal}
+              className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-[#F7F6F2] hover:bg-[#EFECE3] text-[#0B1F3A] text-[11px] font-semibold transition cursor-pointer"
+            >
+              <CreditCard className="w-3.5 h-3.5 text-[#B8860B] shrink-0" />
+              <span className="truncate">{tr('Payment', 'ادائیگی', 'Payment')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('track-order')}
+              className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-[#F7F6F2] hover:bg-[#EFECE3] text-[#0B1F3A] text-[11px] font-semibold transition cursor-pointer"
+            >
+              <PackageSearch className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span className="truncate">{t('dash.trackOrder', 'Track')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('reports')}
+              className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-[#F7F6F2] hover:bg-[#EFECE3] text-[#0B1F3A] text-[11px] font-semibold transition cursor-pointer"
+            >
+              <BarChart2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+              <span className="truncate">{t('nav.reports', 'Reports')}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Orders Overview Bar Chart Card */}
+        <div className="order-2 lg:order-1 lg:col-span-7 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-bold text-sm sm:text-base text-[#0B1F3A] tracking-tight">
+              {t('dash.ordersOverview', 'Orders Overview')}
+            </h2>
+            <span className="text-[11px] font-bold text-[#0B1F3A] bg-[#F6F5F0] border border-slate-200/80 px-2.5 py-1 rounded-lg">
               {periodLabel}
             </span>
           </div>
 
-          {/* Interactive Stacked Bar Chart */}
           <div className="relative pt-2">
-            {/* Y-axis guide lines */}
-            <div className="flex flex-col justify-between h-[115px] absolute left-0 right-0 pointer-events-none text-[10px] text-slate-400">
+            <div className="flex flex-col justify-between h-[125px] absolute left-0 right-0 pointer-events-none text-[10px] text-slate-400">
               {[8, 6, 4, 2, 0].map((val) => (
                 <div key={val} className="flex items-center w-full">
-                  <span className="w-4 text-right mr-2">{val}</span>
+                  <span className="w-4 text-right mr-2 tabular-nums">{val}</span>
                   <div className="flex-1 border-b border-slate-100" />
                 </div>
               ))}
             </div>
 
-            {/* Bars container */}
-            <div className="flex items-end justify-between pl-6 pr-2 h-[115px] z-10 relative">
+            <div className="flex items-end justify-between pl-6 pr-2 h-[125px] z-10 relative">
               {barChartData.map((item, idx) => {
                 const completedH = (item.completed / maxBarValue) * chartHeightPx;
                 const pendingH = (item.pending / maxBarValue) * chartHeightPx;
@@ -441,32 +555,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     onMouseEnter={() => setHoveredBarIndex(idx)}
                     onMouseLeave={() => setHoveredBarIndex(null)}
                   >
-                    {/* Tooltip on hover */}
                     {isHovered && (
-                      <div className="absolute -top-9 bg-slate-900 text-white text-[10px] px-2 py-1 rounded shadow-lg z-30 font-medium whitespace-nowrap animate-in fade-in duration-150">
+                      <div className="absolute -top-9 bg-[#0B1F3A] text-white text-[10px] px-2.5 py-1 rounded-lg shadow-lg z-30 font-medium whitespace-nowrap animate-in fade-in duration-150">
                         {item.day}: {item.completed} {t('dash.completed', 'Completed')}, {item.pending} {t('dash.pending', 'Pending')}
                       </div>
                     )}
 
-                    {/* Stacked Bar */}
-                    <div className="w-5 sm:w-6 flex flex-col justify-end rounded-t-sm overflow-hidden transition-transform group-hover:scale-y-105 origin-bottom">
-                      {/* Top: Pending (amber) */}
+                    <div className="w-5 sm:w-7 flex flex-col justify-end rounded-t-md overflow-hidden transition-transform group-hover:scale-y-105 origin-bottom">
                       {item.pending > 0 && (
-                        <div 
-                          style={{ height: `${pendingH}px` }} 
-                          className="w-full bg-[#F59E0B]" 
-                        />
+                        <div style={{ height: `${pendingH}px` }} className="w-full bg-[#D4AF37]" />
                       )}
-                      {/* Bottom: Completed (dark forest green) */}
                       {item.completed > 0 && (
-                        <div 
-                          style={{ height: `${completedH}px` }} 
-                          className="w-full bg-[#075B3A]" 
-                        />
+                        <div style={{ height: `${completedH}px` }} className="w-full bg-[#0B1F3A]" />
                       )}
                     </div>
 
-                    <span className="text-[10px] font-medium text-slate-500 mt-2 truncate max-w-[50px] text-center">
+                    <span className="text-[10px] font-medium text-slate-500 mt-2 truncate max-w-[54px] text-center">
                       {item.day}
                     </span>
                   </div>
@@ -475,198 +579,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Chart Legend */}
-          <div className="flex items-center justify-start gap-4 pt-3 mt-1.5 border-t border-slate-100 text-[11px] font-semibold text-slate-600">
+          <div className="flex items-center justify-start gap-5 pt-3.5 mt-2 border-t border-slate-100 text-[11px] font-semibold text-slate-600">
             <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#075B3A]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#0B1F3A]" />
               <span>{t('dash.completed', 'Completed')}</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#D4AF37]" />
               <span>{t('dash.pending', 'Pending')}</span>
             </div>
-          </div>
-        </div>
-
-        {/* Card 2 on Laptop (Card 1 on Mobile): Orders Status (Donut Chart) - 4 cols on desktop */}
-        <div className="order-1 lg:order-2 lg:col-span-4 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="font-bold text-sm text-slate-900">{t('dash.orderStatus', 'Orders Status')}</h2>
-            <ChevronRight 
-              onClick={() => onNavigateTab('orders')}
-              className="w-4 h-4 text-slate-400 hover:text-slate-700 cursor-pointer" 
-            />
-          </div>
-
-          {/* Donut graphic & Legend - Big circle and cleanly stacked status cards */}
-          <div className="flex items-center justify-between gap-3 sm:gap-4 py-1 min-w-0">
-            {/* SVG Donut */}
-            <div className="relative w-28 h-28 sm:w-30 sm:h-30 shrink-0 flex items-center justify-center">
-              <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                {/* Background Ring */}
-                <circle
-                  cx="50"
-                  cy="50"
-                  r={radius}
-                  fill="transparent"
-                  stroke="#F1F5F9"
-                  strokeWidth="13"
-                />
-                {/* Completed Segment */}
-                <circle
-                  cx="50"
-                  cy="50"
-                  r={radius}
-                  fill="transparent"
-                  stroke="#075B3A"
-                  strokeWidth="13"
-                  strokeDasharray={`${strokeCompleted} ${circumference}`}
-                  strokeDashoffset="0"
-                />
-                {/* Pending Segment */}
-                <circle
-                  cx="50"
-                  cy="50"
-                  r={radius}
-                  fill="transparent"
-                  stroke="#F59E0B"
-                  strokeWidth="13"
-                  strokeDasharray={`${strokePending} ${circumference}`}
-                  strokeDashoffset={`-${strokeCompleted}`}
-                />
-              </svg>
-
-              {/* Centered Total Text */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-xl font-bold text-slate-900 leading-none font-sans">
-                  {totalOrdersCount}
-                </span>
-                <span className="text-[10px] text-slate-500 font-semibold mt-0.5">
-                  {t('dash.activeOrders', 'Total Orders')}
-                </span>
-              </div>
-            </div>
-
-            {/* Donut Legend - Stacked top/bottom */}
-            <div className="flex-1 min-w-0 space-y-2">
-              <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200/80 flex flex-col justify-center min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="w-2 h-2 rounded-full bg-[#075B3A] shrink-0" />
-                  <span className="text-[#075B3A] font-bold text-[11px] sm:text-xs">{t('dash.completed', 'Completed')}</span>
-                </div>
-                <div className="mt-0.5 flex items-baseline gap-1 font-sans">
-                  <span className="text-sm font-extrabold text-slate-900 leading-none">
-                    {completedOrders}
-                  </span>
-                  <span className="text-[11px] font-bold text-[#075B3A]">
-                    ({completedPct}%)
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-2 sm:p-2.5 rounded-xl bg-amber-50/90 border border-amber-200/80 flex flex-col justify-center min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="w-2 h-2 rounded-full bg-[#F59E0B] shrink-0" />
-                  <span className="text-amber-800 font-bold text-[11px] sm:text-xs">{t('dash.pending', 'Pending')}</span>
-                </div>
-                <div className="mt-0.5 flex items-baseline gap-1 font-sans">
-                  <span className="text-sm font-extrabold text-slate-900 leading-none">
-                    {pendingOrders}
-                  </span>
-                  <span className="text-[11px] font-bold text-amber-700">
-                    ({pendingPct}%)
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-0.5" />
-        </div>
-
-        {/* Card 3 on Laptop (Card 3 on Mobile): Quick Actions - 3 cols on desktop (Right side) */}
-        <div className="order-3 lg:order-3 lg:col-span-3 bg-white rounded-xl p-3.5 sm:p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-          <h2 className="font-bold text-xs sm:text-sm text-slate-900 mb-2">{t('dash.quickActions', 'Quick Actions')}</h2>
-
-          <div className="space-y-1.5">
-            {/* 1. Add Customer */}
-            <button
-              onClick={onOpenAddCustomer}
-              className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-[#0B1F3A] hover:bg-[#071529] text-white text-[11px] font-bold shadow-2xs transition-all active:scale-98 cursor-pointer"
-            >
-              <div className="flex items-center gap-2">
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>{t('dash.addCustomer', 'Add Customer')}</span>
-              </div>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-
-            {/* 2. New Order */}
-            <button
-              onClick={() => {
-                const firstCustomer = customers[0];
-                if (firstCustomer) {
-                  onQuickOrder(firstCustomer);
-                } else {
-                  onOpenAddCustomer();
-                }
-              }}
-              className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-[11px] font-semibold transition-all group"
-            >
-              <div className="flex items-center gap-2">
-                <FileText className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#075B3A]" />
-                <span>{t('dash.newOrder', 'New Order')}</span>
-              </div>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700" />
-            </button>
-
-            {/* 3. Measurements */}
-            <button
-              onClick={() => onNavigateTab('measurements')}
-              className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-[11px] font-semibold transition-all group"
-            >
-              <div className="flex items-center gap-2">
-                <Ruler className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#075B3A]" />
-                <span>{t('dash.measurements', 'Measurements')}</span>
-              </div>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700" />
-            </button>
-
-            {/* 4. Record Payment */}
-            <button
-              onClick={onOpenPaymentModal}
-              className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-[11px] font-semibold transition-all group"
-            >
-              <div className="flex items-center gap-2">
-                <CreditCard className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#075B3A]" />
-                <span>{t('dash.recordPayment', 'Record Payment')}</span>
-              </div>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700" />
-            </button>
-
-            {/* 5. Track Order */}
-            <button
-              onClick={() => onNavigateTab('track-order')}
-              className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-[11px] font-semibold transition-all group"
-            >
-              <div className="flex items-center gap-2">
-                <PackageSearch className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#075B3A]" />
-                <span>{t('dash.trackOrder', 'Track Order')}</span>
-              </div>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700" />
-            </button>
-
-            {/* 6. View Reports */}
-            <button
-              onClick={() => onNavigateTab('reports')}
-              className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 text-[11px] font-semibold transition-all group"
-            >
-              <div className="flex items-center gap-2">
-                <BarChart2 className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#075B3A]" />
-                <span>{t('dash.viewReports', 'View Reports')}</span>
-              </div>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700" />
-            </button>
           </div>
         </div>
       </div>
@@ -677,10 +598,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="lg:col-span-1 xl:col-span-5 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3.5">
-              <h2 className="font-bold text-sm text-slate-900">{t('dash.recentCustomers', 'Recent Customers')}</h2>
+              <h2 className="font-bold text-sm text-[#0B1F3A]">{t('dash.recentCustomers', 'Recent Customers')}</h2>
               <button
                 onClick={() => onNavigateTab('customers')}
-                className="text-xs font-bold text-[#075B3A] hover:text-[#064E31] flex items-center gap-0.5"
+                className="text-xs font-bold text-[#0B1F3A] hover:text-[#B8860B] flex items-center gap-0.5 cursor-pointer"
               >
                 <span>{t('dash.viewAll', 'View All')}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -755,7 +676,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             <div className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-[11px] shrink-0 ${c.avatarBg}`}>
                               {c.initials}
                             </div>
-                            <span className="font-bold text-slate-900 group-hover:text-[#075B3A] truncate">
+                            <span className="font-bold text-slate-900 group-hover:text-[#0B1F3A] truncate">
                               {c.name}
                             </span>
                           </div>
@@ -825,10 +746,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="lg:col-span-1 xl:col-span-4 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3.5">
-              <h2 className="font-bold text-sm text-slate-900">{t('dash.recentOrders', 'Recent Orders')}</h2>
+              <h2 className="font-bold text-sm text-[#0B1F3A]">{t('dash.recentOrders', 'Recent Orders')}</h2>
               <button
                 onClick={() => onNavigateTab('orders')}
-                className="text-xs font-bold text-[#075B3A] hover:text-[#064E31] flex items-center gap-0.5"
+                className="text-xs font-bold text-[#0B1F3A] hover:text-[#B8860B] flex items-center gap-0.5 cursor-pointer"
               >
                 <span>{t('dash.viewAll', 'View All')}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -839,7 +760,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="block sm:hidden divide-y divide-slate-100">
               {recentOrdersList.map((order) => (
                 <div
-                  key={order.id}
+                  key={order.uid}
                   onClick={() => onNavigateTab('orders')}
                   className="py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-50/80 transition rounded-xl px-1"
                 >
@@ -883,7 +804,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {recentOrdersList.map((order) => (
-                    <tr key={order.id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr key={order.uid} className="hover:bg-slate-50/70 transition-colors">
                       <td dir="ltr" className="py-2.5 px-2.5 font-mono text-slate-500 font-bold text-[11px] whitespace-nowrap">
                         {order.id}
                       </td>
@@ -907,13 +828,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </td>
                       <td className="py-2.5 px-2.5 text-right relative">
                         <button
-                          onClick={() => setActiveOrderMenu(activeOrderMenu === order.id ? null : order.id)}
+                          onClick={() => setActiveOrderMenu(activeOrderMenu === order.uid ? null : order.uid)}
                           className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"
                         >
                           <MoreHorizontal className="w-3.5 h-3.5" />
                         </button>
 
-                        {activeOrderMenu === order.id && (
+                        {activeOrderMenu === order.uid && (
                           <div className="absolute right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 w-36 text-start">
                             <button
                               onClick={() => {

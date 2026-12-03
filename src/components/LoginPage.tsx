@@ -18,7 +18,8 @@ import {
   MessageSquare,
   HelpCircle,
   X,
-  Globe
+  Globe,
+  Scissors
 } from 'lucide-react';
 import { DEFAULT_WORKSHOP, loadStoredAccounts, saveUserAccount, getStoredTailorPin, setStoredTailorPin, getSuperAdminPin, getSuperAdminPassword, isBusinessDeleted, markBusinessDeleted, unmarkBusinessDeleted, syncDeletedBlacklistFromCloud } from '../data/workshopProfile';
 import { WorkshopProfile } from '../types';
@@ -1308,55 +1309,53 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   )}`;
 
   return (
-    <div className="min-h-[100dvh] bg-[#F4F6FA] flex flex-col justify-center items-center px-3 py-4 sm:p-6 font-sans relative overflow-x-hidden select-none">
+    <div className="min-h-[100dvh] bg-[#F5F7FA] flex flex-col justify-center items-center px-4 py-6 sm:p-6 font-sans relative overflow-x-hidden select-none">
       
-      {/* Background Subtle Gradient Mesh (Habib Fabrics Navy & Gold Theme) */}
+      {/* Background Subtle Ambient Glow */}
       <div 
         className="absolute inset-0 pointer-events-none opacity-80"
         style={{
           backgroundImage: `
-            radial-gradient(circle at 15% 20%, rgba(11, 31, 58, 0.10) 0%, transparent 45%),
-            radial-gradient(circle at 85% 80%, rgba(200, 146, 20, 0.12) 0%, transparent 45%)
+            radial-gradient(circle at 20% 15%, rgba(11, 31, 58, 0.05) 0%, transparent 45%),
+            radial-gradient(circle at 80% 85%, rgba(200, 146, 20, 0.08) 0%, transparent 45%)
           `,
         }}
       />
 
       {/* Main Container Card */}
-      <div className="relative z-10 w-full max-w-[440px] px-0.5 sm:px-0">
+      <div className="relative z-10 w-full max-w-[420px]">
         
-        {/* Brand Header */}
-        <div className="flex flex-col items-center justify-center mb-4 sm:mb-6 text-center">
-          <div className="flex items-center justify-center gap-3 bg-[#0B1F3A] px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl border border-[#C89214]/45 shadow-lg mb-2.5">
+        {/* Brand Header (Clean Centered Luxury Monogram) */}
+        <div className="flex flex-col items-center justify-center mb-6 text-center">
+          <div className="w-16 h-16 rounded-2xl bg-[#0B1F3A] border-2 border-[#C89214] shadow-[0_8px_24px_rgba(11,31,58,0.18)] flex items-center justify-center mb-3.5 overflow-hidden">
             <img
               src="/habib-fabrics-icon.svg"
               alt="HABIB FABRICS"
-              className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl object-cover shrink-0 shadow-xs"
+              className="w-full h-full object-cover"
               draggable={false}
             />
-            <div className="text-left">
-              <div
-                className="font-black tracking-[0.05em] text-lg sm:text-xl text-white leading-none"
-                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              >
-                HABIB FABRICS
-              </div>
-              <div className="text-[10px] sm:text-[11px] font-bold tracking-[0.14em] text-[#E4B334] uppercase mt-1">
-                &amp; TAILORING SHOP
-              </div>
-            </div>
           </div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0B1F3A]/8 border border-[#C89214]/40 text-[#0B1F3A] text-[10px] sm:text-[11px] font-extrabold tracking-wider uppercase shadow-2xs max-w-[95vw] truncate">
-            <Sparkles className="w-3 h-3 text-[#C89214] shrink-0" />
-            <span className="truncate">Gents Specialist • Naseerabad, Rawalpindi</span>
+          <h1
+            className="font-black tracking-[0.04em] text-2xl sm:text-[26px] text-[#0B1F3A] leading-none uppercase"
+            style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+          >
+            HABIB FABRICS
+          </h1>
+          <div className="flex items-center justify-center gap-3 mt-2 w-full max-w-[290px]">
+            <span className="h-px flex-1 bg-[#C89214]/45" />
+            <span className="text-[11px] font-bold tracking-[0.18em] text-[#B8860B] uppercase whitespace-nowrap">
+              &amp; TAILORING SHOP
+            </span>
+            <span className="h-px flex-1 bg-[#C89214]/45" />
           </div>
         </div>
 
         {/* Card Shell */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl border-2 border-[#0B1F3A]/15 shadow-xl sm:shadow-2xl overflow-hidden p-4 sm:p-7 text-slate-900">
+        <div className="bg-white rounded-[28px] border border-slate-200/80 shadow-[0_14px_40px_rgba(11,31,58,0.07)] overflow-hidden p-5 sm:p-7 text-slate-900">
           
           {/* Information / Success Banner */}
           {infoMessage && screen === 'login_pin' && (
-            <div className="mb-4 p-3 rounded-2xl bg-[#EEF3F9] border border-[#0B1F3A]/20 flex items-start gap-2.5 text-[#0B1F3A] text-xs font-bold animate-in fade-in">
+            <div className="mb-4 p-3 rounded-2xl bg-[#EEF3F9] border border-[#0B1F3A]/15 flex items-start gap-2.5 text-[#0B1F3A] text-xs font-bold animate-in fade-in">
               <CheckCircle2 className="w-4 h-4 text-[#C89214] shrink-0 mt-0.5" />
               <span>{infoMessage}</span>
             </div>
@@ -1364,7 +1363,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
           {/* Error Banner */}
           {errorMessage && (
-            <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-300 flex items-start gap-2.5 text-rose-800 text-xs font-semibold animate-in fade-in">
+            <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-rose-800 text-xs font-semibold animate-in fade-in">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <span>{errorMessage}</span>
             </div>
@@ -1375,8 +1374,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           {/* ========================================================== */}
           {screen === 'phone_entry' && (
             <form onSubmit={handlePhoneSubmit} className="space-y-4">
-              <div>
-                <h2 className="text-xl font-bold text-[#0B1F3A] tracking-tight">
+              <div className="text-center">
+                <div className="w-12 h-12 rounded-full bg-slate-100 border border-slate-200/70 flex items-center justify-center mx-auto mb-3 text-[#0B1F3A]">
+                  <User className="w-5 h-5 stroke-[1.8]" />
+                </div>
+                <h2 className="text-xl font-extrabold text-[#0B1F3A] tracking-tight">
                   Shop &amp; Staff Login
                 </h2>
                 <p className="text-xs text-slate-500 mt-1 font-medium">
@@ -1385,8 +1387,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               </div>
 
               <div className="pt-1">
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <div className="relative flex items-center rounded-2xl bg-white border border-slate-300 focus-within:border-[#0B1F3A] focus-within:ring-3 focus-within:ring-[#0B1F3A]/10 transition-all">
+                  <div className="pl-4 pr-3 py-3.5 flex items-center pointer-events-none border-r border-slate-200">
                     <Phone className="w-4 h-4 text-[#0B1F3A]" />
                   </div>
                   <input
@@ -1395,8 +1397,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     autoFocus
                     value={mobileNumber}
                     onChange={(e) => handlePhoneInputChange(e.target.value)}
-                    placeholder="0341 0004294 or 0302 2000685"
-                    className="w-full pl-10 pr-4 py-3.5 rounded-2xl bg-slate-50 border-2 border-slate-300 focus:border-[#0B1F3A] focus:bg-white focus:ring-3 focus:ring-[#0B1F3A]/15 text-base font-mono font-bold text-slate-900 placeholder:text-slate-400 transition-all outline-hidden"
+                    placeholder="03001234567"
+                    className="w-full px-3.5 py-3.5 bg-transparent text-base font-mono font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-hidden"
                   />
                 </div>
               </div>
@@ -1404,7 +1406,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full py-3.5 px-4 rounded-2xl bg-[#0B1F3A] hover:bg-[#071529] disabled:bg-slate-400 text-white font-bold text-sm shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer mt-2 border border-[#C89214]/40"
+                className="w-full py-3.5 px-5 rounded-full bg-[#0B1F3A] hover:bg-[#102B4F] disabled:bg-slate-400 text-white font-bold text-sm shadow-[0_8px_20px_rgba(11,31,58,0.22)] transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
               >
                 {isLoading ? (
                   <span>Checking...</span>
@@ -1415,32 +1417,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </>
                 )}
               </button>
-
-              <div className="pt-2 border-t border-slate-100 space-y-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileNumber('0341 0004294');
-                    setErrorMessage('');
-                  }}
-                  className="w-full py-2.5 px-3 rounded-xl bg-[#FDF8EB] hover:bg-[#FAF0D2] border border-[#C89214]/40 text-[#0B1F3A] text-xs font-bold transition flex items-center justify-between cursor-pointer"
-                >
-                  <span>CEO: Shahid Khan (0341 0004294)</span>
-                  <span className="text-[11px] font-mono text-[#A6770C]">PIN: 123456</span>
-                </button>
-
-                {onDemoClick && (
-                  <div className="text-center">
-                    <button
-                      type="button"
-                      onClick={onDemoClick}
-                      className="text-xs font-bold text-[#A6770C] hover:text-[#0B1F3A] transition-colors cursor-pointer"
-                    >
-                      ⚡ Preview Interactive Demo
-                    </button>
-                  </div>
-                )}
-              </div>
             </form>
           )}
 
@@ -2104,9 +2080,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
         </div>
 
-        {/* Bottom Trust Tag */}
-        <div className="mt-5 text-center text-xs text-slate-500 font-medium">
-          HABIB FABRICS &amp; TAILORING SHOP • St # 16, Al-Noor Plaza, Naseerabad, Rawalpindi
+        {/* Bottom Trust Tag with Gold Scissors Divider */}
+        <div className="mt-6 text-center space-y-2">
+          <div className="flex items-center justify-center gap-3 px-4">
+            <span className="h-px flex-1 bg-slate-300/80" />
+            <Scissors className="w-4 h-4 text-[#C89214]" />
+            <span className="h-px flex-1 bg-slate-300/80" />
+          </div>
+          <p className="text-[11px] text-slate-500 font-medium">
+            St # 16, Al-Noor Plaza, Naseerabad, Rawalpindi
+          </p>
         </div>
 
       </div>

@@ -207,7 +207,7 @@ export const DemoDashboardView: React.FC<DemoDashboardViewProps> = ({ onExit }) 
   const measurementCount = useMemo(() => customers.filter(c => (c.measurements?.length || 0) > 0).length, [customers]);
 
   return (
-    <div className="premium-app-shell min-h-screen bg-[#F8F7F2] text-[#172033] flex flex-col lg:flex-row font-sans">
+    <div className="premium-app-shell min-h-screen bg-[#F5F4EF] text-[#0B1F3A] flex flex-col lg:flex-row font-sans">
       <Navbar activeTab={activeTab} workshop={demoWorkshop} onSelectTab={setActiveTab} onOpenAddCustomer={() => setShowAddCustomer(true)} customerCount={customers.length} measurementCount={measurementCount} isSuperAdmin={false} />
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
         {/* Offline and PWA Install Notification Bar */}

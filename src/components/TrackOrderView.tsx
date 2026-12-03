@@ -64,19 +64,19 @@ export const TrackOrderView: React.FC<TrackOrderViewProps> = ({ orders }) => {
     <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-6 animate-in fade-in duration-200 font-sans">
       <div>
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#EAF7EE] text-[#075B3A] flex items-center justify-center">
+          <div className="w-11 h-11 rounded-2xl bg-[#0B1F3A] text-[#E4B334] border border-[#C89214]/40 flex items-center justify-center shadow-xs">
             <PackageSearch className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">{t('track.title', 'Track Order')}</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0B1F3A] tracking-tight">{t('track.title', 'Track Order')}</h1>
             <p className="text-sm text-slate-600 mt-0.5 font-medium">{t('track.subtitle', 'Enter an order number to view its complete status and payment details.')}</p>
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border-2 border-slate-300 shadow-sm p-5 sm:p-6">
+      <div className="bg-white rounded-2xl border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] p-5 sm:p-6">
         <div className="max-w-2xl">
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+          <label className="block text-xs font-bold uppercase tracking-wider text-[#0B1F3A] mb-2">
             {tr('Order Number or Customer Mobile', 'آرڈر نمبر یا کسٹمر موبائل', 'Order Number ya Mobile Number')}
           </label>
           <div className="flex flex-col sm:flex-row gap-3">
@@ -90,15 +90,15 @@ export const TrackOrderView: React.FC<TrackOrderViewProps> = ({ orders }) => {
                 }}
                 inputMode="numeric"
                 placeholder={tr('e.g. HF-001 / 0300...', 'مثلاً HF-001 یا 0300...', 'Maslan HF-001 / 0300...')}
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-[#075B3A] focus:outline-hidden focus:ring-2 focus:ring-[#075B3A]/15 text-sm font-semibold"
+                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-[#F7F6F2] focus:bg-white focus:border-[#0B1F3A] focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/15 text-sm font-semibold text-[#0B1F3A]"
               />
             </div>
             <button
               type="button"
               onClick={() => setQuery(query.trim())}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#075B3A] hover:bg-[#064E31] text-white text-sm font-bold shadow-sm"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] text-white text-sm font-bold shadow-sm border border-[#C89214]/40 cursor-pointer"
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-4 h-4 text-[#E4B334]" />
               {t('track.checkStatus', 'Track Order')}
             </button>
           </div>
@@ -153,7 +153,7 @@ export const TrackOrderView: React.FC<TrackOrderViewProps> = ({ orders }) => {
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <p className="text-[11px] uppercase tracking-wider font-bold text-slate-500">{t('orders.orderNumber', 'Order Number')}</p>
-                      <p dir="ltr" className="text-3xl font-black font-mono text-[#075B3A] mt-1">{formatOrderCode(order.orderNumber || order.id)}</p>
+                      <p dir="ltr" className="text-3xl font-black font-mono text-[#0B1F3A] mt-1">{formatOrderCode(order.orderNumber || order.id)}</p>
                     </div>
                     <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border ${isCompleted ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-amber-50 text-amber-900 border-amber-300'}`}>
                       {isCompleted ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock3 className="w-3.5 h-3.5" />}
@@ -161,13 +161,13 @@ export const TrackOrderView: React.FC<TrackOrderViewProps> = ({ orders }) => {
                     </span>
                   </div>
 
-                  <div className="mt-7 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                  <div className="mt-7 p-4 rounded-2xl bg-[#F7F6F2] border border-slate-200/80">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#075B3A] text-white flex items-center justify-center font-bold">
+                      <div className="w-10 h-10 rounded-xl bg-[#0B1F3A] text-[#E4B334] flex items-center justify-center font-bold">
                         {order.customerName.split(' ').map((x) => x[0]).join('').slice(0, 2).toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <p className="font-bold text-slate-900 truncate">{order.customerName}</p>
+                        <p className="font-bold text-[#0B1F3A] truncate">{order.customerName}</p>
                         <p dir="ltr" className="text-xs text-slate-500 font-mono">{order.mobile || '—'}</p>
                       </div>
                     </div>
@@ -176,79 +176,79 @@ export const TrackOrderView: React.FC<TrackOrderViewProps> = ({ orders }) => {
                   <div className="grid grid-cols-2 gap-3 mt-4">
                     <div className="rounded-xl border border-slate-200 p-3">
                       <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">{t('orders.item', 'Garment')}</p>
-                      <p className="text-sm font-bold text-slate-900 mt-1 truncate">{translateGarmentList(order.garment, tr) || '—'}</p>
+                      <p className="text-sm font-bold text-[#0B1F3A] mt-1 truncate">{translateGarmentList(order.garment, tr) || '—'}</p>
                     </div>
                     <div className="rounded-xl border border-slate-200 p-3">
                       <p className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">{t('orders.deliveryDate', 'Delivery')}</p>
-                      <p dir="ltr" className="text-sm font-bold text-slate-900 mt-1">{order.dueDate || '—'}</p>
+                      <p dir="ltr" className="text-sm font-bold text-[#0B1F3A] mt-1">{order.dueDate || '—'}</p>
                     </div>
                   </div>
 
-                  <div className="mt-5 flex items-center justify-center gap-2 text-xs font-bold text-[#075B3A]">
-                    <RotateCcw className="w-3.5 h-3.5" /> {tr('Click card to view full order details', 'مکمل تفصیل دیکھنے کے لیے کلک کریں', 'Mukammal tafseel dekhne ke liye click karein')}
+                  <div className="mt-5 flex items-center justify-center gap-2 text-xs font-bold text-[#0B1F3A]">
+                    <RotateCcw className="w-3.5 h-3.5 text-[#B8860B]" /> {tr('Click card to view full order details', 'مکمل تفصیل دیکھنے کے لیے کلک کریں', 'Mukammal tafseel dekhne ke liye click karein')}
                   </div>
                 </div>
 
                 {/* Back */}
                 <div
-                  className="absolute inset-0 bg-[#073B28] text-white rounded-2xl border-2 border-[#075B3A] shadow-lg p-5 sm:p-6"
+                  className="absolute inset-0 bg-[#0B1F3A] text-white rounded-2xl border-2 border-[#C89214]/60 shadow-lg p-5 sm:p-6"
                   style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
                 >
                   <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-4">
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">{tr('Complete Order Details', 'آرڈر کی مکمل تفصیل', 'Order Ki Mukammal Tafseel')}</p>
+                      <p className="text-[10px] uppercase tracking-wider text-[#E4B334] font-bold">{tr('Complete Order Details', 'آرڈر کی مکمل تفصیل', 'Order Ki Mukammal Tafseel')}</p>
                       <p dir="ltr" className="text-xl font-black font-mono mt-1">{formatOrderCode(order.orderNumber || order.id)}</p>
                     </div>
                     <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center">
-                      <RotateCcw className="w-4 h-4 text-emerald-100" />
+                      <RotateCcw className="w-4 h-4 text-[#E4B334]" />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3 mt-4">
                     <div className="rounded-xl bg-white/8 border border-white/10 p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">{t('orders.customer', 'Customer')}</p>
+                      <p className="text-[10px] uppercase tracking-wider text-[#E4B334]/80 font-bold">{t('orders.customer', 'Customer')}</p>
                       <p className="text-sm font-bold mt-1 truncate">{order.customerName}</p>
-                      <p dir="ltr" className="text-[11px] text-emerald-100/70 mt-0.5 font-mono">{order.mobile || '—'}</p>
+                      <p dir="ltr" className="text-[11px] text-slate-300 mt-0.5 font-mono">{order.mobile || '—'}</p>
                     </div>
                     <div className="rounded-xl bg-white/8 border border-white/10 p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">{t('orders.item', 'Garment / Fabric')}</p>
+                      <p className="text-[10px] uppercase tracking-wider text-[#E4B334]/80 font-bold">{t('orders.item', 'Garment / Fabric')}</p>
                       <p className="text-sm font-bold mt-1 truncate">{translateGarmentList(order.garment, tr) || '—'}</p>
-                      <p className="text-[11px] text-emerald-100/70 mt-0.5 truncate">{order.fabric || '—'}</p>
+                      <p className="text-[11px] text-slate-300 mt-0.5 truncate">{order.fabric || '—'}</p>
                     </div>
                     <div className="rounded-xl bg-white/8 border border-white/10 p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">{tr('Order Date', 'آرڈر تاریخ', 'Order Date')}</p>
+                      <p className="text-[10px] uppercase tracking-wider text-[#E4B334]/80 font-bold">{tr('Order Date', 'آرڈر تاریخ', 'Order Date')}</p>
                       <p dir="ltr" className="text-sm font-bold mt-1">{order.date || '—'}</p>
                     </div>
                     <div className="rounded-xl bg-white/8 border border-white/10 p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-bold">{t('orders.deliveryDate', 'Delivery Due')}</p>
+                      <p className="text-[10px] uppercase tracking-wider text-[#E4B334]/80 font-bold">{t('orders.deliveryDate', 'Delivery Due')}</p>
                       <p dir="ltr" className="text-sm font-bold mt-1">{order.dueDate || '—'}</p>
                     </div>
                   </div>
 
                   <div className="mt-3 rounded-xl bg-white/8 border border-white/10 p-3">
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs text-emerald-100/80 flex items-center gap-1.5"><CreditCard className="w-3.5 h-3.5" /> {tr('Payment Status', 'ادائیگی کی صورتحال', 'Payment Status')}</span>
+                      <span className="text-xs text-slate-200 flex items-center gap-1.5"><CreditCard className="w-3.5 h-3.5 text-[#E4B334]" /> {tr('Payment Status', 'ادائیگی کی صورتحال', 'Payment Status')}</span>
                       <span className={`text-xs font-black ${payment.tone === 'emerald' ? 'text-emerald-300' : payment.tone === 'amber' ? 'text-amber-300' : 'text-rose-300'}`}>{payment.label}</span>
                     </div>
                     <div className="flex items-center justify-between gap-3 mt-2 text-xs">
-                      <span className="text-emerald-100/70">{t('orders.paid', 'Paid')}: <strong dir="ltr" className="text-white">{money(order.paidAmount)}</strong></span>
-                      <span className="text-emerald-100/70">{t('orders.total', 'Total')}: <strong dir="ltr" className="text-white">{money(order.totalAmount)}</strong></span>
-                      <span className="text-emerald-100/70">{t('orders.balance', 'Balance')}: <strong dir="ltr" className="text-white">{money(payment.balance)}</strong></span>
+                      <span className="text-slate-300">{t('orders.paid', 'Paid')}: <strong dir="ltr" className="text-white">{money(order.paidAmount)}</strong></span>
+                      <span className="text-slate-300">{t('orders.total', 'Total')}: <strong dir="ltr" className="text-white">{money(order.totalAmount)}</strong></span>
+                      <span className="text-slate-300">{t('orders.balance', 'Balance')}: <strong dir="ltr" className="text-white">{money(payment.balance)}</strong></span>
                     </div>
                   </div>
 
                   <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                     <div className="rounded-xl bg-white/8 border border-white/10 p-3">
-                      <span className="text-emerald-100/70">{tr('Priority', 'اہمیت', 'Tarjeeh')}</span>
+                      <span className="text-[#E4B334]/80">{tr('Priority', 'اہمیت', 'Tarjeeh')}</span>
                       <p className="font-bold mt-1">{translateOrderPriority(order.priority, tr)}</p>
                     </div>
                     <div className="rounded-xl bg-white/8 border border-white/10 p-3">
-                      <span className="text-emerald-100/70">{t('cust.notes', 'Notes')}</span>
+                      <span className="text-[#E4B334]/80">{t('cust.notes', 'Notes')}</span>
                       <p className="font-bold mt-1 truncate">{order.notes || '—'}</p>
                     </div>
                   </div>
 
-                  <div className="mt-4 text-center text-[11px] text-emerald-100/60">{tr('Click again to return to order summary', 'واپس آنے کے لیے دوبارہ کلک کریں', 'Wapas aane ke liye dobara click karein')}</div>
+                  <div className="mt-4 text-center text-[11px] text-[#E4B334]/80">{tr('Click again to return to order summary', 'واپس آنے کے لیے دوبارہ کلک کریں', 'Wapas aane ke liye dobara click karein')}</div>
                 </div>
               </div>
             </button>

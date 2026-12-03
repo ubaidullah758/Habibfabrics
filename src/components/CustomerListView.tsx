@@ -66,7 +66,7 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
   return (
     <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-6 animate-in fade-in duration-200">
       {/* Top Header & Search Bar */}
-      <div className="bg-white rounded-2xl border-2 border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+      <div className="bg-white rounded-2xl border border-slate-200/70 p-5 sm:p-6 shadow-[0_2px_10px_rgba(11,31,58,0.03)] space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-baseline gap-2">
@@ -112,7 +112,7 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('cust.searchPlaceholder', 'Search by name or local mobile (e.g. 03134875992 or +92)...')}
-            className="w-full pl-12 pr-10 py-3.5 bg-slate-50 hover:bg-white focus:bg-white border-2 border-slate-400 focus:border-[#075B3A] rounded-xl text-sm sm:text-base font-bold text-black placeholder:text-slate-500 focus:outline-hidden focus:ring-3 focus:ring-[#075B3A]/20 transition-all shadow-xs"
+            className="w-full pl-12 pr-10 py-3.5 bg-[#F7F6F2] hover:bg-white focus:bg-white border border-slate-200 focus:border-[#0B1F3A] rounded-xl text-sm sm:text-base font-bold text-[#0B1F3A] placeholder:text-slate-400 focus:outline-hidden focus:ring-3 focus:ring-[#0B1F3A]/15 transition-all shadow-xs"
             autoFocus={Boolean(initialSearchQuery)}
           />
           {searchQuery && (
@@ -129,7 +129,7 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
         <div className="flex justify-end pt-1 sm:pt-2">
             <div className="flex items-center gap-2 text-xs text-slate-600">
             <span className="font-medium text-slate-400">{tr('Sort by:', 'ترتیب:', 'Tarteeb:')}</span>
-            <select id="customer-sort-select" value={sortBy} onChange={(e) => setSortBy(e.target.value as any)} className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-hidden focus:ring-1 focus:ring-[#075B3A]">
+            <select id="customer-sort-select" value={sortBy} onChange={(e) => setSortBy(e.target.value as any)} className="bg-[#F6F5F0] border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#0B1F3A] focus:outline-hidden focus:ring-1 focus:ring-[#0B1F3A]">
               <option value="recent">{t('cust.sortRecent', 'Last Visited')}</option>
               <option value="orders">{t('cust.sortOrders', 'Most Orders')}</option>
               <option value="name">{t('cust.sortName', 'Name (A-Z)')}</option>
@@ -146,7 +146,7 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
           {tr(`of ${customers.length} registered clients`, `(کل ${customers.length})`, `(Kul ${customers.length})`)}
         </span>
         {searchQuery && (
-          <span className="text-[#075B3A] font-semibold truncate max-w-[180px] sm:max-w-none">
+          <span className="text-[#0B1F3A] font-semibold truncate max-w-[180px] sm:max-w-none">
             {tr('Filtered by:', 'تلاش کردہ:', 'Talash:')} "{searchQuery}"
           </span>
         )}
@@ -159,7 +159,7 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
             <div
               key={customer.id}
               id={`customer-card-${customer.id}`}
-              className="bg-white rounded-2xl border-2 border-slate-300 p-4 sm:p-5 hover:border-[#075B3A] hover:shadow-md transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="bg-white rounded-2xl border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] p-4 sm:p-5 hover:border-[#0B1F3A]/40 hover:shadow-md transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               {/* Left Column: Customer details */}
               <div 
