@@ -12,15 +12,11 @@ import {
   Check,
   Loader2,
   Plus,
-  ChevronDown,
-  ChevronUp,
-  SlidersHorizontal,
 } from 'lucide-react';
 import { Customer, CustomerMeasurementRecord, MeasurementUnit, WorkshopProfile } from '../types';
-import { GARMENT_TEMPLATES } from '../data/garmentTemplates';
+import { GARMENT_TEMPLATES, MeasurementFieldDef, StyleCheckboxDef } from '../data/garmentTemplates';
 import { FlipPrintSlipModal } from './FlipPrintSlipModal';
 import { DEFAULT_WORKSHOP } from '../data/workshopProfile';
-import { useLanguage } from '../context/LanguageContext';
 
 interface MeasurementsSectionProps {
   customer: Customer;
@@ -41,42 +37,6 @@ interface MeasurementsSectionProps {
   canPrintSlip?: boolean;
 }
 
-const STYLE_OPTIONS = {
-  neckTypes: [
-    { id: 'collar', en: 'Collar', ur: 'کالر' },
-    { id: 'ban', en: 'Ban', ur: 'بین' },
-  ],
-  banTypes: [
-    { id: 'Cut Ban', en: 'Cut Ban', ur: 'کٹ بین' },
-    { id: 'Sada Ban', en: 'Sada Ban', ur: 'سادہ بین' },
-  ],
-  banCorners: [
-    { id: 'Seedha', en: 'Straight (Seedha)', ur: 'سیدھا' },
-    { id: 'Gol', en: 'Round (Gol)', ur: 'گول' },
-  ],
-  sleeveCuff: [
-    { id: 'Choras Cuff', en: 'Choras Cuff', ur: 'کف چورس' },
-    { id: 'Gol Cuff', en: 'Gol Cuff', ur: 'کف گول' },
-  ],
-  chakPattiCuff: [
-    { id: 'Chak Patti Fit Cuff', en: 'Chak Patti Fit Cuff', ur: 'چک پٹی فٹ کف' },
-    { id: 'Chak Patti Dabota Cuff', en: 'Chak Patti Dabota Cuff', ur: 'چک پٹی ڈبوٹا کف' },
-  ],
-  pockets: [
-    { id: 'Front Pocket', en: 'Front Pocket', ur: 'سامنے پاکٹ' },
-    { id: 'Side Pocket', en: 'Side Pocket', ur: 'سائیڈ پاکٹ' },
-    { id: 'Shalwar Pocket', en: 'Shalwar Pocket', ur: 'شلوار پاکٹ' },
-  ],
-  silai: [
-    { id: 'Chamak Silai', en: 'Chamak Wali Silai', ur: 'چمک والی سلائی' },
-    { id: 'Sada Silai', en: 'Sada Silai', ur: 'سادہ سلائی' },
-  ],
-  daman: [
-    { id: 'Gol Daman', en: 'Gol Daman', ur: 'دامن گول' },
-    { id: 'Choras Daman', en: 'Choras Daman', ur: 'دامن چورس' },
-  ],
-};
-
 const FAMILY_RELATIONS_LIST = [
   { id: 'Son', en: 'Son', ur: 'بیٹا' },
   { id: 'Brother', en: 'Brother', ur: 'بھائی' },
@@ -84,17 +44,14 @@ const FAMILY_RELATIONS_LIST = [
   { id: 'Other', en: 'Other', ur: 'دیگر' },
 ];
 
-const NECK_FIELD_KEYS = new Set(['neck', 'collar', 'collarBan']);
-const SLEEVE_FIELD_KEYS = new Set(['sleeveLength']);
-
 export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
   customer,
   workshop = DEFAULT_WORKSHOP,
   onSaveMeasurement,
   onDeleteMeasurement,
   onQuickOrder,
+  canPrintSlip = true,
 }) => {
-  const { t, isUrdu } = useLanguage();
   const [activeProfile, setActiveProfile] = useState<string>('Self');
   const [showAddFamilyModal, setShowAddFamilyModal] = useState(false);
   const [newFamilyRelation, setNewFamilyRelation] = useState('Son');
@@ -117,9 +74,6 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [isSlipModalOpen, setIsSlipModalOpen] = useState(false);
 
-  // Interactive expandable sections: 'gala' (neck), 'aasteen' (sleeve), 'patti', 'silai'
-  const [expandedCard, setExpandedCard] = useState<'gala' | 'aasteen' | 'patti' | 'silai' | null>(null);
-
   const normalizeProfileStr = (str?: string): string =>
     (str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -141,8 +95,8 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
 
   const translateRelation = (rel?: string): string => {
     const found = FAMILY_RELATIONS_LIST.find((r) => r.id.toLowerCase() === (rel || '').toLowerCase());
-    if (!found) return rel || (isUrdu ? 'فیملی' : 'Family');
-    return isUrdu ? found.ur : found.en;
+    if (!found) return rel || 'فیملی';
+    return found.ur;
   };
 
   const formatCleanLabel = (relation?: string, name?: string, fallbackKey?: string): string => {
@@ -174,7 +128,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
       }
     });
     return list;
-  }, [customer.familyMembers, customer.measurements, isUrdu]);
+  }, [customer.familyMembers, customer.measurements]);
 
   const currentProfileInfo = allFamilyProfiles.find(
     (p) => p.key.toLowerCase() === activeProfile.toLowerCase() || isSameFamilyProfile(p, { key: activeProfile })
@@ -201,14 +155,22 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
       lastKeyRef.current = currentKey;
       if (activeRecord) {
         const loaded = { ...(activeRecord.values || {}) };
-        // Backfill neckType from legacy saved records if present
-        if (!loaded.neckType) {
-          if (loaded.banType || loaded.banCorner || (loaded.collarStyle || '').toLowerCase().includes('ban')) {
-            loaded.neckType = 'ban';
-          } else if (loaded.collarStyle || loaded.collarSize) {
-            loaded.neckType = 'collar';
-          }
+        if (!loaded.banType && loaded.collarStyle) {
+          loaded.banType = loaded.collarStyle;
         }
+        if (!loaded.cuffTip && loaded.cuffStyle) {
+          loaded.cuffTip = loaded.cuffStyle === 'Choras Cuff' ? 'Seedha Cuff' : loaded.cuffStyle;
+        }
+        const legacyPockets = (loaded.pockets || '').split(',').map((s) => s.trim()).filter(Boolean);
+        if (!loaded.chkFrontPocket && legacyPockets.includes('Front Pocket')) loaded.chkFrontPocket = 'Y';
+        if (!loaded.chkShalwarPocket && legacyPockets.includes('Shalwar Pocket')) loaded.chkShalwarPocket = 'Y';
+        if (!loaded.chkSidePocket1 && !loaded.chkSidePocket2 && legacyPockets.includes('Side Pocket')) {
+          if (loaded.sidePocketCount === '2') loaded.chkSidePocket2 = 'Y';
+          else loaded.chkSidePocket1 = 'Y';
+        }
+        if (!loaded.chkRoundDaman && loaded.damanStyle === 'Gol Daman') loaded.chkRoundDaman = 'Y';
+        if (!loaded.chkStraightDaman && loaded.damanStyle === 'Choras Daman') loaded.chkStraightDaman = 'Y';
+
         setFormValues(loaded);
         setSelectedUnit(activeRecord.unit || 'Inches');
         setMeasurementNotes(activeRecord.notes || '');
@@ -230,49 +192,52 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
 
   const handleFieldChange = (key: string, val: string) => {
     enterEdit();
-    setFormValues((prev) => ({ ...prev, [key]: val }));
+    setFormValues((prev) => {
+      const next: Record<string, string> = { ...prev, [key]: val };
+      if (key === 'banType') {
+        const lower = val.toLowerCase();
+        next.neckType = lower.includes('collar') || val.includes('کالر') ? 'collar' : val ? 'ban' : '';
+        next.collarStyle = val;
+      }
+      return next;
+    });
   };
 
-  const toggleSingleOption = (key: string, value: string) => {
-    enterEdit();
-    setFormValues((prev) => ({ ...prev, [key]: prev[key] === value ? '' : value }));
+  const syncLegacyPockets = (next: Record<string, string>) => {
+    const list: string[] = [];
+    if (next.chkFrontPocket === 'Y') list.push('Front Pocket');
+    if (next.chkSidePocket1 === 'Y' || next.chkSidePocket2 === 'Y') list.push('Side Pocket');
+    if (next.chkShalwarPocket === 'Y') list.push('Shalwar Pocket');
+    next.pockets = list.join(', ');
+    next.sidePocketCount = next.chkSidePocket2 === 'Y' ? '2' : next.chkSidePocket1 === 'Y' ? '1' : '';
   };
 
-  const selectNeckType = (nextType: 'collar' | 'ban') => {
+  const toggleStyleCheckbox = (chkKey: string) => {
     enterEdit();
-    setFormValues((prev) => ({
-      ...prev,
-      neckType: nextType,
-      collarStyle: nextType === 'collar' ? 'Collar' : prev.banType || 'Ban',
-    }));
-  };
+    setFormValues((prev) => {
+      const turningOn = prev[chkKey] !== 'Y';
+      const next: Record<string, string> = { ...prev, [chkKey]: turningOn ? 'Y' : '' };
 
-  const selectBanType = (banId: string) => {
-    enterEdit();
-    setFormValues((prev) => ({
-      ...prev,
-      neckType: 'ban',
-      banType: prev.banType === banId ? '' : banId,
-      collarStyle: prev.banType === banId ? 'Ban' : banId,
-    }));
-  };
-
-  const selectedPockets: string[] = React.useMemo(() => {
-    const raw = formValues.pockets || '';
-    return raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : [];
-  }, [formValues.pockets]);
-
-  const togglePocket = (pocketId: string) => {
-    enterEdit();
-    const exists = selectedPockets.includes(pocketId);
-    const next = exists ? selectedPockets.filter((p) => p !== pocketId) : [...selectedPockets, pocketId];
-    setFormValues((prev) => ({
-      ...prev,
-      pockets: next.join(', '),
-      ...(pocketId === 'Side Pocket'
-        ? { sidePocketCount: exists ? '' : prev.sidePocketCount || '1' }
-        : {}),
-    }));
+      if (chkKey === 'chkSidePocket1' && turningOn) next.chkSidePocket2 = '';
+      if (chkKey === 'chkSidePocket2' && turningOn) next.chkSidePocket1 = '';
+      if (
+        chkKey === 'chkFrontPocket' ||
+        chkKey === 'chkSidePocket1' ||
+        chkKey === 'chkSidePocket2' ||
+        chkKey === 'chkShalwarPocket'
+      ) {
+        syncLegacyPockets(next);
+      }
+      if (chkKey === 'chkStraightDaman') {
+        if (turningOn) next.chkRoundDaman = '';
+        next.damanStyle = turningOn ? 'Choras Daman' : prev.chkRoundDaman === 'Y' ? 'Gol Daman' : '';
+      }
+      if (chkKey === 'chkRoundDaman') {
+        if (turningOn) next.chkStraightDaman = '';
+        next.damanStyle = turningOn ? 'Gol Daman' : prev.chkStraightDaman === 'Y' ? 'Choras Daman' : '';
+      }
+      return next;
+    });
   };
 
   const handleSave = async (e?: React.SyntheticEvent) => {
@@ -330,20 +295,86 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
       );
     }) || [];
 
-  const allFields = selectedTemplate.sections.flatMap((s) => s.fields);
-  const canEditFields = isEditMode || !activeRecord;
+  const styleCheckboxes = selectedTemplate.styleCheckboxes || [];
+  const innerCheckboxes = styleCheckboxes.filter((c) => c.columnGroup === 'inner');
+  const outerCheckboxes = styleCheckboxes.filter((c) => c.columnGroup !== 'inner');
+  const hasCheckboxGroups = innerCheckboxes.length > 0 && outerCheckboxes.length > 0;
+  const hasTwoSections = selectedTemplate.sections.length >= 2;
 
-  const toggleCard = (card: 'gala' | 'aasteen' | 'patti' | 'silai') => {
-    setExpandedCard((prev) => (prev === card ? null : card));
+  const renderFieldRow = (field: MeasurementFieldDef) => {
+    const val = formValues[field.key] || '';
+    const isSelect = field.fieldType === 'select' && field.selectOptions && field.selectOptions.length > 0;
+    const hasCustomVal = isSelect && val && !field.selectOptions!.some((o) => o.value === val);
+
+    return (
+      <div key={field.key} className="flex items-center justify-between gap-2.5">
+        <label
+          htmlFor={`meas-${field.key}`}
+          className="text-sm font-bold text-[#0B1F3A] leading-snug min-w-0"
+        >
+          {field.urduScript}
+        </label>
+
+        {isSelect ? (
+          <select
+            id={`meas-${field.key}`}
+            value={val}
+            onChange={(e) => handleFieldChange(field.key, e.target.value)}
+            className="w-36 sm:w-40 shrink-0 px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+          >
+            <option value="">منتخب کریں...</option>
+            {hasCustomVal && <option value={val}>{val}</option>}
+            {field.selectOptions!.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.urdu}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            id={`meas-${field.key}`}
+            type="text"
+            dir="ltr"
+            value={val}
+            onChange={(e) => handleFieldChange(field.key, e.target.value)}
+            placeholder={field.placeholder || ''}
+            className="w-36 sm:w-40 shrink-0 px-2.5 py-1.5 rounded-lg font-mono text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+          />
+        )}
+      </div>
+    );
   };
 
-  const hasNeckSelection = Boolean(formValues.neckType || formValues.collarSize || formValues.banType || formValues.banCorner);
-  const hasSleeveSelection = Boolean(formValues.chakPattiCuffType || formValues.cuffStyle || formValues.cuff || formValues.cuffWidth);
-  const hasPattiSelection = Boolean(formValues.pattiSize || formValues.pattiTayyar);
-  const hasSilaiSelection = Boolean(formValues.silaiStyle || formValues.damanStyle || selectedPockets.length > 0);
+  const renderCheckboxButton = (chk: StyleCheckboxDef) => {
+    const checked = formValues[chk.key] === 'Y';
+    return (
+      <button
+        key={chk.key}
+        id={`style-chk-${chk.key}`}
+        type="button"
+        onClick={() => toggleStyleCheckbox(chk.key)}
+        className={`w-full px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-between gap-2 cursor-pointer transition text-start ${
+          checked
+            ? 'bg-[#0B1F3A] text-white ring-1 ring-[#C89214] shadow-2xs'
+            : 'bg-slate-50 text-[#0B1F3A] border border-slate-200 hover:border-slate-300 hover:bg-slate-100/70'
+        }`}
+      >
+        <span className="leading-snug">{chk.urdu}</span>
+        <span
+          className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+            checked ? 'bg-[#E4B334] border-[#E4B334] text-[#071529]' : 'bg-white border-slate-400 text-transparent'
+          }`}
+        >
+          <Check className="w-3 h-3 stroke-[3]" />
+        </span>
+      </button>
+    );
+  };
+
+  const entryTitle = selectedTemplate.entryTitleUrdu || `${selectedTemplate.urduName} اندراج`;
 
   return (
-    <div dir={isUrdu ? 'rtl' : 'ltr'} className="space-y-3.5 animate-in fade-in duration-200 max-w-xl mx-auto">
+    <div dir="rtl" className="space-y-4 pb-24 lg:pb-6 animate-in fade-in duration-200 max-w-5xl mx-auto">
       {/* Compact Header Card: Profile Chips, Garment & Unit, Actions */}
       <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -357,7 +388,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
-              {isUrdu ? `${customer.name}` : `Self (${customer.name})`}
+              {customer.name}
             </button>
             {allFamilyProfiles.map((prof) => (
               <button
@@ -379,51 +410,49 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
               className="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#EEF3F9] text-[#0B1F3A] hover:bg-[#DDE7F3] cursor-pointer inline-flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>{isUrdu ? 'فیملی ممبر' : 'Family'}</span>
+              <span>فیملی ممبر</span>
             </button>
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
             {activeRecord && !isEditMode && (
-              <>
-                <button
-                  id="edit-measurement-btn"
-                  type="button"
-                  onClick={() => setIsEditMode(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B1F3A] text-white font-bold text-xs cursor-pointer"
-                >
-                  <Edit3 className="w-3.5 h-3.5 text-[#E4B334]" />
-                  <span>{t('action.edit', 'Edit')}</span>
-                </button>
-                <button
-                  id="print-tailor-slip-btn"
-                  type="button"
-                  onClick={() => setIsSlipModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#0B1F3A] text-[#0B1F3A] hover:bg-[#EEF3F9] font-bold text-xs cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>{t('measure.printSlip', 'Print Slip')}</span>
-                </button>
-                {onQuickOrder && (
-                  <button
-                    id="order-with-measurements-btn"
-                    type="button"
-                    onClick={() => onQuickOrder(customer)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C89214] text-[#071529] font-bold text-xs cursor-pointer"
-                  >
-                    <Scissors className="w-3.5 h-3.5" />
-                    <span>{t('cust.newOrder', 'New Order')}</span>
-                  </button>
-                )}
-              </>
+              <button
+                id="edit-measurement-btn"
+                type="button"
+                onClick={() => setIsEditMode(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B1F3A] text-white font-bold text-xs cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5 text-[#E4B334]" />
+                <span>ترمیم</span>
+              </button>
+            )}
+            {canPrintSlip && (
+              <button
+                id="print-tailor-slip-btn"
+                type="button"
+                onClick={() => setIsSlipModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#0B1F3A] text-[#0B1F3A] hover:bg-[#EEF3F9] font-bold text-xs cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>پرنٹ سلپ</span>
+              </button>
+            )}
+            {onQuickOrder && (
+              <button
+                id="order-with-measurements-btn"
+                type="button"
+                onClick={() => onQuickOrder(customer)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C89214] text-[#071529] font-bold text-xs cursor-pointer"
+              >
+                <Scissors className="w-3.5 h-3.5" />
+                <span>نیا آرڈر</span>
+              </button>
             )}
             {activeRecord && (
               <button
                 type="button"
                 onClick={() => {
-                  const msg = isUrdu
-                    ? `کیا آپ ${selectedTemplate.urduName} کا ناپ حذف کرنا چاہتے ہیں؟`
-                    : `Delete ${selectedTemplate.name} measurement?`;
+                  const msg = `کیا آپ ${selectedTemplate.urduName} کا ناپ حذف کرنا چاہتے ہیں؟`;
                   if (window.confirm(msg)) {
                     onDeleteMeasurement(customer.id, activeRecord.id);
                     setFormValues({});
@@ -431,7 +460,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                   }
                 }}
                 className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 cursor-pointer"
-                title={t('action.delete', 'Delete')}
+                title="حذف کریں"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -454,7 +483,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
           >
             {GARMENT_TEMPLATES.map((tmpl) => (
               <option key={tmpl.id} value={tmpl.id}>
-                {isUrdu ? tmpl.urduName : tmpl.name}
+                {tmpl.urduName}
               </option>
             ))}
           </select>
@@ -462,567 +491,160 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
           <select
             id="measurement-unit-select"
             value={selectedUnit}
-            onChange={(e) => setSelectedUnit(e.target.value as MeasurementUnit)}
+            onChange={(e) => {
+              enterEdit();
+              setSelectedUnit(e.target.value as MeasurementUnit);
+            }}
             className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold text-[#0B1F3A] focus:border-[#0B1F3A] outline-hidden"
           >
-            <option value="Inches">{isUrdu ? 'انچ (Inches)' : 'Inches'}</option>
-            <option value="CM">{isUrdu ? 'سینٹی میٹر (CM)' : 'CM'}</option>
+            <option value="Inches">انچ</option>
+            <option value="CM">سینٹی میٹر</option>
           </select>
         </div>
       </div>
 
-      {/* MOBILE-APP STYLE SINGLE-COLUMN CLEAN STACKED CARDS */}
-      <form onSubmit={handleSave} className="space-y-2.5">
-        {allFields.map((field) => {
-          const val = formValues[field.key] || '';
-          const isNeckField = NECK_FIELD_KEYS.has(field.key);
-          const isSleeveField = SLEEVE_FIELD_KEYS.has(field.key);
-          const isExpandable = isNeckField || isSleeveField;
-          const isExpanded =
-            (isNeckField && expandedCard === 'gala') || (isSleeveField && expandedCard === 'aasteen');
-
-          return (
-            <div
-              key={field.key}
-              className={`bg-white rounded-2xl border transition shadow-2xs overflow-hidden ${
-                isExpanded ? 'border-[#0B1F3A] ring-1 ring-[#0B1F3A]/10' : 'border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              {/* Main Pill Row (matches mobile app UI screenshot) */}
-              <div
-                onClick={() => {
-                  if (isNeckField) {
-                    toggleCard('gala');
-                  } else if (isSleeveField) {
-                    toggleCard('aasteen');
-                  } else if (!canEditFields) {
-                    setIsEditMode(true);
-                  }
-                }}
-                className={`px-4 py-3 flex items-center justify-between gap-3 ${
-                  isExpandable ? 'cursor-pointer select-none' : ''
-                }`}
-              >
-                <div className="flex flex-col gap-0.5 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-base font-bold text-[#0B1F3A]">
-                      {isUrdu ? field.urduScript : `${field.label} (${field.urduScript})`}
-                    </span>
-                    {isExpandable && (
-                      <span
-                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl border transition ${
-                          (isNeckField ? hasNeckSelection : hasSleeveSelection)
-                            ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
-                            : 'bg-[#EEF3F9] text-[#0B1F3A] border-slate-200'
-                        }`}
-                      >
-                        <SlidersHorizontal className="w-3.5 h-3.5" />
-                        {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Numeric Input or Saved Value */}
-                <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
-                  {canEditFields ? (
-                    <div className="w-28 sm:w-32" dir="ltr">
-                      <input
-                        id={`meas-${field.key}`}
-                        type="text"
-                        value={val}
-                        onChange={(e) => handleFieldChange(field.key, e.target.value)}
-                        onFocus={() => {
-                          if (isNeckField && expandedCard !== 'gala') setExpandedCard('gala');
-                          if (isSleeveField && expandedCard !== 'aasteen') setExpandedCard('aasteen');
-                        }}
-                        placeholder={field.placeholder || '0.0'}
-                        className="w-full px-3 py-2 rounded-xl font-mono text-base font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
-                      />
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isNeckField) toggleCard('gala');
-                        else if (isSleeveField) toggleCard('aasteen');
-                        else setIsEditMode(true);
-                      }}
-                      dir="ltr"
-                      className="px-3 py-1.5 rounded-xl bg-slate-50 text-lg font-mono font-bold text-slate-900 cursor-pointer"
-                    >
-                      {val || <span className="text-xs text-slate-400 font-sans">{t('measure.notSet', 'Not Set')}</span>}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Quick size pills (Shalwar Ghera: فل / 24 / 26 / 28) */}
-              {canEditFields && field.quickOptions && field.quickOptions.length > 0 && (
-                <div className="px-4 pb-3 pt-2 border-t border-slate-100 flex flex-wrap gap-1.5 bg-slate-50/50">
-                  {field.quickOptions.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => handleFieldChange(field.key, opt.value)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer transition ${
-                        val === opt.value
-                          ? 'bg-[#0B1F3A] text-white'
-                          : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      {isUrdu ? opt.urdu : opt.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* EXPANDED DRAWER FOR گلا (Collar vs Ban -> Cut/Sada + Seedha/Gol) */}
-              {isNeckField && isExpanded && (
-                <div
-                  id="gala-options-panel"
-                  className="px-4 pb-4 pt-3 border-t border-slate-200 bg-slate-50/70 space-y-3"
-                >
-                  {/* Step 1: کالر یا بین */}
-                  <div className="grid grid-cols-2 gap-2">
-                    {STYLE_OPTIONS.neckTypes.map((nt) => {
-                      const active = formValues.neckType === nt.id;
-                      return (
-                        <button
-                          key={nt.id}
-                          id={`neck-type-${nt.id}`}
-                          type="button"
-                          onClick={() => selectNeckType(nt.id as 'collar' | 'ban')}
-                          className={`py-2.5 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition ${
-                            active
-                              ? 'bg-[#0B1F3A] text-white shadow-xs ring-1 ring-[#C89214]'
-                              : 'bg-white text-slate-800 border border-slate-300 hover:bg-slate-100'
-                          }`}
-                        >
-                          <span>{isUrdu ? nt.ur : nt.en}</span>
-                          {active && <Check className="w-4 h-4 text-[#E4B334]" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Step 2A: اگر کالر منتخب ہو -> کالر سائز */}
-                  {formValues.neckType === 'collar' && (
-                    <div id="collar-size-box" className="bg-white rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-3">
-                      <span className="text-sm font-bold text-[#0B1F3A]">
-                        {isUrdu ? 'کالر سائز' : 'Collar Size'}
-                      </span>
-                      <input
-                        id="meas-collarSize"
-                        type="text"
-                        dir="ltr"
-                        value={formValues.collarSize || ''}
-                        onChange={(e) => handleFieldChange('collarSize', e.target.value)}
-                        placeholder={isUrdu ? 'مثلاً 15.5' : 'e.g. 15.5'}
-                        className="w-32 px-3 py-2 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] rounded-xl text-sm font-mono font-bold text-slate-900 text-center outline-hidden"
-                      />
-                    </div>
-                  )}
-
-                  {/* Step 2B: اگر بین منتخب ہو -> کٹ بین / سادہ بین + بین کونا (سیدھا / گول) */}
-                  {formValues.neckType === 'ban' && (
-                    <div id="ban-options-box" className="bg-white rounded-xl border border-slate-200 p-3 space-y-3">
-                      <div className="space-y-1.5">
-                        <div className="text-xs font-bold text-slate-600">
-                          {isUrdu ? 'بین کی قسم' : 'Ban Type'}
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          {STYLE_OPTIONS.banTypes.map((bt) => {
-                            const active = formValues.banType === bt.id || formValues.banType === bt.ur;
-                            return (
-                              <button
-                                key={bt.id}
-                                type="button"
-                                onClick={() => selectBanType(bt.id)}
-                                className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                                  active
-                                    ? 'bg-[#0B1F3A] text-white'
-                                    : 'bg-slate-50 text-slate-800 border border-slate-300'
-                                }`}
-                              >
-                                <span>{isUrdu ? bt.ur : bt.en}</span>
-                                {active && <Check className="w-3.5 h-3.5 text-[#E4B334]" />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5 pt-2 border-t border-slate-100">
-                        <div className="text-xs font-bold text-slate-600">
-                          {isUrdu ? 'بین کونا' : 'Ban Corner'}
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          {STYLE_OPTIONS.banCorners.map((bc) => {
-                            const active = formValues.banCorner === bc.id || formValues.banCorner === bc.ur;
-                            return (
-                              <button
-                                key={bc.id}
-                                type="button"
-                                onClick={() => toggleSingleOption('banCorner', bc.id)}
-                                className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                                  active
-                                    ? 'bg-[#0B1F3A] text-white'
-                                    : 'bg-slate-50 text-slate-800 border border-slate-300'
-                                }`}
-                              >
-                                <span>{isUrdu ? bc.ur : bc.en}</span>
-                                {active && <Check className="w-3.5 h-3.5 text-[#E4B334]" />}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* EXPANDED DRAWER FOR آستین (چک پٹی فٹ کف / چک پٹی ڈبوٹا کف + گول آستین / کف) */}
-              {isSleeveField && isExpanded && (
-                <div
-                  id="aasteen-options-panel"
-                  className="px-4 pb-4 pt-3 border-t border-slate-200 bg-slate-50/70 space-y-3"
-                >
-                  {/* چک پٹی فٹ کف / چک پٹی ڈبوٹا کف */}
-                  <div className="grid grid-cols-2 gap-2">
-                    {STYLE_OPTIONS.chakPattiCuff.map((item) => {
-                      const active = formValues.chakPattiCuffType === item.id || formValues.chakPattiCuffType === item.ur;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => toggleSingleOption('chakPattiCuffType', item.id)}
-                          className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                            active
-                              ? 'bg-[#0B1F3A] text-white ring-1 ring-[#C89214]'
-                              : 'bg-white text-slate-800 border border-slate-300'
-                          }`}
-                        >
-                          <span>{isUrdu ? item.ur : item.en}</span>
-                          {active && <Check className="w-3.5 h-3.5 text-[#E4B334]" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* گول آستین / کف چورس / کف گول */}
-                  <div className="flex flex-wrap gap-2">
-                    {STYLE_OPTIONS.sleeveCuff.map((item) => {
-                      const active = formValues.cuffStyle === item.id || formValues.cuffStyle === item.ur;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => toggleSingleOption('cuffStyle', item.id)}
-                          className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold cursor-pointer transition ${
-                            active
-                              ? 'bg-[#0B1F3A] text-white'
-                              : 'bg-white text-slate-800 border border-slate-300'
-                          }`}
-                        >
-                          {isUrdu ? item.ur : item.en}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* کف لمبائی / کف چوڑائی */}
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      id="meas-cuff"
-                      type="text"
-                      dir="ltr"
-                      value={formValues.cuff || ''}
-                      onChange={(e) => handleFieldChange('cuff', e.target.value)}
-                      placeholder={isUrdu ? 'کف لمبائی (مثلاً 9)' : 'Cuff Size'}
-                      className="w-full px-3 py-2 bg-white border border-slate-300 focus:border-[#0B1F3A] rounded-xl text-sm font-bold text-slate-900 text-center outline-hidden"
-                    />
-                    <input
-                      id="meas-cuffWidth"
-                      type="text"
-                      dir="ltr"
-                      value={formValues.cuffWidth || ''}
-                      onChange={(e) => handleFieldChange('cuffWidth', e.target.value)}
-                      placeholder={isUrdu ? 'کف چوڑائی (مثلاً 2.5)' : 'Cuff Width'}
-                      className="w-full px-3 py-2 bg-white border border-slate-300 focus:border-[#0B1F3A] rounded-xl text-sm font-bold text-slate-900 text-center outline-hidden"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {/* پٹی ACCORDION CARD (1. پٹی سائز  2. تیار + سائز) */}
-        <div
-          className={`bg-white rounded-2xl border transition shadow-2xs overflow-hidden ${
-            expandedCard === 'patti' ? 'border-[#0B1F3A] ring-1 ring-[#0B1F3A]/10' : 'border-slate-200 hover:border-slate-300'
-          }`}
-        >
-          <button
-            id="patti-toggle-btn"
-            type="button"
-            onClick={() => toggleCard('patti')}
-            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer"
-          >
-            <span className="text-base font-bold text-[#0B1F3A]">
-              {isUrdu ? 'پٹی' : 'Patti'}
-            </span>
-            <span
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border transition ${
-                hasPattiSelection
-                  ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
-                  : 'bg-[#EEF3F9] text-[#0B1F3A] border-slate-200'
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              {expandedCard === 'patti' ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </span>
-          </button>
-
-          {expandedCard === 'patti' && (
-            <div id="patti-options-panel" className="px-4 pb-4 pt-3 border-t border-slate-200 bg-slate-50/70 space-y-3">
-              {/* Quick Patti Size chips */}
-              <div className="flex flex-wrap gap-1.5">
-                {['1"', '1.25"', '1.5"'].map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    onClick={() => handleFieldChange('pattiSize', sz)}
-                    className={`px-3 py-1 rounded-lg font-mono text-xs font-bold cursor-pointer transition ${
-                      formValues.pattiSize === sz
-                        ? 'bg-[#0B1F3A] text-white'
-                        : 'bg-white border border-slate-300 text-slate-800'
-                    }`}
-                  >
-                    {sz}
-                  </button>
-                ))}
-              </div>
-
-              {/* 1. پٹی کا سائز  |  2. تیار + سائز */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div className="bg-white rounded-xl border border-slate-200 p-2.5 flex items-center justify-between gap-2">
-                  <span className="text-xs sm:text-sm font-bold text-[#0B1F3A]">
-                    {isUrdu ? 'پٹی سائز' : 'Patti Size'}
-                  </span>
-                  <input
-                    id="meas-pattiSize"
-                    type="text"
-                    dir="ltr"
-                    value={formValues.pattiSize || ''}
-                    onChange={(e) => handleFieldChange('pattiSize', e.target.value)}
-                    placeholder='1.25"'
-                    className="w-24 px-2.5 py-1.5 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] rounded-lg text-sm font-mono font-bold text-center outline-hidden"
-                  />
-                </div>
-
-                <div className="bg-white rounded-xl border border-slate-200 p-2.5 flex items-center justify-between gap-2">
-                  <span className="text-xs sm:text-sm font-bold text-[#0B1F3A]">
-                    {isUrdu ? 'تیار' : 'Tayyar'}
-                  </span>
-                  <input
-                    id="meas-pattiTayyar"
-                    type="text"
-                    dir="ltr"
-                    value={formValues.pattiTayyar || ''}
-                    onChange={(e) => handleFieldChange('pattiTayyar', e.target.value)}
-                    placeholder="12.5"
-                    className="w-24 px-2.5 py-1.5 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] rounded-lg text-sm font-mono font-bold text-center outline-hidden"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
+      {/* SCREENSHOT-MATCHED URDU MULTI-COLUMN MEASUREMENT ENTRY FORM */}
+      <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div className="px-4 sm:px-6 py-3 bg-[#F4F6FA] border-b border-slate-200 flex items-center justify-between gap-3">
+          <h2 className="text-base sm:text-lg font-extrabold text-[#0B1F3A]">{entryTitle}</h2>
+          <span className="text-xs font-bold text-slate-600 bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+            {selectedUnit === 'CM' ? 'سینٹی میٹر' : 'انچ'}
+          </span>
         </div>
 
-        {/* سلائی (چمک والی سلائی)، پاکٹ اور دامن CARD */}
-        <div
-          className={`bg-white rounded-2xl border transition shadow-2xs overflow-hidden ${
-            expandedCard === 'silai' ? 'border-[#0B1F3A] ring-1 ring-[#0B1F3A]/10' : 'border-slate-200 hover:border-slate-300'
-          }`}
-        >
-          <button
-            id="silai-toggle-btn"
-            type="button"
-            onClick={() => toggleCard('silai')}
-            className="w-full px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer"
-          >
-            <span className="text-base font-bold text-[#0B1F3A]">
-              {isUrdu ? 'سلائی، پاکٹ اور دامن' : 'Stitching, Pockets & Daman'}
-            </span>
-            <span
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border transition ${
-                hasSilaiSelection
-                  ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
-                  : 'bg-[#EEF3F9] text-[#0B1F3A] border-slate-200'
-              }`}
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              {expandedCard === 'silai' ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </span>
-          </button>
+        <div className="p-4 sm:p-5 space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {selectedTemplate.sections.map((section, sIdx) => {
+              const sectionTitle = section.title.match(/\((.*?)\)/)?.[1]?.trim() || section.title;
+              const isLastSection = sIdx === selectedTemplate.sections.length - 1;
 
-          {expandedCard === 'silai' && (
-            <div id="silai-options-panel" className="px-4 pb-4 pt-3 border-t border-slate-200 bg-slate-50/70 space-y-3">
-              {/* چمک والی سلائی / سادہ سلائی */}
-              <div className="space-y-1.5">
-                <div className="text-xs font-bold text-slate-600">{isUrdu ? 'سلائی' : 'Stitching'}</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {STYLE_OPTIONS.silai.map((item) => {
-                    const active = formValues.silaiStyle === item.id || formValues.silaiStyle === item.ur;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => toggleSingleOption('silaiStyle', item.id)}
-                        className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                          active
-                            ? 'bg-[#0B1F3A] text-white ring-1 ring-[#C89214]'
-                            : 'bg-white text-slate-800 border border-slate-300'
-                        }`}
-                      >
-                        <span>{isUrdu ? item.ur : item.en}</span>
-                        {active && <Check className="w-3.5 h-3.5 text-[#E4B334]" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* پاکٹ */}
-              <div className="space-y-1.5">
-                <div className="text-xs font-bold text-slate-600">{isUrdu ? 'پاکٹ' : 'Pockets'}</div>
-                <div className="flex flex-wrap gap-2">
-                  {STYLE_OPTIONS.pockets.map((item) => {
-                    const active = selectedPockets.includes(item.id);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => togglePocket(item.id)}
-                        className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold cursor-pointer transition ${
-                          active ? 'bg-[#0B1F3A] text-white' : 'bg-white text-slate-800 border border-slate-300'
-                        }`}
-                      >
-                        {isUrdu ? item.ur : item.en}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* سائیڈ پاکٹ 1 یا 2 منتخب کرنے کا آپشن */}
-                {selectedPockets.includes('Side Pocket') && (
-                  <div id="side-pocket-count-box" className="bg-white rounded-xl border border-slate-200 p-2.5 flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#0B1F3A]">
-                      {isUrdu ? 'سائیڈ پاکٹ تعداد' : 'Side Pocket Count'}
+              return (
+                <div
+                  key={section.id}
+                  className={`${
+                    hasTwoSections ? 'lg:col-span-4' : 'lg:col-span-6'
+                  } bg-slate-50/60 border border-slate-200/80 rounded-xl p-3.5 space-y-2.5`}
+                >
+                  <div className="flex items-center justify-center pb-1.5 border-b border-slate-200">
+                    <span className="px-3 py-0.5 rounded-md bg-[#0B1F3A] text-white text-xs sm:text-sm font-extrabold tracking-wide">
+                      {sectionTitle}
                     </span>
-                    <div className="flex items-center gap-2">
-                      {['1', '2'].map((cnt) => {
-                        const activeCount = (formValues.sidePocketCount || '1') === cnt;
-                        return (
-                          <button
-                            key={cnt}
-                            id={`side-pocket-count-${cnt}`}
-                            type="button"
-                            onClick={() => handleFieldChange('sidePocketCount', cnt)}
-                            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
-                              activeCount
-                                ? 'bg-[#0B1F3A] text-white ring-1 ring-[#C89214]'
-                                : 'bg-slate-100 text-slate-800 border border-slate-300'
-                            }`}
-                          >
-                            {isUrdu ? `${cnt} پاکٹ` : `${cnt} Pocket`}
-                          </button>
-                        );
-                      })}
+                  </div>
+
+                  <div className="space-y-2">
+                    {section.fields.map((field) => renderFieldRow(field))}
+                  </div>
+
+                  {isLastSection && selectedTemplate.hasExtra !== false && (
+                    <div className="pt-2 border-t border-slate-200 flex items-start justify-between gap-2.5">
+                      <label
+                        htmlFor="measurement-notes-input"
+                        className="text-sm font-bold text-[#0B1F3A] pt-1.5 shrink-0"
+                      >
+                        ایکسٹرا
+                      </label>
+                      <textarea
+                        id="measurement-notes-input"
+                        rows={2}
+                        value={measurementNotes}
+                        onChange={(e) => {
+                          enterEdit();
+                          setMeasurementNotes(e.target.value);
+                        }}
+                        placeholder="تفصیل لکھیں..."
+                        className="w-36 sm:w-44 px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden resize-none"
+                      />
                     </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {/* Checkboxes Panel */}
+            {styleCheckboxes.length > 0 && (
+              <div
+                id="garment-style-checkboxes-card"
+                className={`${
+                  hasTwoSections ? 'lg:col-span-4' : 'lg:col-span-6'
+                } bg-white border border-slate-200 rounded-xl p-3.5 space-y-3`}
+              >
+                <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                  <span className="text-xs sm:text-sm font-extrabold text-[#0B1F3A]">
+                    سٹائل آپشنز
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-500">
+                    {styleCheckboxes.filter((c) => formValues[c.key] === 'Y').length}/{styleCheckboxes.length}
+                  </span>
+                </div>
+
+                {hasCheckboxGroups ? (
+                  <div className="grid grid-cols-2 gap-2.5 items-start">
+                    <div className="space-y-2">
+                      {innerCheckboxes.map((chk) => renderCheckboxButton(chk))}
+                    </div>
+                    <div className="space-y-2">
+                      {outerCheckboxes.map((chk) => renderCheckboxButton(chk))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    {styleCheckboxes.map((chk) => renderCheckboxButton(chk))}
                   </div>
                 )}
               </div>
+            )}
+          </div>
 
-              {/* دامن */}
-              <div className="space-y-1.5">
-                <div className="text-xs font-bold text-slate-600">{isUrdu ? 'دامن' : 'Daman'}</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {STYLE_OPTIONS.daman.map((item) => {
-                    const active = formValues.damanStyle === item.id || formValues.damanStyle === item.ur;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => toggleSingleOption('damanStyle', item.id)}
-                        className={`py-2 px-3 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition ${
-                          active ? 'bg-[#0B1F3A] text-white' : 'bg-white text-slate-800 border border-slate-300'
-                        }`}
-                      >
-                        {isUrdu ? item.ur : item.en}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
+          {/* Bottom Action Bar */}
+          <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-center gap-2.5">
+            {(isEditMode || !activeRecord) && (
+              <>
+                <button
+                  id="save-measurement-header-btn"
+                  type="submit"
+                  disabled={isSaving}
+                  className="min-w-[140px] py-2.5 px-6 rounded-xl bg-[#0B1F3A] hover:bg-[#071529] disabled:bg-slate-400 text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer border border-[#C89214]/40"
+                >
+                  {isSaving ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-[#E4B334]" />
+                      <span>محفوظ ہو رہا ہے...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4 text-[#E4B334]" />
+                      <span>محفوظ کریں</span>
+                    </>
+                  )}
+                </button>
+                {activeRecord && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormValues({ ...(activeRecord.values || {}) });
+                      setMeasurementNotes(activeRecord.notes || '');
+                      setIsEditMode(false);
+                    }}
+                    className="min-w-[110px] py-2.5 px-5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-sm cursor-pointer"
+                  >
+                    منسوخ کریں
+                  </button>
+                )}
+              </>
+            )}
 
-        {/* Notes */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-3 shadow-2xs">
-          <textarea
-            id="measurement-notes-input"
-            rows={2}
-            value={measurementNotes}
-            onChange={(e) => {
-              enterEdit();
-              setMeasurementNotes(e.target.value);
-            }}
-            placeholder={isUrdu ? 'دیگر تفصیل لکھیں...' : 'Other details / notes...'}
-            className="w-full px-3 py-2 rounded-xl text-sm font-medium bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#0B1F3A] outline-hidden resize-none"
-          />
-        </div>
-
-        {/* Clean Save Button */}
-        {canEditFields && (
-          <div className="flex items-center gap-2 pt-1">
-            {activeRecord && (
+            {canPrintSlip && (
               <button
                 type="button"
-                onClick={() => {
-                  setFormValues({ ...(activeRecord.values || {}) });
-                  setMeasurementNotes(activeRecord.notes || '');
-                  setIsEditMode(false);
-                }}
-                className="px-5 py-3.5 rounded-2xl border border-slate-300 bg-white text-slate-800 font-bold text-sm cursor-pointer"
+                onClick={() => setIsSlipModalOpen(true)}
+                className="min-w-[130px] py-2.5 px-5 rounded-xl border border-[#0B1F3A] text-[#0B1F3A] hover:bg-[#EEF3F9] font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                {t('action.cancel', 'Cancel')}
+                <Printer className="w-4 h-4" />
+                <span>پرنٹ سلپ</span>
               </button>
             )}
-            <button
-              id="save-measurement-header-btn"
-              type="submit"
-              disabled={isSaving}
-              className="flex-1 py-3.5 px-6 rounded-2xl bg-[#0B1F3A] hover:bg-[#071529] disabled:bg-slate-400 text-white font-bold text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer border border-[#C89214]/40"
-            >
-              {isSaving ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin text-[#E4B334]" />
-                  <span>{isUrdu ? 'محفوظ ہو رہا ہے...' : 'Saving...'}</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-5 h-5 text-[#E4B334]" />
-                  <span>{isUrdu ? 'محفوظ کریں' : 'Save'}</span>
-                </>
-              )}
-            </button>
           </div>
-        )}
+        </div>
       </form>
 
       {/* Measurement History */}
@@ -1030,13 +652,13 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-2">
           <div className="flex items-center gap-2 text-sm font-bold text-[#0B1F3A]">
             <History className="w-4 h-4" />
-            <span>{t('measure.history', 'Measurement History')}</span>
+            <span>پرانے ناپ کا ریکارڈ</span>
           </div>
           <div className="divide-y divide-slate-100">
             {garmentHistory.map((rec) => (
               <div key={rec.id} className="py-2 flex items-center justify-between text-xs">
                 <span className="font-semibold text-slate-700">
-                  {new Date(rec.updatedAt).toLocaleDateString()} • {rec.unit}
+                  {new Date(rec.updatedAt).toLocaleDateString()} • {rec.unit === 'CM' ? 'سینٹی میٹر' : 'انچ'}
                 </span>
                 <button
                   type="button"
@@ -1044,7 +666,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF3F9] text-[#0B1F3A] font-bold cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>{t('measure.restore', 'Restore')}</span>
+                  <span>بحال کریں</span>
                 </button>
               </div>
             ))}
@@ -1059,9 +681,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <User className="w-5 h-5 text-[#0B1F3A]" />
-                <h3 className="text-base font-bold text-slate-900">
-                  {isUrdu ? 'فیملی ممبر شامل کریں' : 'Add Family Member'}
-                </h3>
+                <h3 className="text-base font-bold text-slate-900">فیملی ممبر شامل کریں</h3>
               </div>
               <button type="button" onClick={() => setShowAddFamilyModal(false)} className="p-1 text-slate-400">
                 <X className="w-4 h-4" />
@@ -1078,7 +698,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                       newFamilyRelation === rel.id ? 'bg-[#0B1F3A] text-white' : 'bg-slate-100 text-slate-700'
                     }`}
                   >
-                    {isUrdu ? rel.ur : rel.en}
+                    {rel.ur}
                   </button>
                 ))}
               </div>
@@ -1087,7 +707,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 required
                 value={newFamilyName}
                 onChange={(e) => setNewFamilyName(e.target.value)}
-                placeholder={isUrdu ? 'نام درج کریں' : 'Enter name'}
+                placeholder="نام درج کریں"
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold outline-hidden"
                 autoFocus
               />
@@ -1097,10 +717,10 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                   onClick={() => setShowAddFamilyModal(false)}
                   className="flex-1 py-2.5 rounded-xl border border-slate-300 text-xs font-bold cursor-pointer"
                 >
-                  {t('action.cancel', 'Cancel')}
+                  منسوخ کریں
                 </button>
                 <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-bold cursor-pointer">
-                  {isUrdu ? 'محفوظ کریں' : 'Save'}
+                  محفوظ کریں
                 </button>
               </div>
             </form>

@@ -218,12 +218,12 @@ export default function App() {
         if (orderParam && (!tabParam || tabParam === 'track-order')) {
           return 'track-order';
         }
-        if (tabParam && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'inventory', 'find-tailors', 'settings', 'admin'].includes(tabParam)) {
+        if (tabParam && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'find-tailors', 'settings', 'admin'].includes(tabParam)) {
           return tabParam as ActiveTab;
         }
       }
       const saved = localStorage.getItem('darzzy_last_active_tab');
-      if (saved && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'inventory', 'find-tailors', 'settings', 'admin'].includes(saved)) {
+      if (saved && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'find-tailors', 'settings', 'admin'].includes(saved)) {
         return saved as ActiveTab;
       }
     } catch {}
@@ -522,18 +522,18 @@ export default function App() {
             emailLower.includes('inventory');
 
           if (isCashierSession) {
-            setActiveTab('inventory');
+            setActiveTab('dashboard');
           } else {
             const urlParams = new URLSearchParams(window.location.search);
             const tabParam = urlParams.get('tab');
             const orderParam = urlParams.get('order');
             if (orderParam) {
               setActiveTab('track-order');
-            } else if (tabParam && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'inventory', 'find-tailors', 'settings', 'admin'].includes(tabParam)) {
+            } else if (tabParam && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'find-tailors', 'settings', 'admin'].includes(tabParam)) {
               setActiveTab(tabParam as ActiveTab);
             } else {
               const savedTab = localStorage.getItem('darzzy_last_active_tab') || savedSession.activeTab;
-              if (savedTab && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'inventory', 'find-tailors', 'settings', 'admin'].includes(savedTab)) {
+              if (savedTab && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'find-tailors', 'settings', 'admin'].includes(savedTab)) {
                 setActiveTab(savedTab as ActiveTab);
               }
             }
@@ -606,7 +606,7 @@ export default function App() {
               setCurrentStaffId(resolvedStaffId);
             }
             if (isCashier) {
-              setActiveTab('inventory');
+              setActiveTab('dashboard');
             }
             if (business) {
               setCurrentBusinessId(business.id);
@@ -1182,7 +1182,7 @@ export default function App() {
       (customWorkshop as any)?.role?.toLowerCase()?.includes('inventory');
 
     if (isCashierLogin) {
-      setActiveTab('inventory');
+      setActiveTab('dashboard');
     } else if (role !== 'staff') {
       setActiveTab('dashboard');
     }
@@ -1200,7 +1200,7 @@ export default function App() {
         directInventoryPos: directPos,
         currentStaffId: resolvedStaffId,
         staffId: resolvedStaffId,
-        activeTab: isCashierLogin ? 'inventory' : (role === 'staff' ? activeTab : 'dashboard'),
+        activeTab: isCashierLogin ? 'dashboard' : (role === 'staff' ? activeTab : 'dashboard'),
         customWorkshop: activeProfile,
         businessId: resolvedBusinessId,
       }));
@@ -1301,7 +1301,7 @@ export default function App() {
     const newRole = isStaffRole ? 'staff' : (targetStaff.roleType === 'admin' ? 'business_owner' : 'staff');
     setUserRole(newRole);
 
-    setActiveTab('inventory');
+    setActiveTab('dashboard');
 
     const updatedProfile: WorkshopProfile = {
       ...workshop,
@@ -1320,7 +1320,7 @@ export default function App() {
         currentStaffId: targetStaff.id,
         activeStaffName: targetStaff.name,
         activeStaff: targetStaff,
-        activeTab: 'inventory',
+        activeTab: 'dashboard',
         customWorkshop: updatedProfile,
       }));
     } catch {}
@@ -1478,25 +1478,20 @@ export default function App() {
 
   // Navigation handlers
   const handleSelectTab = (tab: ActiveTab) => {
-    if (isPosOnlyUser && tab !== 'inventory') {
-      setActiveTab('inventory');
-      return;
-    }
-    setActiveTab(tab);
+    const nextTab: ActiveTab = tab === 'inventory' ? 'dashboard' : tab;
+    setActiveTab(nextTab);
     updateShowLandingPage(false);
     setSelectedCustomer(null);
     try {
       localStorage.removeItem('darzzy_selected_customer_id');
-      localStorage.setItem('darzzy_last_active_tab', tab);
+      localStorage.setItem('darzzy_last_active_tab', nextTab);
       const raw = localStorage.getItem('darzzy_active_session_v4');
       if (raw) {
         const session = JSON.parse(raw);
-        session.activeTab = tab;
+        session.activeTab = nextTab;
         localStorage.setItem('darzzy_active_session_v4', JSON.stringify(session));
       }
-      if (tab !== 'inventory') {
-        localStorage.setItem('darzzy_pos_modal_open', 'false');
-      }
+      localStorage.setItem('darzzy_pos_modal_open', 'false');
     } catch {}
   };
 
@@ -2838,19 +2833,16 @@ export default function App() {
   return (
     <AppErrorBoundary key="main-app">
     <div className="premium-app-shell min-h-screen bg-[#F8F7F2] text-[#0B1F3A] flex flex-col lg:flex-row font-sans selection:bg-[#0B1F3A]/20 selection:text-[#0B1F3A] pb-20 lg:pb-0" style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}>
-      {/* Sidebar Navigation matching screenshot - Hidden on Inventory Dashboard for full-width expansive view */}
-      {activeTab !== 'inventory' && (
-        <Navbar
-          activeTab={activeTab}
-          workshop={workshop}
-          onSelectTab={handleSelectTab}
-          onOpenAddCustomer={() => handleOpenAddCustomer()}
-          customerCount={customers.length}
-          measurementCount={measurementCount}
-          isSuperAdmin={userRole === 'super_admin'}
-          isRestrictedPosOnly={isPosOnlyUser}
-        />
-      )}
+      <Navbar
+        activeTab={activeTab}
+        workshop={workshop}
+        onSelectTab={handleSelectTab}
+        onOpenAddCustomer={() => handleOpenAddCustomer()}
+        customerCount={customers.length}
+        measurementCount={measurementCount}
+        isSuperAdmin={userRole === 'super_admin'}
+        isRestrictedPosOnly={false}
+      />
 
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -2870,14 +2862,12 @@ export default function App() {
           onLogout={handleLogout}
           onOpenSettings={() => setActiveTab('settings')}
           activeTab={activeTab}
-          isRestrictedPosOnly={isPosOnlyUser}
-          roleLabel={isOwnerOrAdmin ? 'Owner' : isManagerRole ? 'Shop Manager' : 'POS Cashier'}
-          onBackToDashboard={isPosOnlyUser ? undefined : () => handleSelectTab('dashboard')}
+          isRestrictedPosOnly={false}
+          roleLabel={isOwnerOrAdmin ? 'Owner' : isManagerRole ? 'Shop Manager' : 'Staff'}
+          onBackToDashboard={() => handleSelectTab('dashboard')}
         />
 
-        <main className={`flex-1 w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-8 ${
-          activeTab === 'inventory' ? 'max-w-full' : 'max-w-7xl'
-        }`}>
+        <main className="flex-1 w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-8 max-w-7xl">
           <Suspense fallback={<div className="p-12 text-center text-slate-500 font-semibold">Loading HABIB FABRICS workspace…</div>}>
           {activeTab === 'admin' && userRole === 'super_admin' ? (
             <SuperAdminView />
@@ -2999,126 +2989,6 @@ export default function App() {
               onUpdateOrderStatus={handleUpdateOrderStatus}
               onDeleteOrder={handleDeleteOrder}
             />
-          )}
-
-          {activeTab === 'inventory' && (
-            !canUseFeature('inventory') && !isPosOnlyUser && userRole !== 'super_admin' ? (
-              <div className="min-h-[65vh] flex items-center justify-center p-4 sm:p-6 animate-in fade-in duration-300">
-                <div className="max-w-xl w-full bg-white border border-emerald-200 rounded-3xl p-6 sm:p-8 shadow-xl text-center relative overflow-hidden">
-                  <div className="absolute -top-20 -right-20 w-48 h-48 bg-emerald-100 rounded-full blur-3xl pointer-events-none opacity-60"></div>
-                  <div className="absolute -bottom-20 -left-20 w-48 h-48 bg-amber-100 rounded-full blur-3xl pointer-events-none opacity-60"></div>
-
-                  <div className="w-16 h-16 mx-auto rounded-3xl bg-gradient-to-br from-[#075B3A] to-[#064E31] text-white flex items-center justify-center shadow-lg shadow-emerald-900/20 mb-4">
-                    <Boxes className="w-8 h-8 text-emerald-200" />
-                  </div>
-
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/80 border border-amber-300 text-amber-900 text-xs font-bold uppercase tracking-wider mb-3">
-                    <Crown className="w-3.5 h-3.5 text-amber-600" /> Business Plan Feature
-                  </span>
-
-                  <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 font-sans tracking-tight">
-                    Retail POS &amp; Fabric Inventory
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-600 mt-2.5 leading-relaxed max-w-md mx-auto">
-                    This feature is exclusive to the <span className="font-bold text-[#075B3A]">Business Plan</span>. Upgrade your workshop to manage fabric stock, ready-made clothing, counter POS sales, and multi-staff Karigar delegation.
-                  </p>
-
-                  <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
-                    <div className="p-3.5 rounded-2xl bg-[#EAF7EE] border border-emerald-100 flex items-start gap-3">
-                      <span className="w-6 h-6 rounded-lg bg-[#075B3A] text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">✓</span>
-                      <div>
-                        <p className="text-xs font-bold text-[#075B3A]">Fabric &amp; Stock Management</p>
-                        <p className="text-[11px] text-slate-600">Track raw fabric, meters &amp; stock in/out</p>
-                      </div>
-                    </div>
-                    <div className="p-3.5 rounded-2xl bg-[#EAF7EE] border border-emerald-100 flex items-start gap-3">
-                      <span className="w-6 h-6 rounded-lg bg-[#075B3A] text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">✓</span>
-                      <div>
-                        <p className="text-xs font-bold text-[#075B3A]">Retail POS Counter Sales</p>
-                        <p className="text-[11px] text-slate-600">Direct sales with thermal slip printing</p>
-                      </div>
-                    </div>
-                    <div className="p-3.5 rounded-2xl bg-[#EAF7EE] border border-emerald-100 flex items-start gap-3">
-                      <span className="w-6 h-6 rounded-lg bg-[#075B3A] text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">✓</span>
-                      <div>
-                        <p className="text-xs font-bold text-[#075B3A]">Multi-Staff &amp; Karigar Team</p>
-                        <p className="text-[11px] text-slate-600">Worker PIN logins &amp; piece-rate wages</p>
-                      </div>
-                    </div>
-                    <div className="p-3.5 rounded-2xl bg-[#EAF7EE] border border-emerald-100 flex items-start gap-3">
-                      <span className="w-6 h-6 rounded-lg bg-[#075B3A] text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">✓</span>
-                      <div>
-                        <p className="text-xs font-bold text-[#075B3A]">Expense &amp; Profit Ledger</p>
-                        <p className="text-[11px] text-slate-600">Rent, electricity, wages &amp; audit reports</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-6 p-4 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 flex items-center justify-between">
-                    <div className="text-left">
-                      <p className="text-xs font-bold text-slate-800">Business Plan (25% OFF)</p>
-                      <p className="text-[11px] text-slate-500">Unlimited orders, clients + POS &amp; Staff Team</p>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-xs line-through text-slate-400 mr-1.5">Rs. 1,332</span>
-                      <span className="text-lg font-black text-[#075B3A]">Rs. 999</span>
-                      <span className="text-[10px] text-slate-500">/mo</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-6 flex flex-col sm:flex-row items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSettingsInitialSection('plan');
-                        setSettingsAutoUpgradePlan('business');
-                        setActiveTab('settings');
-                      }}
-                      className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#075B3A] hover:bg-[#064E31] text-white font-bold text-xs shadow-md transition cursor-pointer"
-                    >
-                      <span>Upgrade to Business Plan (Rs. 999 / mo)</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('dashboard')}
-                      className="w-full sm:w-auto px-5 py-3 rounded-2xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold transition cursor-pointer text-xs"
-                    >
-                      Back to Dashboard
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <InventoryView
-                inventory={inventory}
-                logs={inventoryLogs}
-                posSales={posSales}
-                customers={customers}
-                workshop={workshop}
-                categories={categories}
-                units={units}
-                staff={staff}
-                onSaveCategories={setCategories}
-                onSaveUnits={setUnits}
-                onSaveItem={handleSaveInventoryItem}
-                onDeleteItem={handleDeleteInventoryItem}
-                onAdjustStock={handleAdjustStock}
-                onCompletePOSSale={handleCompletePOSSale}
-                onAddStaff={handleAddStaff}
-                onUpdateStaff={handleUpdateStaff}
-                onDeleteStaff={handleDeleteStaff}
-                canManageItems={isOwnerOrAdmin || isManagerRole}
-                canCreateUsers={isOwnerOrAdmin || isManagerRole}
-                isCashier={isCashierRole}
-                isOwnerOrAdmin={isOwnerOrAdmin}
-                onSwitchUserSession={handleSwitchStaffSession}
-                expenses={expenses}
-                onOpenExpenses={() => setIsExpensesModalOpen(true)}
-                onOpenPreviousRecords={() => setIsPreviousRecordModalOpen(true)}
-                onBackToDashboard={isPosOnlyUser ? undefined : () => handleSelectTab('dashboard')}
-              />
-            )
           )}
 
           {activeTab === 'measurements' && (

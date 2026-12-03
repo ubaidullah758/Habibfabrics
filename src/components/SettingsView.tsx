@@ -1137,7 +1137,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
 
     return (
       <>
-        <SectionTitle icon={Users} title="Staff & Team" text="Manage tailoring workers, POS cashiers and inventory staff accounts."/>
+        <SectionTitle icon={Users} title="Staff & Team" text="Manage tailoring workers and staff accounts."/>
         
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
@@ -1150,13 +1150,6 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
             </button>
             <button
               type="button"
-              onClick={() => setTeamFilter('inventory')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${teamFilter === 'inventory' ? 'bg-white text-[#075B3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-            >
-              📦 Inventory &amp; POS Users ({inventoryStaff.length})
-            </button>
-            <button
-              type="button"
               onClick={() => setTeamFilter('all')}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${teamFilter === 'all' ? 'bg-white text-[#075B3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
             >
@@ -1165,15 +1158,9 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           </div>
 
           <button onClick={openAddStaff} className="px-4 py-2.5 rounded-xl bg-[#075B3A] text-white text-xs font-semibold cursor-pointer shrink-0">
-            <Plus className="w-4 h-4 inline mr-1"/>{teamFilter === 'inventory' ? 'Add Inventory User' : 'Add Tailoring Staff'}
+            <Plus className="w-4 h-4 inline mr-1"/>Add Tailoring Staff
           </button>
         </div>
-
-        {teamFilter === 'inventory' && (
-          <div className="mt-3 p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-xl text-xs text-emerald-900">
-            <span>These users have access only to <strong>Inventory & POS Counter</strong>, and will not have access to tailoring workshop orders.</span>
-          </div>
-        )}
 
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3 mt-4">
           {currentList.map(s => {
@@ -1295,25 +1282,9 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 setStaffRoleType('tailor');
                 setStaffDirectPos(false);
               }}
-              className={`flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                staffCategory === 'tailor' ? 'bg-white text-[#075B3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className="flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer bg-white text-[#075B3A] shadow-xs"
             >
               <span>✂️ Tailoring Staff</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStaffCategory('inventory');
-                setStaffRole('POS Cashier');
-                setStaffRoleType('cashier');
-                setStaffDirectPos(true);
-              }}
-              className={`flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                staffCategory === 'inventory' ? 'bg-white text-[#075B3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span>📦 Inventory &amp; POS User</span>
             </button>
           </div>
         )}

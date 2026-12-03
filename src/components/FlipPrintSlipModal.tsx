@@ -6,7 +6,18 @@ import {
   RotateCw
 } from 'lucide-react';
 import { Customer, CustomerMeasurementRecord, WorkshopProfile, TailoringOrder } from '../types';
-import { GARMENT_TEMPLATES, GarmentTemplate, GarmentSectionDef } from '../data/garmentTemplates';
+import {
+  GARMENT_TEMPLATES,
+  GarmentTemplate,
+  GarmentSectionDef,
+  MeasurementFieldDef,
+  BAN_COLLAR_OPTIONS,
+  SADA_AASTEEN_OPTIONS,
+  SHALWAR_GHERA_OPTIONS,
+  CUFF_TIP_OPTIONS,
+  PATTI_STYLE_OPTIONS,
+  SILAI_STYLE_OPTIONS,
+} from '../data/garmentTemplates';
 import { generateSlipWhatsAppMessage, openWhatsAppLink, getTrackOrderUrl } from '../utils/whatsapp';
 import { 
   loadPrintFormat, 
@@ -183,18 +194,13 @@ export function getSectionDisplayTitle(section: GarmentSectionDef, isUrdu: boole
   return title;
 }
 
-export function translateStyleValue(raw: string | undefined, isUrdu: boolean): string {
-  if (!raw) return '';
+const STYLE_TRANSLATION_MAP: Record<string, { en: string; ur: string }> = (() => {
   const map: Record<string, { en: string; ur: string }> = {
     'Cut Ban': { en: 'Cut Ban', ur: 'کٹ بین' },
     'Sada Ban': { en: 'Sada Ban', ur: 'سادہ بین' },
     'Seedha': { en: 'Straight', ur: 'سیدھا' },
     'Gol': { en: 'Round', ur: 'گول' },
-    'Chak Patti Fit Cuff': { en: 'Chak Patti Fit Cuff', ur: 'چک پٹی فٹ کف' },
-    'Chak Patti Dabota Cuff': { en: 'Chak Patti Dabota Cuff', ur: 'چک پٹی ڈبوٹا کف' },
     'Choras Cuff': { en: 'Choras Cuff', ur: 'کف چورس' },
-    'Gol Cuff': { en: 'Gol Cuff', ur: 'کف گول' },
-    'Gol Aasteen': { en: 'Gol Cuff', ur: 'کف گول' },
     'Chamak Silai': { en: 'Chamak Wali Silai', ur: 'چمک والی سلائی' },
     'Sada Silai': { en: 'Sada Silai', ur: 'سادہ سلائی' },
     'Gol Daman': { en: 'Gol Daman', ur: 'دامن گول' },
@@ -203,8 +209,35 @@ export function translateStyleValue(raw: string | undefined, isUrdu: boolean): s
     'Side Pocket': { en: 'Side Pocket', ur: 'سائیڈ پاکٹ' },
     'Shalwar Pocket': { en: 'Shalwar Pocket', ur: 'شلوار پاکٹ' },
   };
-  const found = map[raw];
+  for (const list of [
+    BAN_COLLAR_OPTIONS,
+    SADA_AASTEEN_OPTIONS,
+    SHALWAR_GHERA_OPTIONS,
+    CUFF_TIP_OPTIONS,
+    PATTI_STYLE_OPTIONS,
+    SILAI_STYLE_OPTIONS,
+  ]) {
+    for (const opt of list) {
+      map[opt.value] = { en: opt.label, ur: opt.urdu };
+    }
+  }
+  return map;
+})();
+
+export function translateStyleValue(raw: string | undefined, isUrdu: boolean): string {
+  if (!raw) return '';
+  const found = STYLE_TRANSLATION_MAP[raw];
   return found ? (isUrdu ? found.ur : found.en) : raw;
+}
+
+export function formatSlipFieldValue(
+  vals: Record<string, string> | undefined,
+  field: MeasurementFieldDef,
+  isUrdu: boolean
+): string {
+  const raw = getFieldValue(vals, field.key);
+  if (!raw) return '';
+  return field.fieldType === 'select' ? translateStyleValue(raw, isUrdu) : raw;
 }
 
 export function getSlipUpperStyleSpecs(vals: Record<string, string> | undefined, isUrdu: boolean) {
@@ -213,6 +246,7 @@ export function getSlipUpperStyleSpecs(vals: Record<string, string> | undefined,
   const sleeveParts = [
     translateStyleValue(vals.chakPattiCuffType, isUrdu),
     translateStyleValue(vals.cuffStyle, isUrdu),
+    translateStyleValue(vals.cuffTip, isUrdu),
     vals.cuff || vals.cuffWidth ? `${vals.cuff || '—'}${vals.cuffWidth ? ` × ${vals.cuffWidth}` : ''}` : '',
   ].filter(Boolean);
 
@@ -231,8 +265,9 @@ export function getSlipUpperStyleSpecs(vals: Record<string, string> | undefined,
   }
 
   const pattiParts = [
+    translateStyleValue(vals.pattiStyle, isUrdu),
     vals.pattiSize ? `${isUrdu ? 'سائز' : 'Size'} ${vals.pattiSize}` : '',
-    vals.pattiTayyar ? `${isUrdu ? 'تیار' : 'Tayyar'} ${vals.pattiTayyar}` : '',
+    vals.pattiTayyar ? `${isUrdu ? 'تیار' : 'Length'} ${vals.pattiTayyar}` : '',
   ].filter(Boolean);
 
   return {
@@ -271,7 +306,26 @@ export function getSlipBottomDesignEntries(vals: Record<string, string> | undefi
     entries.push({ label: isUrdu ? 'سلائی' : 'Silai', value: translateStyleValue(vals.silaiStyle, isUrdu) });
   }
 
+  if (vals.moza) {
+    entries.push({ label: isUrdu ? 'موزه' : 'Moza', value: vals.moza });
+  }
+
   return entries;
+}
+
+export function getSlipStyleChecklist(
+  tmpl: GarmentTemplate,
+  vals: Record<string, string> | undefined,
+  isUrdu: boolean
+): { key: string; label: string; checked: boolean }[] {
+  if (!tmpl.styleCheckboxes?.length || !vals) return [];
+  const anyChecked = tmpl.styleCheckboxes.some((c) => vals[c.key] === 'Y');
+  if (!anyChecked) return [];
+  return tmpl.styleCheckboxes.map((c) => ({
+    key: c.key,
+    label: isUrdu ? c.urdu : c.label,
+    checked: vals[c.key] === 'Y',
+  }));
 }
 
 export function getFieldValue(vals: Record<string, string> | undefined, fieldKey: string): string {
@@ -1115,7 +1169,11 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                           const vals = getValuesForGarmentItem(item.garment);
                           const upperSpecs = getSlipUpperStyleSpecs(vals, isUrdu);
                           const bottomDesignEntries = getSlipBottomDesignEntries(vals, isUrdu);
-                          const totalRows = tmpl.sections.length + (bottomDesignEntries.length > 0 ? 1 : 0);
+                          const styleChecklist = getSlipStyleChecklist(tmpl, vals, isUrdu);
+                          const totalRows =
+                            tmpl.sections.length +
+                            (bottomDesignEntries.length > 0 ? 1 : 0) +
+                            (styleChecklist.length > 0 ? 1 : 0);
 
                           const getSubNoteForField = (key: string): string => {
                             if (key === 'sleeveLength') return upperSpecs.sleeveSub;
@@ -1159,7 +1217,7 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                                               key={f.key} 
                                               labelUrdu={f.urduScript} 
                                               labelEng={f.label} 
-                                              value={getFieldValue(vals, f.key)}
+                                              value={formatSlipFieldValue(vals, f, isUrdu)}
                                               subNote={getSubNoteForField(f.key)}
                                             />
                                           ))}
@@ -1170,11 +1228,11 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                                               key={f.key} 
                                               labelUrdu={f.urduScript} 
                                               labelEng={f.label} 
-                                              value={getFieldValue(vals, f.key)}
+                                              value={formatSlipFieldValue(vals, f, isUrdu)}
                                               subNote={getSubNoteForField(f.key)}
                                             />
                                           ))}
-                                          {sIdx === 0 && upperSpecs.pattiValue && (
+                                          {sIdx === 0 && upperSpecs.pattiValue && !tmpl.sections.some(s => s.fields.some(f => f.key === 'pattiStyle')) && (
                                             <MeasurementRow
                                               key="patti-row"
                                               labelUrdu="پٹی"
@@ -1200,6 +1258,32 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                                         <div key={entry.label} className="flex items-center justify-between py-1 gap-3 min-w-0">
                                           <span className="font-bold text-slate-700 shrink-0">{entry.label} :</span>
                                           <span className="font-bold text-slate-950 text-left break-words">{entry.value}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+
+                              {styleChecklist.length > 0 && (
+                                <tr className="bg-slate-50/30">
+                                  <td className="py-1.5 px-1 sm:px-1.5 border-l border-slate-300 align-middle font-bold text-[#0B1F3A] text-[10.5px] sm:text-xs">
+                                    {isUrdu ? 'سٹائل چیک لسٹ' : 'Style Checklist'}
+                                  </td>
+                                  <td className="py-1.5 px-2">
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1 text-[10px] sm:text-[11px]">
+                                      {styleChecklist.map((chk) => (
+                                        <div key={chk.key} className="flex items-center justify-between gap-1.5 border-b border-dotted border-slate-200 pb-0.5">
+                                          <span className={chk.checked ? 'font-bold text-slate-950' : 'text-slate-500'}>
+                                            {chk.label}
+                                          </span>
+                                          <span
+                                            className={`font-mono font-black px-1 rounded ${
+                                              chk.checked ? 'bg-[#0B1F3A] text-[#E4B334]' : 'text-slate-400'
+                                            }`}
+                                          >
+                                            {chk.checked ? 'Y' : 'N'}
+                                          </span>
                                         </div>
                                       ))}
                                     </div>
@@ -1392,6 +1476,7 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                     const vals = getValuesForGarmentItem(item.garment);
                     const upperSpecs = getSlipUpperStyleSpecs(vals, isUrdu);
                     const bottomDesignEntries = getSlipBottomDesignEntries(vals, isUrdu);
+                    const styleChecklist = getSlipStyleChecklist(tmpl, vals, isUrdu);
                     const garmentNotes = getNotesForGarmentItem(item.garment)?.trim();
 
                     return (
@@ -1411,7 +1496,7 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                                     key={f.key} 
                                     labelUrdu={f.urduScript} 
                                     labelEng={f.label} 
-                                    value={getFieldValue(vals, f.key)}
+                                    value={formatSlipFieldValue(vals, f, isUrdu)}
                                     subNote={
                                       f.key === 'sleeveLength'
                                         ? upperSpecs.sleeveSub
@@ -1421,7 +1506,7 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                                     }
                                   />
                                 ))}
-                                {sIdx === 0 && upperSpecs.pattiValue && (
+                                {sIdx === 0 && upperSpecs.pattiValue && !tmpl.sections.some(s => s.fields.some(f => f.key === 'pattiStyle')) && (
                                   <MeasurementRow
                                     key="patti-row-thermal"
                                     labelUrdu="پٹی"
@@ -1440,6 +1525,21 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                               <div key={entry.label} className="flex justify-between gap-2 py-0.5 text-[10px]">
                                 <span className="font-bold text-slate-700 shrink-0">{entry.label}:</span>
                                 <span className="font-bold text-slate-950 break-words">{entry.value}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {styleChecklist.length > 0 && (
+                          <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 pt-1 border-t border-dotted border-slate-400 text-[9.5px]">
+                            {styleChecklist.map((chk) => (
+                              <div key={chk.key} className="flex items-center justify-between gap-1 border-b border-dotted border-slate-200 py-0.5">
+                                <span className={chk.checked ? 'font-bold text-slate-950' : 'text-slate-500'}>
+                                  {chk.label}
+                                </span>
+                                <span className={`font-mono font-black ${chk.checked ? 'text-[#0B1F3A]' : 'text-slate-400'}`}>
+                                  {chk.checked ? 'Y' : 'N'}
+                                </span>
                               </div>
                             ))}
                           </div>

@@ -246,7 +246,7 @@ export const DemoDashboardView: React.FC<DemoDashboardViewProps> = ({ onExit }) 
           </div>
         </div>
         {tutorialUrl && <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4"><div className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div className="flex items-center gap-3"><div className="w-10 h-10 rounded-xl bg-[#EAF5EF] text-[#075B3A] flex items-center justify-center"><Video className="w-5 h-5"/></div><div><p className="font-bold text-sm text-slate-900">How to Use DARZZY</p><p className="text-xs text-slate-500">Official tutorial from the DARZZY team.</p></div></div><button onClick={()=>setShowVideo(v=>!v)} className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#075B3A] text-white text-xs font-bold cursor-pointer"><PlayCircle className="w-4 h-4"/>{showVideo?'Hide Tutorial':'Watch Tutorial'}</button></div>{showVideo&&<div className="mt-3 rounded-2xl overflow-hidden border border-slate-200 bg-black aspect-video"><iframe className="w-full h-full" src={tutorialUrl} title="DARZZY Tutorial" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen/></div>}</div>}
-        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4"><div className="rounded-2xl border border-emerald-200 bg-[#EAF5EF] px-4 py-3 flex items-center gap-3"><Users className="w-5 h-5 text-[#075B3A]"/><p className="text-xs font-semibold text-[#075B3A]">Demo customer storage: {customers.length}/10 profiles · Customers, measurements, orders, inventory and POS are interactive.</p></div></div>
+        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4"><div className="rounded-2xl border border-emerald-200 bg-[#EAF5EF] px-4 py-3 flex items-center gap-3"><Users className="w-5 h-5 text-[#075B3A]"/><p className="text-xs font-semibold text-[#075B3A]">Demo customer storage: {customers.length}/10 profiles · Customers, measurements, and orders are interactive.</p></div></div>
 
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
           {activeTab==='dashboard' && <DashboardView customers={customers} workshop={demoWorkshop} onSelectCustomer={c=>{selectCustomer(c);setActiveTab('customers')}} onOpenAddCustomer={()=>setShowAddCustomer(true)} onNavigateTab={setActiveTab} onQuickOrder={openOrder} onOpenPaymentModal={()=>setShowPayment(true)} orders={orders} payments={payments}/>} 
@@ -282,23 +282,6 @@ export const DemoDashboardView: React.FC<DemoDashboardViewProps> = ({ onExit }) 
             )
           )} 
           {activeTab==='orders' && <OrdersView customers={customers} orders={orders} workshop={demoWorkshop} onUpdateOrderStatus={updateOrderStatus} onDeleteOrder={deleteOrder} onOpenNewOrder={c=>openOrder(c)} onOpenPaymentModal={orderId=>{setPaymentOrderId(orderId || null);setShowPayment(true)}}/>}
-          {activeTab==='inventory' && (
-            <InventoryView
-              inventory={inventory}
-              logs={logs}
-              posSales={posSales}
-              customers={customers}
-              workshop={demoWorkshop}
-              categories={categories}
-              units={units}
-              onSaveCategories={setCategories}
-              onSaveUnits={setUnits}
-              onSaveItem={handleSaveDemoItem}
-              onDeleteItem={handleDeleteDemoItem}
-              onAdjustStock={handleAdjustDemoStock}
-              onCompletePOSSale={handleCompleteDemoPOSSale}
-            />
-          )}
           {activeTab==='track-order' && <TrackOrderView orders={orders}/>}
           {activeTab==='measurements' && <MeasurementsMainView customers={customers} selectedCustomer={selectedCustomer} workshop={demoWorkshop} onSelectCustomer={c=>setSelectedCustomer(c)} onSaveMeasurement={saveMeasurement} onDeleteMeasurement={deleteMeasurement} onQuickOrder={openOrder} onOpenAddCustomer={()=>setShowAddCustomer(true)} onViewProfile={c=>{setSelectedCustomer(c);setActiveTab('customers')}}/>}
           {activeTab==='payments' && <div className="space-y-5"><div><h1 className="text-xl font-bold">Demo Payments</h1><p className="text-sm text-slate-500 mt-1">Record and review sample customer payments.</p></div><div className="bg-white rounded-2xl border border-slate-200 overflow-hidden"><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead className="bg-slate-50 text-xs text-slate-500"><tr><th className="text-left p-4">Customer</th><th className="text-left p-4">Order</th><th className="text-left p-4">Amount</th><th className="text-left p-4">Method</th><th className="text-left p-4">Date</th></tr></thead><tbody>{payments.map(p=><tr key={p.id} className="border-t border-slate-100"><td className="p-4 font-semibold">{p.customerName}</td><td className="p-4">#{String(p.orderNumber||'—')}</td><td className="p-4 font-semibold">Rs. {p.amount.toLocaleString()}</td><td className="p-4">{p.method}</td><td className="p-4 text-slate-500">{p.date}</td></tr>)}</tbody></table></div></div></div>}

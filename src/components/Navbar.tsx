@@ -40,17 +40,13 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
-  workshop = DEFAULT_WORKSHOP,
   onSelectTab,
   customerCount,
-  isSuperAdmin = false,
-  isRestrictedPosOnly = false,
 }) => {
-  const [inventoryFocusMode, setInventoryFocusMode] = useState(true);
   const { t, isUrdu } = useLanguage();
 
   // Exact menu items for Dedicated Single-Shop Mode (Habib Fabrics & Tailoring Shop)
-  const fullNavItems = [
+  const navItems = [
     { id: 'dashboard' as ActiveTab, label: t('nav.dashboard', 'Dashboard'), icon: LayoutDashboard },
     { id: 'customers' as ActiveTab, label: t('nav.customers', 'Customers'), icon: Users },
     { id: 'orders' as ActiveTab, label: t('nav.orders', 'Orders'), icon: FileText },
@@ -58,20 +54,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'measurements' as ActiveTab, label: t('nav.measurements', 'Measurements'), icon: Ruler },
     { id: 'payments' as ActiveTab, label: t('nav.payments', 'Payments'), icon: CreditCard },
     { id: 'reports' as ActiveTab, label: t('nav.reports', 'Reports'), icon: BarChart2 },
-    { id: 'inventory' as ActiveTab, label: t('nav.inventory', 'Inventory & POS'), icon: Boxes },
     { id: 'settings' as ActiveTab, label: t('nav.settings', 'Settings'), icon: Settings },
   ];
-
-  const isInventoryMode = activeTab === 'inventory' && inventoryFocusMode && !isRestrictedPosOnly;
-
-  const navItems = isRestrictedPosOnly
-    ? [{ id: 'inventory' as ActiveTab, label: 'Inventory & POS', icon: Boxes }]
-    : isInventoryMode
-      ? [
-          { id: 'inventory' as ActiveTab, label: isUrdu ? 'انوینٹری و POS' : 'Inventory & POS', icon: Boxes },
-          { id: 'settings' as ActiveTab, label: isUrdu ? 'ترتیبات' : 'Settings', icon: Settings },
-        ]
-      : fullNavItems;
 
   const handleNavClick = (tabId: ActiveTab) => {
     onSelectTab(tabId);
@@ -89,18 +73,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Navigation Links */}
           <nav className="px-4 py-4 space-y-1.5">
-            {/* If in Inventory mode, show a prominent Back to Dashboard button */}
-            {activeTab === 'inventory' && (
-              <button
-                type="button"
-                onClick={() => handleNavClick('dashboard')}
-                className="w-full flex items-center gap-3 px-4 py-2.5 mb-2 rounded-xl text-xs font-extrabold bg-white/10 hover:bg-white/20 text-amber-200 transition-all border border-white/10 cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4 text-[#E4B334]" />
-                <span>{isUrdu ? '← مین ڈیش بورڈ پر واپس' : '← Back to Dashboard'}</span>
-              </button>
-            )}
-
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -124,19 +96,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </button>
               );
             })}
-
-            {/* If in Inventory, show Toggle for Focus Mode */}
-            {activeTab === 'inventory' && !isRestrictedPosOnly && (
-              <button
-                type="button"
-                onClick={() => setInventoryFocusMode(!inventoryFocusMode)}
-                className="w-full flex items-center justify-between px-4 py-2 mt-4 rounded-xl text-xs text-white/70 hover:text-white hover:bg-white/5 transition border border-dashed border-white/15"
-                title="Toggle focus mode or show all modules"
-              >
-                <span>{inventoryFocusMode ? (isUrdu ? 'تمام ماڈیولز دکھائیں' : 'Show All Modules') : (isUrdu ? 'صرف انوینٹری فوکس' : 'Focus Inventory')}</span>
-                {inventoryFocusMode ? <Eye className="w-3.5 h-3.5 text-[#E4B334]" /> : <EyeOff className="w-3.5 h-3.5 text-[#E4B334]" />}
-              </button>
-            )}
           </nav>
         </div>
 
