@@ -359,14 +359,14 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
         onClick={() => toggleStyleCheckbox(chk.key)}
         className={`w-full px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-between gap-2 cursor-pointer transition text-start ${
           checked
-            ? 'bg-[#0B1F3A] text-white ring-1 ring-[#C89214] shadow-2xs'
+            ? 'bg-white text-[#0B1F3A] border border-[#C89214] shadow-2xs'
             : 'bg-white text-[#0B1F3A] border border-slate-200 hover:border-slate-300 hover:bg-slate-100/70'
         }`}
       >
         <span className="leading-snug">{chkLabel}</span>
         <span
           className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
-            checked ? 'bg-[#E4B334] border-[#E4B334] text-[#071529]' : 'bg-white border-slate-400 text-transparent'
+            checked ? 'bg-[#E4B334] border-[#C89214] text-[#071529]' : 'bg-white border-slate-400 text-transparent'
           }`}
         >
           <Check className="w-3 h-3 stroke-[3]" />
@@ -596,7 +596,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
               >
                 <div className="relative flex items-center justify-center pb-1.5 border-b border-slate-200">
                   <span className="px-3 py-0.5 rounded-md bg-[#0B1F3A] text-white text-xs sm:text-sm font-extrabold tracking-wide">
-                    {tr('Style Options', 'سٹائل آپشنز', 'Style Options')}
+                    {tr('Design', 'ڈیزائن', 'Design')}
                   </span>
                   <span className="absolute end-0 text-[11px] font-bold text-slate-500">
                     {styleCheckboxes.filter((c) => formValues[c.key] === 'Y').length}/{styleCheckboxes.length}
@@ -615,6 +615,12 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
                     {styleCheckboxes.map((chk) => renderCheckboxButton(chk))}
+                  </div>
+                )}
+
+                {selectedTemplate.styleFields && selectedTemplate.styleFields.length > 0 && (
+                  <div className="pt-2.5 border-t border-slate-200 space-y-2">
+                    {selectedTemplate.styleFields.map((field) => renderFieldRow(field))}
                   </div>
                 )}
               </div>
@@ -764,8 +770,13 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
           activeRecord
             ? {
                 ...activeRecord,
+                garmentType: selectedTemplate.name,
+                unit: selectedUnit,
                 values: Object.keys(formValues).length > 0 ? formValues : activeRecord.values,
                 notes: measurementNotes !== undefined ? measurementNotes : activeRecord.notes,
+                profileName: activeRecord.profileName || activeProfile,
+                personRelation: activeRecord.personRelation || currentProfileInfo?.relation,
+                personName: activeRecord.personName || currentProfileInfo?.name,
               }
             : {
                 id: 'current-form',
@@ -773,6 +784,9 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 unit: selectedUnit,
                 values: formValues,
                 notes: measurementNotes,
+                profileName: activeProfile,
+                personRelation: activeProfile.toLowerCase() === 'self' ? undefined : (currentProfileInfo?.relation || newFamilyRelation),
+                personName: activeProfile.toLowerCase() === 'self' ? undefined : (currentProfileInfo?.name || activeProfile),
                 updatedAt: new Date().toISOString(),
                 updatedBy: updatedByName,
               }

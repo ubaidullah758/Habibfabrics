@@ -263,50 +263,63 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
   return (
     <>
-    <header className="bg-[#0B1F3A] lg:bg-white/95 lg:backdrop-blur-md border-b border-[#17335A] lg:border-slate-200/80 sticky top-0 z-30 rounded-b-[24px] lg:rounded-none px-4 sm:px-6 lg:px-8 pt-3.5 pb-4 lg:py-3.5 font-sans shadow-md lg:shadow-none">
-      <div className={`${activeTab === 'inventory' ? 'w-full' : 'max-w-7xl'} mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 lg:gap-4`}>
+    <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/75 sticky top-0 z-30 px-4 sm:px-6 lg:px-8 py-3 lg:py-3.5 font-sans">
+      <div className={`${activeTab === 'inventory' ? 'w-full' : 'max-w-7xl'} mx-auto flex items-center justify-between gap-3 lg:gap-4`}>
 
-        {/* Mobile Brand Header Row (Unified Navy Header: Monogram + Shop Name + Profile Button) */}
-        <div className="flex lg:hidden items-center justify-between gap-3">
+        {/* Mobile Brand Header Row (Clean White Bar: Gold-Rimmed HF + Shop Name + Search Icon + Profile Icon) */}
+        <div className="flex lg:hidden items-center justify-between gap-3 w-full">
           <div className="flex items-center gap-3 min-w-0">
             {workshop.logoUrl ? (
               <img
                 src={workshop.logoUrl}
                 alt={shopTitle}
-                className="w-10 h-10 rounded-xl object-cover border border-[#C89214]/70 shrink-0 shadow-xs"
+                className="w-10 h-10 rounded-xl object-cover border-[1.5px] border-[#C89214] shrink-0 shadow-2xs"
               />
             ) : (
               <img
                 src="/habib-fabrics-icon.svg"
                 alt={shopTitle}
-                className="w-10 h-10 rounded-xl object-cover border border-[#C89214]/70 shrink-0 shadow-xs"
+                className="w-10 h-10 rounded-xl object-cover border-[1.5px] border-[#C89214] shrink-0 shadow-2xs"
                 draggable={false}
               />
             )}
             <div className="min-w-0">
-              <div className="font-bold text-base text-white leading-tight truncate tracking-tight">
+              <div className="font-extrabold text-[15px] sm:text-base text-[#0B1F3A] leading-tight truncate tracking-tight">
                 {shopTitle}
               </div>
-              <div className="text-[10px] font-bold tracking-[0.16em] text-[#E4B334] uppercase mt-0.5 truncate">
-                {tr('TAILORING SHOP', 'ٹیلرنگ شاپ', 'TAILORING SHOP')}
+              <div className="text-[11px] font-semibold text-[#B8860B] leading-tight mt-0.5 truncate">
+                {tr('Tailoring Shop', 'ٹیلرنگ شاپ', 'Tailoring Shop')}
               </div>
             </div>
           </div>
 
-          {/* Mobile Profile / Account Trigger */}
-          <button
-            type="button"
-            data-profile-trigger="true"
-            onClick={() => setProfileOpen(!profileOpen)}
-            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-            aria-label="Account & Settings"
-          >
-            <User className="w-4 h-4 text-[#E4B334]" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {showGlobalSearch && (
+              <button
+                type="button"
+                onClick={() => setIsSearchFocused(true)}
+                className="w-10 h-10 rounded-xl bg-[#F5F4EF] hover:bg-[#ECE9DF] border border-slate-200/80 text-[#0B1F3A] flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Search customers or orders"
+                title={t('header.searchPlaceholder', 'Search customers or orders')}
+              >
+                <Search className="w-4.5 h-4.5 stroke-[2]" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-profile-trigger="true"
+              onClick={() => setProfileOpen(!profileOpen)}
+              className="w-10 h-10 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] border border-[#C89214]/45 text-[#E4B334] flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
+              aria-label="Account & Settings"
+            >
+              <User className="w-4.5 h-4.5 stroke-[1.9]" />
+            </button>
+          </div>
         </div>
 
-        {/* Global Search (Mobile embedded dark pill / Desktop light bar) */}
-        <div className="flex-1 lg:max-w-xl flex items-center gap-2.5 sm:gap-3">
+        {/* Global Search (Desktop Input + Mobile Search Overlay Triggered by Search Icon) */}
+        <div className="hidden lg:flex flex-1 max-w-xl items-center gap-3">
           {activeTab === 'inventory' && onBackToDashboard && !isRestrictedPosOnly && (
             <button
               type="button"
@@ -322,7 +335,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           <div ref={searchContainerRef} className="flex-1 min-w-0 relative">
             {showGlobalSearch && <>
             <div className="relative flex items-center">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-300 lg:text-slate-400">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
               <Search className="w-4 h-4" />
             </div>
             <input
@@ -332,7 +345,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => setIsSearchFocused(true)}
               placeholder={t('header.searchPlaceholder', 'Search customers or orders')}
-              className="w-full pl-10 pr-10 lg:pr-20 py-2.5 bg-[#162D4D] lg:bg-[#F7F6F2] hover:bg-[#1B355B] lg:hover:bg-slate-100/80 focus:bg-[#1B355B] lg:focus:bg-white border border-white/15 lg:border-slate-200/90 focus:border-[#C89214]/60 lg:focus:border-[#0B1F3A] rounded-xl text-xs sm:text-sm font-medium text-white lg:text-slate-900 placeholder:text-slate-300/75 lg:placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#C89214]/25 lg:focus:ring-[#0B1F3A]/15 transition-all font-sans cursor-pointer sm:cursor-text"
+              className="w-full pl-10 pr-20 py-2.5 bg-[#F7F6F2] hover:bg-slate-100/80 focus:bg-white border border-slate-200/90 focus:border-[#0B1F3A] rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/15 transition-all font-sans"
             />
             {searchQuery ? (
               <button
@@ -341,12 +354,12 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   setSearchQuery('');
                   searchInputRef.current?.focus();
                 }}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-300 lg:text-slate-400 hover:text-white lg:hover:text-slate-600"
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
               >
                 <X className="w-4 h-4" />
               </button>
             ) : (
-              <div className="absolute inset-y-0 right-0 pr-3 hidden lg:flex items-center pointer-events-none">
+              <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
                 <kbd className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-white border border-slate-200 text-slate-400 shadow-2xs">
                   Ctrl + K
                 </kbd>
@@ -356,7 +369,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
           {/* Desktop Dropdown */}
           {isSearchFocused && (
-            <div dir={isRTL ? 'rtl' : 'ltr'} className="hidden sm:flex absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-slate-200/90 shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150 max-h-[420px] flex-col">
+            <div dir={isRTL ? 'rtl' : 'ltr'} className="hidden lg:flex absolute left-0 right-0 top-full mt-2 bg-white rounded-2xl border border-slate-200/90 shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150 max-h-[420px] flex-col">
               <div className="px-3.5 py-2.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                   {searchQuery.trim()
@@ -373,67 +386,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 </button>
               </div>
               {renderSearchResultsList()}
-            </div>
-          )}
-
-          {/* Mobile Fullscreen Clean Search Modal */}
-          {isSearchFocused && (
-            <div dir={isRTL ? 'rtl' : 'ltr'} className="sm:hidden fixed inset-0 z-[150] bg-white flex flex-col animate-in fade-in duration-150">
-              {/* Top Search Input Bar on Mobile */}
-              <div className="p-3 bg-white border-b border-slate-200 flex items-center gap-2.5 shadow-xs">
-                <button
-                  type="button"
-                  onClick={() => setIsSearchFocused(false)}
-                  className="p-2 -ml-1 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0"
-                  aria-label="Back"
-                >
-                  <ArrowLeft className="w-5 h-5 text-slate-800" />
-                </button>
-                <div className="flex-1 relative flex items-center">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                    <Search className="w-4 h-4" />
-                  </div>
-                  <input
-                    ref={mobileSearchInputRef}
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={t('cust.searchPlaceholder', 'Search name or mobile 03xx...')}
-                    className="w-full pl-9 pr-9 py-2.5 bg-slate-100 rounded-xl text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B1F3A] transition"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSearchQuery('');
-                        mobileSearchInputRef.current?.focus();
-                      }}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Status Header on Mobile */}
-              <div className="px-4 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-600">
-                  {searchQuery.trim()
-                    ? tr(`Results (${filteredCustomers.length})`, `نتائج (${filteredCustomers.length})`, `Nataij (${filteredCustomers.length})`)
-                    : tr('Recent Clients', 'حالیہ کسٹمرز', 'Haliya Customers')}
-                </span>
-                {searchQuery.trim() && (
-                  <span className="text-[11px] text-slate-400 font-mono">
-                    "{searchQuery}"
-                  </span>
-                )}
-              </div>
-
-              {/* Scrollable Results */}
-              <div className="flex-1 overflow-y-auto">
-                {renderSearchResultsList()}
-              </div>
             </div>
           )}
           </>}
@@ -484,92 +436,153 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </div>
         </div>
       </div>
+    </header>
 
-      {/* Shared Profile & Account Dropdown (Desktop + Mobile) */}
-      {profileOpen && (
-        <div
-          ref={profileRef}
-          className="fixed lg:absolute right-4 lg:right-8 top-16 lg:top-full lg:mt-2 w-64 bg-white rounded-2xl border border-slate-200 shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
-        >
-          <div className="p-3 border-b border-slate-100 flex items-center gap-3">
-            {workshop.logoUrl ? (
-              <img
-                src={workshop.logoUrl}
-                alt={shopTitle}
-                className="w-10 h-10 rounded-xl object-cover border border-[#C89214]/40 shrink-0"
-              />
-            ) : (
-              <div className="w-10 h-10 rounded-xl bg-[#0B1F3A] text-[#E4B334] flex items-center justify-center font-bold text-sm shrink-0 border border-[#C89214]/50">
-                HF
-              </div>
-            )}
-            <div className="min-w-0">
-              <p className="font-bold text-xs text-slate-900 truncate">{shopTitle}</p>
-              <p className="text-[11px] text-slate-600 truncate">
-                {workshop.ownerName} • <span className="font-semibold text-[#0B1F3A]">{roleLabel || (isRestrictedPosOnly ? 'Cashier' : 'Owner')}</span>
-              </p>
+    {/* Mobile Fullscreen Clean Search Modal (Rendered outside header so backdrop-blur never clips fixed positioning) */}
+    {showGlobalSearch && isSearchFocused && (
+      <div dir={isRTL ? 'rtl' : 'ltr'} className="lg:hidden fixed inset-0 z-[150] bg-white flex flex-col animate-in fade-in duration-150">
+        {/* Top Search Input Bar on Mobile */}
+        <div className="p-3 bg-white border-b border-slate-200 flex items-center gap-2.5 shadow-xs">
+          <button
+            type="button"
+            onClick={() => setIsSearchFocused(false)}
+            className="p-2 -ml-1 rounded-full text-slate-700 hover:bg-slate-100 transition shrink-0"
+            aria-label="Back"
+          >
+            <ArrowLeft className="w-5 h-5 text-slate-800" />
+          </button>
+          <div className="flex-1 relative flex items-center">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+              <Search className="w-4 h-4" />
             </div>
-          </div>
-
-          {/* Discreet Language Switcher inside Profile Menu */}
-          <div className="px-2.5 py-2 border-b border-slate-100">
-            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
-              {tr('Language', 'زبان', 'Zuban')}
-            </div>
-            <div className="grid grid-cols-3 gap-1">
-              {[
-                { id: 'en' as Language, label: 'EN' },
-                { id: 'roman' as Language, label: 'Roman' },
-                { id: 'ur' as Language, label: 'اردو' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setLanguage(opt.id)}
-                  className={`py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                    language === opt.id || (opt.id === 'roman' && language === 'bilingual')
-                      ? 'bg-[#0B1F3A] text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="py-1">
-            {!isRestrictedPosOnly && onOpenSettings && (
+            <input
+              ref={mobileSearchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t('cust.searchPlaceholder', 'Search name or mobile 03xx...')}
+              className="w-full pl-9 pr-9 py-2.5 bg-[#F7F6F2] rounded-xl text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B1F3A] transition"
+            />
+            {searchQuery && (
               <button
+                type="button"
                 onClick={() => {
-                  setProfileOpen(false);
-                  onOpenSettings();
+                  setSearchQuery('');
+                  mobileSearchInputRef.current?.focus();
                 }}
-                className="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 rounded-lg flex items-center gap-2 font-semibold text-[#0B1F3A] cursor-pointer"
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
               >
-                <User className="w-3.5 h-3.5 text-[#0B1F3A]" />
-                <span>{t('header.viewProfile', 'Workshop & Profile Settings')}</span>
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
+        </div>
 
-          {onLogout && (
-            <div className="pt-1 border-t border-slate-100">
-              <button
-                onClick={() => {
-                  setProfileOpen(false);
-                  onLogout();
-                }}
-                className="w-full px-3 py-2 text-left text-xs text-red-600 hover:bg-red-50 rounded-lg flex items-center gap-2 font-medium cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5 text-red-500" />
-                <span>{t('header.logout', 'Log Out')}</span>
-              </button>
-            </div>
+        {/* Status Header on Mobile */}
+        <div className="px-4 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+          <span className="text-xs font-bold text-slate-600">
+            {searchQuery.trim()
+              ? tr(`Results (${filteredCustomers.length})`, `نتائج (${filteredCustomers.length})`, `Nataij (${filteredCustomers.length})`)
+              : tr('Recent Clients', 'حالیہ کسٹمرز', 'Haliya Customers')}
+          </span>
+          {searchQuery.trim() && (
+            <span className="text-[11px] text-slate-400 font-mono">
+              "{searchQuery}"
+            </span>
           )}
         </div>
-      )}
-    </header>
+
+        {/* Scrollable Results */}
+        <div className="flex-1 overflow-y-auto">
+          {renderSearchResultsList()}
+        </div>
+      </div>
+    )}
+
+    {/* Shared Profile & Account Dropdown (Desktop + Mobile, outside header for clean fixed positioning) */}
+    {profileOpen && (
+      <div
+        ref={profileRef}
+        className="fixed right-4 lg:right-8 top-16 w-64 bg-white rounded-2xl border border-slate-200 shadow-2xl p-2 z-[140] animate-in fade-in slide-in-from-top-2 duration-150"
+      >
+        <div className="p-3 border-b border-slate-100 flex items-center gap-3">
+          {workshop.logoUrl ? (
+            <img
+              src={workshop.logoUrl}
+              alt={shopTitle}
+              className="w-10 h-10 rounded-xl object-cover border border-[#C89214]/40 shrink-0"
+            />
+          ) : (
+            <div className="w-10 h-10 rounded-xl bg-[#0B1F3A] text-[#E4B334] flex items-center justify-center font-bold text-sm shrink-0 border border-[#C89214]/50">
+              HF
+            </div>
+          )}
+          <div className="min-w-0">
+            <p className="font-bold text-xs text-slate-900 truncate">{shopTitle}</p>
+            <p className="text-[11px] text-slate-600 truncate">
+              {workshop.ownerName} • <span className="font-semibold text-[#0B1F3A]">{roleLabel || (isRestrictedPosOnly ? 'Cashier' : 'Owner')}</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Discreet Language Switcher inside Profile Menu */}
+        <div className="px-2.5 py-2 border-b border-slate-100">
+          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+            {tr('Language', 'زبان', 'Zuban')}
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            {[
+              { id: 'en' as Language, label: 'EN' },
+              { id: 'roman' as Language, label: 'Roman' },
+              { id: 'ur' as Language, label: 'اردو' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setLanguage(opt.id)}
+                className={`py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  language === opt.id || (opt.id === 'roman' && language === 'bilingual')
+                    ? 'bg-[#0B1F3A] text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="py-1">
+          {!isRestrictedPosOnly && onOpenSettings && (
+            <button
+              onClick={() => {
+                setProfileOpen(false);
+                onOpenSettings();
+              }}
+              className="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 rounded-lg flex items-center gap-2 font-semibold text-[#0B1F3A] cursor-pointer"
+            >
+              <User className="w-3.5 h-3.5 text-[#0B1F3A]" />
+              <span>{t('header.viewProfile', 'Workshop & Profile Settings')}</span>
+            </button>
+          )}
+        </div>
+
+        {onLogout && (
+          <div className="pt-1 border-t border-slate-100">
+            <button
+              onClick={() => {
+                setProfileOpen(false);
+                onLogout();
+              }}
+              className="w-full px-3 py-2 text-left text-xs text-red-600 hover:bg-red-50 rounded-lg flex items-center gap-2 font-medium cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5 text-red-500" />
+              <span>{t('header.logout', 'Log Out')}</span>
+            </button>
+          </div>
+        )}
+      </div>
+    )}
     </>
   );
 };

@@ -16,11 +16,11 @@ export interface LanguageContextType {
 export const translations: Record<string, { en: string; ur: string; roman: string }> = {
   // Navigation & Main Tabs
   'nav.dashboard': { en: 'Dashboard', ur: 'ڈیش بورڈ', roman: 'Dashboard' },
-  'nav.customers': { en: 'Customers', ur: 'کسٹمرز رجسٹر', roman: 'Customer Register' },
-  'nav.orders': { en: 'Orders', ur: 'سلائی آرڈرز', roman: 'Silai Orders' },
+  'nav.customers': { en: 'Customers', ur: 'کسٹمرز', roman: 'Customers' },
+  'nav.orders': { en: 'Orders', ur: 'آرڈرز', roman: 'Orders' },
   'nav.trackOrder': { en: 'Track Order', ur: 'آرڈر ٹریکنگ', roman: 'Order Tracking' },
   'nav.measurements': { en: 'Measurements', ur: 'ناپ و پیمائش', roman: 'Naap o Paimaish' },
-  'nav.payments': { en: 'Payments', ur: 'ادائیگیاں و کھاتہ', roman: 'Khata o Payments' },
+  'nav.payments': { en: 'Payments', ur: 'پیمنٹ و کھاتہ', roman: 'Payments o Khata' },
   'nav.reports': { en: 'Reports', ur: 'رپورٹس و حساب', roman: 'Reports o Hisaab' },
   'nav.inventory': { en: 'Inventory & POS', ur: 'انوینٹری اور کاؤنٹر سیل', roman: 'Inventory o Counter Sale' },
   'nav.findTailors': { en: 'Find Tailors', ur: 'درزی اور کاریگر تلاش', roman: 'Tailor Talash Karein' },

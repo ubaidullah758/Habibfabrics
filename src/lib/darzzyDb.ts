@@ -954,6 +954,40 @@ export async function fetchCustomers(businessId: string): Promise<Customer[]> {
   });
 }
 
+async function fetchCustomerLookupMap(
+  client: ReturnType<typeof requireSupabase>,
+  rawIds: Array<string | null | undefined>,
+): Promise<Map<string, { id: string; name?: string; mobile?: string; customer_number?: number }>> {
+  const ids = Array.from(new Set(rawIds.filter((id): id is string => Boolean(id && isUuidString(id)))));
+  const map = new Map<string, { id: string; name?: string; mobile?: string; customer_number?: number }>();
+  if (ids.length === 0) return map;
+  const { data } = await client
+    .from('customers')
+    .select('id, name, mobile, customer_number')
+    .in('id', ids);
+  if (Array.isArray(data)) {
+    for (const c of data) map.set(c.id, c);
+  }
+  return map;
+}
+
+async function fetchOrderLookupMap(
+  client: ReturnType<typeof requireSupabase>,
+  rawIds: Array<string | null | undefined>,
+): Promise<Map<string, { id: string; order_number?: number }>> {
+  const ids = Array.from(new Set(rawIds.filter((id): id is string => Boolean(id && isUuidString(id)))));
+  const map = new Map<string, { id: string; order_number?: number }>();
+  if (ids.length === 0) return map;
+  const { data } = await client
+    .from('orders')
+    .select('id, order_number')
+    .in('id', ids);
+  if (Array.isArray(data)) {
+    for (const o of data) map.set(o.id, o);
+  }
+  return map;
+}
+
 export async function fetchOrders(businessId: string): Promise<import('../types').TailoringOrder[]> {
   const client = requireSupabase();
   const candidateUuids = await resolveCandidateBusinessUuids(businessId);
@@ -962,7 +996,7 @@ export async function fetchOrders(businessId: string): Promise<import('../types'
   const [ordersRes, paymentsRes] = await Promise.all([
     client
       .from('orders')
-      .select('*, customers(id, name, mobile, customer_number)')
+      .select('*')
       .in('business_id', candidateUuids)
       .order('created_at', { ascending: false }),
     client
@@ -986,15 +1020,18 @@ export async function fetchOrders(businessId: string): Promise<import('../types'
   }
 
   const rows = Array.isArray(ordersRes.data) ? ordersRes.data : [];
+  const customerMap = await fetchCustomerLookupMap(client, rows.map((r: any) => r.customer_id));
+
   return rows.map((row: any) => {
     const fromPayments = paymentsByOrder.get(row.id) || 0;
     const paidAmount = Math.max(Number(row.paid_amount || 0), fromPayments);
+    const customerRef = customerMap.get(row.customer_id);
 
     return {
       id: row.id,
-      customerId: row.customers?.id || row.customer_id || '',
-      customerName: row.customers?.name || '',
-      mobile: row.customers?.mobile || '',
+      customerId: customerRef?.id || row.customer_id || '',
+      customerName: customerRef?.name || '',
+      mobile: customerRef?.mobile || '',
       garment: row.garment || '',
       fabric: row.fabric || '',
       status: row.status || 'Pending',
@@ -1071,7 +1108,7 @@ export async function createOrder(
   const { data, error } = await client
     .from('orders')
     .insert(payload)
-    .select('*, customers(id, name, mobile, customer_number)')
+    .select('*')
     .single();
 
   if (error) {
@@ -1079,11 +1116,14 @@ export async function createOrder(
     throw new Error(error.message || 'Failed to create order');
   }
 
+  const customerMap = await fetchCustomerLookupMap(client, [data.customer_id]);
+  const customerRef = customerMap.get(data.customer_id);
+
   return {
     id: data.id,
-    customerId: data.customers?.id || data.customer_id || customerId,
-    customerName: data.customers?.name || order.customerName || '',
-    mobile: data.customers?.mobile || order.mobile || '',
+    customerId: customerRef?.id || data.customer_id || customerId,
+    customerName: customerRef?.name || order.customerName || '',
+    mobile: customerRef?.mobile || order.mobile || '',
     garment: data.garment,
     fabric: data.fabric || '',
     status: data.status,
@@ -1175,7 +1215,7 @@ export async function fetchPayments(businessId: string): Promise<import('../type
 
   const { data, error } = await client
     .from('payments')
-    .select('*, customers(id, name, mobile), orders(id, order_number)')
+    .select('*')
     .in('business_id', candidateUuids)
     .order('payment_date', { ascending: false });
 
@@ -1185,7 +1225,17 @@ export async function fetchPayments(businessId: string): Promise<import('../type
   }
 
   const rows = Array.isArray(data) ? data : [];
-  return rows.map(paymentFromRow);
+  const [customerMap, orderMap] = await Promise.all([
+    fetchCustomerLookupMap(client, rows.map((r: any) => r.customer_id)),
+    fetchOrderLookupMap(client, rows.map((r: any) => r.order_id)),
+  ]);
+  return rows.map((row: any) =>
+    paymentFromRow({
+      ...row,
+      customers: customerMap.get(row.customer_id) || null,
+      orders: orderMap.get(row.order_id) || null,
+    }),
+  );
 }
 
 export async function createPayment(
@@ -1224,7 +1274,7 @@ export async function createPayment(
   const { data, error } = await client
     .from('payments')
     .insert(payload)
-    .select('*, customers(id, name, mobile), orders(id, order_number)')
+    .select('*')
     .single();
 
   if (error) {
@@ -1251,7 +1301,16 @@ export async function createPayment(
     }
   }
 
-  return paymentFromRow(data);
+  const [customerMap, orderMap] = await Promise.all([
+    fetchCustomerLookupMap(client, [data.customer_id]),
+    fetchOrderLookupMap(client, [data.order_id]),
+  ]);
+
+  return paymentFromRow({
+    ...data,
+    customers: customerMap.get(data.customer_id) || null,
+    orders: orderMap.get(data.order_id) || null,
+  });
 }
 
 export async function deletePayment(businessId: string, paymentId: string): Promise<void> {
@@ -1710,16 +1769,21 @@ export async function fetchStaffAssignedOrders(businessId:string, staffId:string
   if (!orderIds.length) return [];
   const { data, error } = await client
     .from('orders')
-    .select('*, customers(name, mobile)')
+    .select('*')
     .eq('business_id', businessId)
     .in('id', orderIds);
   if (error) throw new Error(error.message);
-  return (data || []).map((row:any) => ({
-    id: row.id, customerName: row.customers?.name || '', mobile: row.customers?.mobile || '', garment: row.garment || '', fabric: row.fabric || '', status: row.status,
-    date: row.order_date ? new Date(row.order_date).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '',
-    dueDate: row.due_date ? new Date(row.due_date).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '',
-    totalAmount: Number(row.total_amount||0), paidAmount: Number(row.paid_amount||0), notes: row.notes||'', priority: row.priority||'Normal', orderNumber: row.order_number ?? undefined,
-  }));
+  const rows = Array.isArray(data) ? data : [];
+  const customerMap = await fetchCustomerLookupMap(client, rows.map((r: any) => r.customer_id));
+  return rows.map((row: any) => {
+    const customerRef = customerMap.get(row.customer_id);
+    return {
+      id: row.id, customerName: customerRef?.name || '', mobile: customerRef?.mobile || '', garment: row.garment || '', fabric: row.fabric || '', status: row.status,
+      date: row.order_date ? new Date(row.order_date).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '',
+      dueDate: row.due_date ? new Date(row.due_date).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '',
+      totalAmount: Number(row.total_amount||0), paidAmount: Number(row.paid_amount||0), notes: row.notes||'', priority: row.priority||'Normal', orderNumber: row.order_number ?? undefined,
+    };
+  });
 }
 
 // ==========================================
@@ -1921,12 +1985,19 @@ export async function fetchStaffFromCloud(businessId: string): Promise<import('.
 
   // 3. Check staff_members table
   try {
-    const { data: rows } = await client.from('staff_members').select('*').eq('business_id', businessId).order('name', { ascending: true });
-    if (Array.isArray(rows) && rows.length > 0) {
-      rows.forEach(r => {
-        const s = staffFromRow(r);
-        if (s?.id) staffMap.set(s.id, s);
-      });
+    const candidateUuids = await resolveCandidateBusinessUuids(businessId);
+    if (candidateUuids.length > 0) {
+      const { data: rows } = await client
+        .from('staff_members')
+        .select('*')
+        .in('business_id', candidateUuids)
+        .order('name', { ascending: true });
+      if (Array.isArray(rows) && rows.length > 0) {
+        rows.forEach(r => {
+          const s = staffFromRow(r);
+          if (s?.id) staffMap.set(s.id, s);
+        });
+      }
     }
   } catch {}
 
@@ -2073,7 +2144,12 @@ export async function fetchStaff(businessId: string): Promise<import('../types')
     return cloudStaff;
   }
 
-  const { data, error } = await client.from('staff_members').select('*').eq('business_id', businessId).order('active', { ascending: false }).order('name', { ascending: true });
+  const candidateUuids = await resolveCandidateBusinessUuids(businessId);
+  if (candidateUuids.length === 0) {
+    return cloudStaff || [];
+  }
+
+  const { data, error } = await client.from('staff_members').select('*').in('business_id', candidateUuids).order('active', { ascending: false }).order('name', { ascending: true });
   if (error || !data || data.length === 0) {
     return cloudStaff || [];
   }
@@ -2156,7 +2232,12 @@ export async function updateStaff(businessId: string, staffId: string, changes: 
     if (changes.active !== undefined) payload.active = changes.active;
     if (changes.notes !== undefined) payload.notes = changes.notes || null;
     if (changes.loginEmail !== undefined) payload.login_email = changes.loginEmail ? changes.loginEmail.trim().toLowerCase() : null;
-    await client.from('staff_members').update(payload).eq('id', staffId).eq('business_id', businessId);
+    const candidateUuids = await resolveCandidateBusinessUuids(businessId);
+    let q = client.from('staff_members').update(payload).eq('id', staffId);
+    if (candidateUuids.length > 0) {
+      q = q.in('business_id', candidateUuids);
+    }
+    await q;
   } catch (err) {
     console.warn('updateStaff table update notice:', err);
   }
@@ -2215,16 +2296,19 @@ export async function fetchStaffAssignments(businessId: string): Promise<import(
 
   // 2. Fetch from order_staff_assignments table
   try {
-    const { data, error } = await client
-      .from('order_staff_assignments')
-      .select('*')
-      .eq('business_id', businessId)
-      .order('assigned_at', { ascending: false });
-    if (!error && Array.isArray(data)) {
-      data.forEach(row => {
-        const a = assignmentFromRow(row);
-        if (a?.id) resultsMap.set(a.id, a);
-      });
+    const candidateUuids = await resolveCandidateBusinessUuids(businessId);
+    if (candidateUuids.length > 0) {
+      const { data, error } = await client
+        .from('order_staff_assignments')
+        .select('*')
+        .in('business_id', candidateUuids)
+        .order('assigned_at', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        data.forEach(row => {
+          const a = assignmentFromRow(row);
+          if (a?.id) resultsMap.set(a.id, a);
+        });
+      }
     }
   } catch (err) {
     console.warn('fetchStaffAssignments table notice:', err);
@@ -2362,7 +2446,9 @@ export async function createStaffPayment(businessId: string, staffId: string, am
 
 export async function fetchStaffPayments(businessId: string): Promise<import('../types').StaffPayment[]> {
   const client = requireSupabase();
-  const { data, error } = await client.from('staff_payments').select('*').eq('business_id', businessId).order('payment_date', { ascending: false });
+  const candidateUuids = await resolveCandidateBusinessUuids(businessId);
+  if (candidateUuids.length === 0) return [];
+  const { data, error } = await client.from('staff_payments').select('*').in('business_id', candidateUuids).order('payment_date', { ascending: false });
   if (error) throw new Error(error.message);
   return (data || []).map(staffPaymentFromRow);
 }
