@@ -212,6 +212,23 @@ const STYLE_TRANSLATION_MAP: Record<string, { en: string; ur: string }> = (() =>
     'Front Pocket': { en: 'Front Pocket', ur: 'سامنے پاکٹ' },
     'Side Pocket': { en: 'Side Pocket', ur: 'سائیڈ پاکٹ' },
     'Shalwar Pocket': { en: 'Shalwar Pocket', ur: 'شلوار پاکٹ' },
+    'Chak Patti Fit Cuff': { en: 'Chak Patti Fit Cuff', ur: 'چک پٹی فٹ کف' },
+    'Chak Patti Dabota Cuff': { en: 'Chak Patti Dabota Cuff', ur: 'چک پٹی ڈبوٹا کف' },
+    'Kaf Aasteen': { en: 'Cuff Sleeve', ur: 'کف آستین' },
+    'Ban Gol': { en: 'Ban Round', ur: 'بین گول' },
+    'Half Ban Gol': { en: 'Half Ban Round', ur: 'ہاف بین گول' },
+    'Collar 2(1/2)': { en: 'Collar 2(1/2)', ur: 'کالر 2(1/2)' },
+    'Collar 2(3/4)': { en: 'Collar 2(3/4)', ur: 'کالر 2(3/4)' },
+    'Collar 2 Button': { en: 'Collar 2 Button', ur: 'کالر 2 بٹن' },
+    'Collar 1.5 Button': { en: 'Collar 1.5 Button', ur: 'کالر 1.5 بٹن' },
+    'Collar 3': { en: 'Collar 3', ur: 'کالر 3' },
+    'Chamak Tar Silai': { en: 'Chamak Tar Stitch', ur: 'چمک تار سلائی' },
+    'Chamak Tar Double Tanka': { en: 'Chamak Tar Double Tanka', ur: 'چمک تار ڈبل ٹانکہ' },
+    'Seedha Cuff': { en: 'Straight Cuff', ur: 'سیدھا کف' },
+    'Gol Cuff': { en: 'Round Cuff', ur: 'گول کف' },
+    'Cuff Double Cut': { en: 'Double Cut Cuff', ur: 'کف ڈبل کٹ' },
+    'Cuff Double Cut Gol': { en: 'Double Cut Round Cuff', ur: 'کف ڈبل کٹ گول' },
+    'Cuff Nokdar': { en: 'Pointed Cuff', ur: 'کف نوکدار' },
   };
   for (const list of [
     BAN_COLLAR_OPTIONS,
@@ -240,8 +257,11 @@ export function formatSlipFieldValue(
   isUrdu: boolean
 ): string {
   const raw = getFieldValue(vals, field.key);
-  if (!raw) return '';
-  return field.fieldType === 'select' ? translateStyleValue(raw, isUrdu) : raw;
+  const extra = field.customInputKey ? (vals?.[field.customInputKey] || '').trim() : '';
+  if (!raw && !extra) return '';
+  const base = raw ? (field.fieldType === 'select' ? translateStyleValue(raw, isUrdu) : raw) : '';
+  if (base && extra) return `${base} (${extra})`;
+  return base || extra;
 }
 
 export function getSlipUpperStyleSpecs(vals: Record<string, string> | undefined, isUrdu: boolean) {
@@ -255,9 +275,10 @@ export function getSlipUpperStyleSpecs(vals: Record<string, string> | undefined,
   ].filter(Boolean);
 
   let neckSub = '';
-  if (vals.neckType === 'ban' || vals.banType || vals.banCorner) {
+  if (vals.neckType === 'ban' || vals.banType || vals.banSize || vals.banCorner) {
     neckSub = [
       translateStyleValue(vals.banType, isUrdu) || (isUrdu ? 'بین' : 'Ban'),
+      vals.banSize?.trim(),
       translateStyleValue(vals.banCorner, isUrdu),
     ]
       .filter(Boolean)

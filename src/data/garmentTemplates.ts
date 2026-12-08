@@ -14,6 +14,10 @@ export interface MeasurementFieldDef {
   defaultValue?: string;
   fieldType?: 'text' | 'select';
   selectOptions?: SelectOptionDef[];
+  customInputKey?: string;
+  customInputPlaceholder?: string;
+  customInputPlaceholderUrdu?: string;
+  customInputPlaceholderRoman?: string;
   quickOptions?: { label: string; urdu: string; value: string }[];
 }
 
@@ -49,13 +53,9 @@ export interface GarmentTemplate {
 
 export const BAN_COLLAR_OPTIONS: SelectOptionDef[] = [
   { value: 'Half Ban', label: 'Half Ban', urdu: 'ہاف بین', roman: 'Half Ban' },
-  { value: 'Ban Gol', label: 'Ban Round', urdu: 'بین گول', roman: 'Ban Gol' },
-  { value: 'Half Ban Gol', label: 'Half Ban Round', urdu: 'ہاف بین گول', roman: 'Half Ban Gol' },
-  { value: 'Collar 2(1/2)', label: 'Collar 2(1/2)', urdu: 'کالر 2(1/2)', roman: 'Collar 2(1/2)' },
-  { value: 'Collar 2(3/4)', label: 'Collar 2(3/4)', urdu: 'کالر 2(3/4)', roman: 'Collar 2(3/4)' },
-  { value: 'Collar 2 Button', label: 'Collar 2 Button', urdu: 'کالر 2 بٹن', roman: 'Collar 2 Button' },
-  { value: 'Collar 1.5 Button', label: 'Collar 1.5 Button', urdu: 'کالر 1.5 بٹن', roman: 'Collar 1.5 Button' },
-  { value: 'Collar 3', label: 'Collar 3', urdu: 'کالر 3', roman: 'Collar 3' },
+  { value: 'Full Ban', label: 'Full Ban', urdu: 'فل بین', roman: 'Full Ban' },
+  { value: 'Gol Ban', label: 'Gol Ban', urdu: 'گول بین', roman: 'Gol Ban' },
+  { value: 'Choras Ban', label: 'Choras Ban', urdu: 'چورس بین', roman: 'Choras Ban' },
 ];
 
 export const CUFF_SIZE_OPTIONS: SelectOptionDef[] = [
@@ -71,9 +71,8 @@ export const CUFF_SIZE_OPTIONS: SelectOptionDef[] = [
 export const SADA_AASTEEN_OPTIONS: SelectOptionDef[] = [
   { value: 'Sada Aasteen', label: 'Simple Sleeve', urdu: 'سادہ آستین', roman: 'Sada Aasteen' },
   { value: 'Gol Aasteen', label: 'Round Sleeve', urdu: 'گول آستین', roman: 'Gol Aasteen' },
-  { value: 'Chak Patti Fit Cuff', label: 'Chak Patti Fit Cuff', urdu: 'چک پٹی فٹ کف', roman: 'Chak Patti Fit Cuff' },
-  { value: 'Chak Patti Dabota Cuff', label: 'Chak Patti Dabota Cuff', urdu: 'چک پٹی ڈبوٹا کف', roman: 'Chak Patti Dabota Cuff' },
-  { value: 'Kaf Aasteen', label: 'Cuff Sleeve', urdu: 'کف آستین', roman: 'Cuff Aasteen' },
+  { value: 'Cuff Fit', label: 'Cuff Fit', urdu: 'کف فٹ', roman: 'Cuff Fit' },
+  { value: 'Cuff Dabota', label: 'Cuff Dabota', urdu: 'کف ڈبوٹا', roman: 'Cuff Dabota' },
 ];
 
 export const SHALWAR_GHERA_OPTIONS: SelectOptionDef[] = [
@@ -90,13 +89,10 @@ export const SHALWAR_GHERA_OPTIONS: SelectOptionDef[] = [
 ];
 
 export const CUFF_TIP_OPTIONS: SelectOptionDef[] = [
-  { value: 'Seedha Cuff', label: 'Straight Cuff', urdu: 'سیدھا کف', roman: 'Seedha Cuff' },
-  { value: 'Gol Cuff', label: 'Round Cuff', urdu: 'گول کف', roman: 'Gol Cuff' },
+  { value: 'Cuff Choras', label: 'Choras Cuff', urdu: 'کف چورس', roman: 'Cuff Choras' },
+  { value: 'Cuff Gol', label: 'Round Cuff', urdu: 'کف گول', roman: 'Cuff Gol' },
   { value: 'Cuff Cut', label: 'Cut Cuff', urdu: 'کف کٹ', roman: 'Cuff Cut' },
-  { value: 'Cuff Double Cut', label: 'Double Cut Cuff', urdu: 'کف ڈبل کٹ', roman: 'Cuff Double Cut' },
-  { value: 'Cuff Double Cut Gol', label: 'Double Cut Round Cuff', urdu: 'کف ڈبل کٹ گول', roman: 'Cuff Double Cut Gol' },
   { value: 'Sada Aasteen', label: 'Simple Sleeve', urdu: 'سادہ آستین', roman: 'Sada Aasteen' },
-  { value: 'Cuff Nokdar', label: 'Pointed Cuff', urdu: 'کف نوکدار', roman: 'Cuff Nokdar' },
 ];
 
 export const PATTI_SIZE_OPTIONS: SelectOptionDef[] = [
@@ -140,14 +136,12 @@ export const PATTI_STYLE_OPTIONS: SelectOptionDef[] = [
 ];
 
 export const SILAI_STYLE_OPTIONS: SelectOptionDef[] = [
-  { value: 'Double Silai', label: 'Double Stitch', urdu: 'ڈبل سلائی', roman: 'Double Silai' },
   { value: 'Single Silai', label: 'Single Stitch', urdu: 'سنگل سلائی', roman: 'Single Silai' },
-  { value: 'Chamak Tar Silai', label: 'Chamak Tar Stitch', urdu: 'چمک تار سلائی', roman: 'Chamak Tar Silai' },
+  { value: 'Double Silai', label: 'Double Stitch', urdu: 'ڈبل سلائی', roman: 'Double Silai' },
   { value: 'Chamak Tar Single Silai', label: 'Chamak Tar Single', urdu: 'چمک تار سنگل سلائی', roman: 'Chamak Tar Single Silai' },
   { value: 'Chamak Tar Double Silai', label: 'Chamak Tar Double', urdu: 'چمک تار ڈبل سلائی', roman: 'Chamak Tar Double Silai' },
   { value: 'Chamak Tar 1 Choka', label: 'Chamak Tar 1 Choka', urdu: 'چمک تار 1 چوکہ', roman: 'Chamak Tar 1 Choka' },
   { value: 'Chamak Tar Tri Double Silai', label: 'Chamak Tar Tri-Double', urdu: 'چمک تار ٹری ڈبل سلائی', roman: 'Chamak Tar Tri Double Silai' },
-  { value: 'Chamak Tar Double Tanka', label: 'Chamak Tar Double Tanka', urdu: 'چمک تار ڈبل ٹانکہ', roman: 'Chamak Tar Double Tanka' },
 ];
 
 export const MOZA_OPTIONS: SelectOptionDef[] = [
@@ -317,6 +311,10 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
             roman: 'Gala Design',
             fieldType: 'select',
             selectOptions: BAN_COLLAR_OPTIONS,
+            customInputKey: 'banSize',
+            customInputPlaceholder: 'Size / details...',
+            customInputPlaceholderUrdu: 'سائز وغیرہ لکھیں...',
+            customInputPlaceholderRoman: 'Size waghera likhein...',
           },
           { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati', placeholder: '42.0' },
           { key: 'halfLoose', label: 'Half Loose', urduScript: 'ہاف لوز', roman: 'Half Loose', placeholder: '22.0' },
@@ -464,6 +462,10 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
             roman: 'Gala Design',
             fieldType: 'select',
             selectOptions: BAN_COLLAR_OPTIONS,
+            customInputKey: 'banSize',
+            customInputPlaceholder: 'Size / details...',
+            customInputPlaceholderUrdu: 'سائز وغیرہ لکھیں...',
+            customInputPlaceholderRoman: 'Size waghera likhein...',
           },
           { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati', placeholder: '42.0' },
           { key: 'halfLoose', label: 'Half Loose', urduScript: 'ہاف لوز', roman: 'Half Loose', placeholder: '22.5' },

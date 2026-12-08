@@ -160,8 +160,11 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
         if (!loaded.banType && loaded.collarStyle) {
           loaded.banType = loaded.collarStyle;
         }
+        if (!loaded.banSize && loaded.collarSize) {
+          loaded.banSize = loaded.collarSize;
+        }
         if (!loaded.cuffTip && loaded.cuffStyle) {
-          loaded.cuffTip = loaded.cuffStyle === 'Choras Cuff' ? 'Seedha Cuff' : loaded.cuffStyle;
+          loaded.cuffTip = loaded.cuffStyle === 'Choras Cuff' ? 'Cuff Choras' : loaded.cuffStyle;
         }
         const legacyPockets = (loaded.pockets || '').split(',').map((s) => s.trim()).filter(Boolean);
         if (!loaded.chkFrontPocket && legacyPockets.includes('Front Pocket')) loaded.chkFrontPocket = 'Y';
@@ -307,32 +310,54 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
     const val = formValues[field.key] || '';
     const isSelect = field.fieldType === 'select' && field.selectOptions && field.selectOptions.length > 0;
     const hasCustomVal = isSelect && val && !field.selectOptions!.some((o) => o.value === val);
+    const customInputVal = field.customInputKey ? (formValues[field.customInputKey] || '') : '';
+    const showCustomInput = Boolean(isSelect && field.customInputKey && (val || customInputVal));
     const fieldLabel = isUrdu ? field.urduScript : isRoman ? (field.roman || field.label) : field.label;
 
     return (
-      <div key={field.key} className="flex items-center justify-between gap-2.5">
+      <div key={field.key} className={`flex justify-between gap-2.5 ${showCustomInput ? 'items-start' : 'items-center'}`}>
         <label
           htmlFor={`meas-${field.key}`}
-          className="text-sm font-bold text-[#0B1F3A] leading-snug min-w-0"
+          className={`text-sm font-bold text-[#0B1F3A] leading-snug min-w-0 ${showCustomInput ? 'pt-1.5' : ''}`}
         >
           {fieldLabel}
         </label>
 
         {isSelect ? (
-          <select
-            id={`meas-${field.key}`}
-            value={val}
-            onChange={(e) => handleFieldChange(field.key, e.target.value)}
-            className="w-36 sm:w-40 shrink-0 px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
-          >
-            <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
-            {hasCustomVal && <option value={val}>{val}</option>}
-            {field.selectOptions!.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {isUrdu ? opt.urdu : isRoman ? (opt.roman || opt.label) : opt.label}
-              </option>
-            ))}
-          </select>
+          <div className="w-36 sm:w-40 shrink-0 space-y-1.5">
+            <select
+              id={`meas-${field.key}`}
+              value={val}
+              onChange={(e) => handleFieldChange(field.key, e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+            >
+              <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
+              {hasCustomVal && <option value={val}>{val}</option>}
+              {field.selectOptions!.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {isUrdu ? opt.urdu : isRoman ? (opt.roman || opt.label) : opt.label}
+                </option>
+              ))}
+            </select>
+
+            {showCustomInput && field.customInputKey && (
+              <input
+                id={`meas-${field.customInputKey}`}
+                type="text"
+                dir="auto"
+                value={customInputVal}
+                onChange={(e) => handleFieldChange(field.customInputKey!, e.target.value)}
+                placeholder={
+                  isUrdu
+                    ? (field.customInputPlaceholderUrdu || 'سائز وغیرہ لکھیں...')
+                    : isRoman
+                      ? (field.customInputPlaceholderRoman || 'Size waghera likhein...')
+                      : (field.customInputPlaceholder || 'Size / details...')
+                }
+                className="w-full px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+              />
+            )}
+          </div>
         ) : (
           <input
             id={`meas-${field.key}`}
