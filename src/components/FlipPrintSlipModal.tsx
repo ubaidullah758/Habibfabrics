@@ -932,9 +932,9 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
     <div id="flip-print-slip-portal">
     <div 
       id="flip-print-slip-modal-container"
-      className="fixed inset-0 z-[120] bg-slate-900/80 backdrop-blur-xs overflow-y-auto overflow-x-hidden p-2 sm:p-4 md:p-6"
+      className="fixed inset-0 z-[120] bg-slate-900/80 backdrop-blur-xs overflow-y-auto overflow-x-hidden p-2 sm:p-4"
     >
-      <div className="min-h-full w-full max-w-2xl mx-auto flex flex-col items-center justify-start py-1 pb-16 overflow-x-hidden">
+      <div className="min-h-full w-full max-w-2xl mx-auto flex flex-col items-center justify-start pt-1 pb-10">
         
         {/* Clean Print Styles: Portal isolates printable slip so nothing crops or hides on desktop or mobile */}
         <style>{`
@@ -976,17 +976,20 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
               padding: 0 !important;
               margin: 0 !important;
             }
-            #flip-print-slip-modal-container > div {
+            #flip-print-slip-modal-container > div,
+            #flip-print-slip-wrapper {
               display: block !important;
               min-height: 0 !important;
               padding: 0 !important;
               margin: 0 auto !important;
-              max-width: ${format === 'thermal' ? '76mm' : '194mm'} !important;
+              width: 100% !important;
+              max-width: ${format === 'thermal' ? '76mm' : '100%'} !important;
+              overflow: visible !important;
             }
             #printable-slip-target {
               position: static !important;
               width: ${format === 'thermal' ? '76mm' : '100%'} !important;
-              max-width: ${format === 'thermal' ? '76mm' : '194mm'} !important;
+              max-width: ${format === 'thermal' ? '76mm' : '100%'} !important;
               height: auto !important;
               max-height: none !important;
               overflow: visible !important;
@@ -1004,7 +1007,11 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
               line-height: 1.35 !important;
             }
             #printable-slip-target h1 {
-              font-size: 1.05rem !important;
+              font-size: 0.9rem !important;
+            }
+            #printable-slip-target .flip-print-a4-brand h1 {
+              font-size: 14.5px !important;
+              white-space: nowrap !important;
             }
             #printable-slip-target h2 {
               font-size: 0.95rem !important;
@@ -1047,7 +1054,7 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
         `}</style>
 
         {/* Brand Navy Cohesive Floating Bar */}
-        <div className="no-print w-full max-w-2xl bg-[#0B1F3A] border border-[#C89214]/50 shadow-2xl rounded-2xl p-2 sm:px-4 sm:py-2 mb-3 text-white font-sans shrink-0 backdrop-blur-md">
+        <div className="no-print sticky top-0 z-20 w-full max-w-2xl bg-[#0B1F3A] border border-[#C89214]/50 shadow-2xl rounded-2xl p-2 sm:px-4 sm:py-2 mb-3 text-white font-sans shrink-0 backdrop-blur-md">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             
             {/* Top Row on Mobile / Left on Desktop: Switches + Close on Mobile */}
@@ -1165,7 +1172,7 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
         {/* ----------------------------------------------------
             PRINTABLE SLIP CONTAINER (Clean Full Card, Swipeable/Responsive on Mobile)
            ---------------------------------------------------- */}
-        <div className="w-full max-w-2xl mx-auto overflow-x-hidden">
+        <div id="flip-print-slip-wrapper" className="w-full max-w-2xl mx-auto overflow-x-hidden">
           <div 
             id="printable-slip-target" 
             className={`bg-white text-slate-900 border border-slate-300 shadow-2xl transition-all duration-200 relative mb-4 w-full max-w-full overflow-x-hidden ${
@@ -1195,17 +1202,17 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                     <img src="/habib-fabrics-icon.svg" alt={shopName} className="w-10 h-10 rounded-xl object-cover border border-[#C89214] shrink-0" />
                   )}
                   <div className="min-w-0 flex-1">
-                    <h1 className="text-[13.5px] sm:text-[14.5px] font-extrabold tracking-tight text-[#0B1F3A] leading-tight">
+                    <h1 className="text-[13.5px] sm:text-[14.5px] sm:whitespace-nowrap print:whitespace-nowrap font-extrabold tracking-tight text-[#0B1F3A] leading-tight">
                       {shopName}
                     </h1>
-                    <p className="text-[8.5px] sm:text-[9px] uppercase tracking-[0.06em] text-[#B8860B] font-bold mt-0.5 font-sans leading-snug">
+                    <p className="text-[8.5px] sm:text-[9px] sm:whitespace-nowrap print:whitespace-nowrap uppercase tracking-[0.06em] text-[#B8860B] font-bold mt-0.5 font-sans leading-snug">
                       {shopTagline}
                     </p>
                   </div>
                 </div>
 
                 {/* Contact Block: Centered Phone Pill + Full Address Directly Below on Mobile; Right-Aligned on Desktop */}
-                <div className="flip-print-a4-contact flex flex-col items-center sm:items-end justify-center gap-1.5 sm:gap-1 min-w-0 w-full sm:w-auto sm:max-w-[48%] shrink-0 pt-2 sm:pt-0 border-t border-slate-100 sm:border-t-0">
+                <div className="flip-print-a4-contact flex flex-col items-center sm:items-end justify-center gap-1.5 sm:gap-1 min-w-0 w-full sm:w-auto sm:max-w-[44%] print:max-w-[44%] shrink-0 pt-2 sm:pt-0 border-t border-slate-100 sm:border-t-0">
                   {displayShopPhone && (
                     <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-lg bg-[#FDF9EE] border border-[#E5D39E]">
                       <Phone className="w-3 h-3 text-[#C89214] shrink-0" />

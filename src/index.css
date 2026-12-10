@@ -211,7 +211,7 @@ input::placeholder {
   transform: rotateY(180deg);
 }
 
-/* Dedicated Clean Print Layout for PDF & Printer (Guarantees Single Page) */
+/* Dedicated Clean Print Layout for PDF & Printer */
 @media print {
   html, body {
     background: #ffffff !important;
@@ -219,9 +219,9 @@ input::placeholder {
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
-    height: 100% !important;
-    max-height: 100vh !important;
-    overflow: hidden !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
@@ -240,10 +240,6 @@ input::placeholder {
   #print-area-wrapper,
   #print-area-wrapper * {
     visibility: visible !important;
-  }
-
-  @page {
-    margin: 0mm !important;
   }
 }
 
