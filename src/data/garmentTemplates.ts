@@ -12,7 +12,7 @@ export interface MeasurementFieldDef {
   roman?: string;
   placeholder?: string;
   defaultValue?: string;
-  fieldType?: 'text' | 'select' | 'patti-inline' | 'cuff-inline' | 'gala-inline' | 'button-inline';
+  fieldType?: 'text' | 'select' | 'patti-inline' | 'cuff-inline' | 'gala-inline' | 'button-inline' | 'stud-inline';
   selectOptions?: SelectOptionDef[];
   customInputKey?: string;
   customInputShowWhen?: string;
@@ -101,6 +101,12 @@ export const CUFF_FIT_OPTIONS: SelectOptionDef[] = [
   { value: 'Dabota', label: 'Dabota', urdu: 'ڈبوٹا', roman: 'Dabota' },
 ];
 
+export const STUD_CHECKBOX_OPTIONS = [
+  { key: 'studDoubleStud', label: 'Double Stud', urdu: 'ڈبل سٹڈ', roman: 'Double Stud' },
+  { key: 'studStudKaaj', label: 'Stud Kaaj', urdu: 'سٹڈ کاج', roman: 'Stud Kaaj' },
+  { key: 'studChakpatiKaaj', label: 'Chakpati Kaaj', urdu: 'چاک پٹی کاج', roman: 'Chakpati Kaaj' },
+] as const;
+
 export const PATTI_SIZE_OPTIONS: SelectOptionDef[] = [
   { value: '0.75', label: '0.75', urdu: '0.75' },
   { value: '1', label: '1', urdu: '1' },
@@ -168,12 +174,27 @@ export const MOZA_OPTIONS: SelectOptionDef[] = [
 
 const KAMEEZ_STYLE_FIELDS: MeasurementFieldDef[] = [
   {
+    key: 'buttonCount',
+    label: 'Button',
+    urduScript: 'بٹن',
+    roman: 'Button',
+    fieldType: 'button-inline',
+    selectOptions: BUTTON_STYLE_OPTIONS,
+  },
+  {
     key: 'cuffTip',
     label: 'Cuff',
     urduScript: 'کف',
     roman: 'Cuff',
     fieldType: 'cuff-inline',
     selectOptions: CUFF_TIP_OPTIONS,
+  },
+  {
+    key: 'studStyle',
+    label: 'Stud',
+    urduScript: 'سٹڈ',
+    roman: 'Stud',
+    fieldType: 'stud-inline',
   },
   {
     key: 'banType',
@@ -190,14 +211,6 @@ const KAMEEZ_STYLE_FIELDS: MeasurementFieldDef[] = [
     roman: 'Patti',
     fieldType: 'patti-inline',
     selectOptions: PATTI_STYLE_OPTIONS,
-  },
-  {
-    key: 'buttonCount',
-    label: 'Button',
-    urduScript: 'بٹن',
-    roman: 'Button',
-    fieldType: 'button-inline',
-    selectOptions: BUTTON_STYLE_OPTIONS,
   },
   {
     key: 'silaiStyle',

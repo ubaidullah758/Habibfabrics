@@ -7,7 +7,7 @@ import React, { useState, useEffect, Suspense, useRef } from 'react';
 import { Boxes, Crown, ArrowRight } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { Customer, ActiveTab, CustomerNote, CustomerMeasurementRecord, MeasurementUnit } from './types';
-import { fetchCustomers, fetchOrders, fetchPayments, updateBusinessProfile, getCurrentBusinessId, createCustomer, updateCustomer, saveMeasurement, deleteMeasurement, createOrder, updateOrder, deleteOrder, createPayment, deletePayment, deleteCustomer, fetchStaff, createStaff, createStaffWithLogin, getCurrentStaffContext, fetchStaffAssignedOrders, updateStaff, deleteStaff, fetchStaffAssignments, createStaffAssignment, updateStaffAssignment, handoverStaffAssignment, fetchStaffPayments, createStaffPayment, setAssignmentsCompletedForOrder, fetchAuthoritativeSubscriptionPlan, syncStaffToCloud, fetchStaffFromCloud, syncInventoryToCloud, fetchInventoryFromCloud } from './lib/darzzyDb';
+import { fetchCustomers, fetchOrders, fetchPayments, updateBusinessProfile, getCurrentBusinessId, createCustomer, updateCustomer, saveMeasurement, deleteMeasurement, createOrder, updateOrder, deleteOrder, createPayment, deletePayment, deleteCustomer, fetchStaff, createStaff, createStaffWithLogin, getCurrentStaffContext, fetchStaffAssignedOrders, updateStaff, deleteStaff, fetchStaffAssignments, createStaffAssignment, updateStaffAssignment, handoverStaffAssignment, fetchStaffPayments, createStaffPayment, setAssignmentsCompletedForOrder, fetchAuthoritativeSubscriptionPlan, syncStaffToCloud, fetchStaffFromCloud, syncAssignmentsToCloud, syncInventoryToCloud, fetchInventoryFromCloud } from './lib/darzzyDb';
 import { Navbar } from './components/Navbar';
 import { TopHeader } from './components/TopHeader';
 import { DashboardView } from './components/DashboardView';
@@ -981,13 +981,28 @@ export default function App() {
   useEffect(() => {
     if (!authReady || !isAuthenticated || userRole === 'super_admin') return;
     let mounted = true;
+    const readLocalAssignments = (bizId: string): StaffAssignment[] => {
+      try {
+        const raw = localStorage.getItem(`darzzy_assignments_${bizId}`);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    };
+
     const loadTeam = async () => {
       try {
         const localStaff = loadCachedStaffMembers(workshop?.email);
-        const businessId = currentBusinessId || (workshop as any)?.businessId || (supabase ? (userRole === 'staff' ? (await getCurrentStaffContext())?.businessId : await getCurrentBusinessId()) : 'biz_habib_fabrics');
+        const businessId = currentBusinessId || (workshop as any)?.businessId || (supabase ? (userRole === 'staff' ? (await getCurrentStaffContext())?.businessId : await getCurrentBusinessId()) : 'biz_habib_fabrics') || 'biz_habib_fabrics';
         if (!businessId) {
           if (mounted) setStaff(localStaff);
           return;
+        }
+
+        const localAssignments = readLocalAssignments(businessId);
+        if (mounted && localAssignments.length > 0) {
+          setAssignments(prev => (prev.length > 0 ? prev : localAssignments));
         }
 
         let s: StaffMember[] = [];
@@ -1009,23 +1024,23 @@ export default function App() {
         if (mounted) {
           if (s.length > 0) {
             setStaff(s);
-            // Sync all team members into local storage with their PINs for instant POS switching on this device
+            // Sync all team members into local storage with their PINs for instant login & offline support
             s.forEach((member) => {
               let pin = member.pin;
               if (!pin && member.notes) {
-                const match = member.notes.match(/PIN:(\d{4})/i);
+                const match = member.notes.match(/PIN:(\d{4,6})/i);
                 if (match) pin = match[1];
               }
               saveStaffAccount({
                 id: member.id,
-                businessId: member.businessId,
+                businessId: member.businessId || businessId,
                 workshopEmail: workshop?.email || '',
                 name: member.name,
-                roleType: (member.roleType as any) || (member.role === 'POS Cashier' ? 'cashier' : member.role === 'Manager' ? 'manager' : 'staff'),
+                roleType: (member.roleType as any) || (member.role === 'POS Cashier' ? 'cashier' : member.role === 'Manager' ? 'manager' : 'tailor'),
                 phone: member.phone,
-                email: member.loginEmail || `${member.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'staff'}@darzzy.internal`,
+                email: member.loginEmail || `${member.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'staff'}-${Date.now()}@darzzy.internal`,
                 password: '',
-                directInventoryPos: member.directInventoryPos !== false,
+                directInventoryPos: member.roleType !== 'tailor' && member.directInventoryPos === true,
                 pin: pin || '1234',
                 role: member.role,
               });
@@ -1035,18 +1050,53 @@ export default function App() {
           } else {
             setStaff([]);
           }
-          setAssignments(a);
+
+          const mergedAssignMap = new Map<string, StaffAssignment>();
+          [...localAssignments, ...a].forEach(item => {
+            if (item?.id) mergedAssignMap.set(item.id, item);
+          });
+          setAssignments(Array.from(mergedAssignMap.values()));
           setStaffPayments(sp);
         }
       } catch (error) {
         console.error('Failed to load staff data:', error);
         if (mounted) {
           setStaff(loadCachedStaffMembers(workshop?.email));
+          const bizFallback = currentBusinessId || (workshop as any)?.businessId || 'biz_habib_fabrics';
+          setAssignments(readLocalAssignments(bizFallback));
         }
       }
     };
     loadTeam();
-    return () => { mounted = false; };
+
+    const handleStorageUpdate = (e: StorageEvent) => {
+      if (e.key && e.key.startsWith('darzzy_assignments_')) {
+        loadTeam();
+      }
+    };
+    const handleFocusRefresh = () => { loadTeam(); };
+    window.addEventListener('storage', handleStorageUpdate);
+    window.addEventListener('focus', handleFocusRefresh);
+
+    let assignChannel: any = null;
+    if (supabase && currentBusinessId) {
+      assignChannel = supabase
+        .channel(`realtime-assignments-${currentBusinessId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'order_staff_assignments' }, () => {
+          loadTeam();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'platform_settings' }, () => {
+          loadTeam();
+        })
+        .subscribe();
+    }
+
+    return () => {
+      mounted = false;
+      window.removeEventListener('storage', handleStorageUpdate);
+      window.removeEventListener('focus', handleFocusRefresh);
+      if (assignChannel && supabase) supabase.removeChannel(assignChannel);
+    };
   }, [authReady, isAuthenticated, userRole, currentBusinessId]);
 
   // Keep staff assignment status fresh for the Master Tailor while the page is open (non-blocking, diff-checked)
@@ -1071,7 +1121,7 @@ export default function App() {
           return freshStaffPayments;
         });
       } catch { /* background refresh is non-blocking */ }
-    }, 60000);
+    }, 15000);
     return () => window.clearInterval(timer);
   }, [authReady, isAuthenticated, userRole, currentBusinessId]);
 
@@ -1215,13 +1265,20 @@ export default function App() {
         try {
           const ctx = supabase ? await getCurrentStaffContext() : null;
           const effStaffId = resolvedStaffId || ctx?.staffId;
-          const effBizId = resolvedBusinessId || ctx?.businessId;
+          const effBizId = resolvedBusinessId || ctx?.businessId || 'biz_habib_fabrics';
           if (effStaffId) setCurrentStaffId(effStaffId);
           if (effBizId) {
             setCurrentBusinessId(effBizId);
             setCustomers(loadCachedCustomers(effBizId));
             setOrders(loadCachedOrders(effBizId));
             setPayments(loadCachedPayments(effBizId));
+            try {
+              const rawAssign = localStorage.getItem(`darzzy_assignments_${effBizId}`);
+              if (rawAssign) {
+                const parsedAssign = JSON.parse(rawAssign);
+                if (Array.isArray(parsedAssign) && parsedAssign.length > 0) setAssignments(parsedAssign);
+              }
+            } catch {}
 
             if (supabase) {
               try {
@@ -1230,9 +1287,15 @@ export default function App() {
                   fetchStaff(effBizId),
                   fetchStaffAssignments(effBizId)
                 ]);
-                if (freshOrders.length > 0) setOrders(freshOrders);
+                if (freshOrders.length > 0) {
+                  setOrders(freshOrders);
+                  saveCachedOrders(effBizId, freshOrders);
+                }
                 if (freshStaff.length > 0) setStaff(freshStaff);
-                if (freshAssignments.length > 0) setAssignments(freshAssignments);
+                if (freshAssignments.length > 0) {
+                  setAssignments(freshAssignments);
+                  try { localStorage.setItem(`darzzy_assignments_${effBizId}`, JSON.stringify(freshAssignments)); } catch {}
+                }
               } catch (loadErr) {
                 console.warn('Staff login cloud data notice:', loadErr);
               }
@@ -1250,6 +1313,9 @@ export default function App() {
                   isPublicOnMarketplace: Boolean(biz.public_profile), rating: Number(biz.rating || 0), reviewCount: Number(biz.review_count || 0), isDemoAccount: false,
                   staffId: effStaffId,
                   currentStaffId: effStaffId,
+                  staffName: (customWorkshop as any)?.staffName || activeProfile.ownerName,
+                  roleType: (customWorkshop as any)?.roleType || 'tailor',
+                  businessId: effBizId,
                 };
                 setWorkshop(staffWorkshop); saveStoredWorkshop(staffWorkshop);
               }
@@ -1735,12 +1801,55 @@ export default function App() {
         });
       }
 
-      if (orderDetails.assignedStaffId && !isOffline) {
-        try {
-          const assignment = await createStaffAssignment(bizId, savedOrder.id, orderDetails.assignedStaffId, orderDetails.workType || 'Full Order');
-          setAssignments(prev => [assignment, ...prev]);
-        } catch (assignErr) {
-          console.warn('Staff assignment DB notice:', assignErr);
+      if (orderDetails.assignedStaffId) {
+        const assignedWorker = staff.find(s => s.id === orderDetails.assignedStaffId);
+        const workTypeToUse: StaffWorkType = orderDetails.workType || 'Full Order';
+        if (!isOffline && supabase) {
+          try {
+            const assignment = await createStaffAssignment(
+              bizId,
+              savedOrder.id,
+              orderDetails.assignedStaffId,
+              workTypeToUse,
+              assignedWorker?.name
+            );
+            setAssignments(prev => {
+              const next = [assignment, ...prev.filter(a => a.id !== assignment.id)];
+              try { localStorage.setItem(`darzzy_assignments_${bizId}`, JSON.stringify(next)); } catch {}
+              return next;
+            });
+          } catch (assignErr) {
+            console.warn('Staff assignment DB notice (saving locally):', assignErr);
+            const fallbackAssign: StaffAssignment = {
+              id: `assign_${Date.now()}`,
+              orderId: savedOrder.id,
+              staffId: orderDetails.assignedStaffId,
+              staffName: assignedWorker?.name || '',
+              workType: workTypeToUse,
+              status: 'Pending',
+              assignedAt: new Date().toISOString(),
+            };
+            setAssignments(prev => {
+              const next = [fallbackAssign, ...prev];
+              try { localStorage.setItem(`darzzy_assignments_${bizId}`, JSON.stringify(next)); } catch {}
+              return next;
+            });
+          }
+        } else {
+          const localAssign: StaffAssignment = {
+            id: `assign_${Date.now()}`,
+            orderId: savedOrder.id,
+            staffId: orderDetails.assignedStaffId,
+            staffName: assignedWorker?.name || '',
+            workType: workTypeToUse,
+            status: 'Pending',
+            assignedAt: new Date().toISOString(),
+          };
+          setAssignments(prev => {
+            const next = [localAssign, ...prev];
+            try { localStorage.setItem(`darzzy_assignments_${bizId}`, JSON.stringify(next)); } catch {}
+            return next;
+          });
         }
       }
 
@@ -2034,6 +2143,7 @@ export default function App() {
     // Always cache the staff account for instant credentials login & persistence
     saveStaffAccount({
       id: saved.id,
+      businessId: saved.businessId || bizId || (workshop as any)?.businessId || 'biz_habib_fabrics',
       name: saved.name,
       phone: saved.phone,
       email: withLogin.loginEmail ? withLogin.loginEmail.toLowerCase().trim() : (saved.loginEmail || `${saved.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'staff'}-${Date.now()}@darzzy.internal`),
@@ -2052,11 +2162,11 @@ export default function App() {
         await syncStaffToCloud(bizId, updatedStaff);
       } catch {}
     }
-    addToast(`${saved.name} added to Team`, 'success');
+    addToast(`${saved.name} added to Workers`, 'success');
   };
 
   const handleUpdateStaff = async (id: string, changes: Partial<StaffMember>) => {
-    let bizId = currentBusinessId;
+    let bizId = currentBusinessId || (workshop as any)?.businessId || 'biz_habib_fabrics';
     const existing = staff.find(s => s.id === id);
     let saved: StaffMember;
     if (bizId && supabase) {
@@ -2077,6 +2187,7 @@ export default function App() {
 
     saved = {
       ...saved,
+      businessId: saved.businessId || bizId,
       pin: updatedPin,
       roleType: updatedRoleType,
       directInventoryPos: updatedDirectPos,
@@ -2084,6 +2195,7 @@ export default function App() {
 
     saveStaffAccount({
       id: saved.id,
+      businessId: saved.businessId || bizId,
       name: saved.name,
       phone: saved.phone,
       email: saved.loginEmail || `${saved.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'staff'}-${Date.now()}@darzzy.internal`,
@@ -2102,12 +2214,12 @@ export default function App() {
         await syncStaffToCloud(bizId, updatedStaff);
       } catch {}
     }
-    addToast('Staff details updated', 'info');
+    addToast('Worker details updated', 'info');
   };
 
   const handleDeleteStaff = async (id: string) => {
     const target = staff.find(s => s.id === id);
-    let bizId = currentBusinessId;
+    let bizId = currentBusinessId || (workshop as any)?.businessId || 'biz_habib_fabrics';
     if (bizId && supabase) {
       try {
         await deleteStaff(bizId, id);
@@ -2127,29 +2239,118 @@ export default function App() {
         await syncStaffToCloud(bizId, filtered);
       } catch {}
     }
-    addToast('Staff member deleted', 'info');
+    addToast('Worker removed', 'info');
   };
-  const handleUpdateAssignment = async (id: string, changes: Partial<StaffAssignment>) => {
-    if (currentBusinessId && supabase) {
-      const saved = await updateStaffAssignment(currentBusinessId, id, changes);
-      setAssignments(prev => prev.map(a => a.id === id ? saved : a));
+  const handleAssignOrderToWorker = async (orderId: string, staffId: string, workType: StaffWorkType = 'Full Order') => {
+    const bizId = currentBusinessId || (workshop as any)?.businessId || 'biz_habib_fabrics';
+    const worker = staff.find(s => s.id === staffId);
+    if (!worker) throw new Error('Worker not found.');
+
+    const existingForOrder = assignments.find(a => a.orderId === orderId && a.status !== 'Handed Over');
+    if (existingForOrder && existingForOrder.staffId === staffId) return;
+
+    let created: StaffAssignment;
+    if (supabase && typeof navigator === 'undefined' || navigator.onLine !== false) {
+      try {
+        created = await createStaffAssignment(bizId, orderId, staffId, workType, worker.name);
+      } catch {
+        created = {
+          id: `assign_${Date.now()}`,
+          orderId,
+          staffId,
+          staffName: worker.name,
+          workType,
+          status: 'Pending',
+          assignedAt: new Date().toISOString(),
+        };
+      }
     } else {
-      setAssignments(prev => prev.map(a => a.id === id ? { ...a, ...changes } : a));
+      created = {
+        id: `assign_${Date.now()}`,
+        orderId,
+        staffId,
+        staffName: worker.name,
+        workType,
+        status: 'Pending',
+        assignedAt: new Date().toISOString(),
+      };
     }
+
+    setAssignments(prev => {
+      const next = [created, ...prev.filter(a => !(a.orderId === orderId && a.id === existingForOrder?.id))];
+      try { localStorage.setItem(`darzzy_assignments_${bizId}`, JSON.stringify(next)); } catch {}
+      if (supabase) { void syncAssignmentsToCloud(bizId, next); }
+      return next;
+    });
+    addToast(`Order assigned to ${worker.name}`, 'success');
+  };
+
+  const handleUpdateAssignment = async (id: string, changes: Partial<StaffAssignment>) => {
+    const bizId = currentBusinessId || (workshop as any)?.businessId || 'biz_habib_fabrics';
+    const existingAssign = assignments.find(a => a.id === id);
+
+    // Handle synthesized assignment fallback if ever triggered
+    if (id.startsWith('syn_') && !existingAssign) {
+      const orderId = id.replace('syn_', '');
+      const staffId = currentStaffId || '';
+      const worker = staff.find(s => s.id === staffId);
+      const created: StaffAssignment = {
+        id: `assign_${Date.now()}`,
+        orderId,
+        staffId,
+        staffName: worker?.name || (workshop as any)?.staffName || '',
+        workType: 'Full Order',
+        status: changes.status || 'Completed',
+        assignedAt: new Date().toISOString(),
+        completedAt: changes.completedAt,
+      };
+      setAssignments(prev => {
+        const next = [created, ...prev];
+        try { localStorage.setItem(`darzzy_assignments_${bizId}`, JSON.stringify(next)); } catch {}
+        if (supabase) { void syncAssignmentsToCloud(bizId, next); }
+        return next;
+      });
+      return;
+    }
+
+    if (bizId && supabase) {
+      try {
+        const saved = await updateStaffAssignment(bizId, id, changes);
+        setAssignments(prev => {
+          const next = prev.map(a => a.id === id ? { ...a, ...saved, ...changes } : a);
+          try { localStorage.setItem(`darzzy_assignments_${bizId}`, JSON.stringify(next)); } catch {}
+          return next;
+        });
+        return;
+      } catch (err) {
+        console.warn('handleUpdateAssignment DB notice (falling back to local):', err);
+      }
+    }
+
+    setAssignments(prev => {
+      const next = prev.map(a => a.id === id ? { ...a, ...changes } : a);
+      try { localStorage.setItem(`darzzy_assignments_${bizId}`, JSON.stringify(next)); } catch {}
+      return next;
+    });
   };
   const handleConfirmOrderComplete = async (orderId: string) => {
-    const bizId = currentBusinessId || 'biz-local-main';
+    const bizId = currentBusinessId || (workshop as any)?.businessId || 'biz_habib_fabrics';
     setOrders(prev => {
       const next = prev.map(o => o.id === orderId ? { ...o, status: 'Completed' as OrderStatus } : o);
       saveCachedOrders(bizId, next);
       return next;
     });
-    setAssignments(prev => prev.map(a => a.orderId === orderId ? { ...a, status: 'Completed', completedAt: new Date().toISOString() } : a));
+    setAssignments(prev => {
+      const next = prev.map(a => a.orderId === orderId ? { ...a, status: 'Completed' as const, completedAt: a.completedAt || new Date().toISOString() } : a);
+      try { localStorage.setItem(`darzzy_assignments_${bizId}`, JSON.stringify(next)); } catch {}
+      if (supabase) { void syncAssignmentsToCloud(bizId, next); }
+      return next;
+    });
     addToast('Order marked Completed');
-    if (currentBusinessId && supabase) {
+    if (bizId && supabase) {
       try {
-        await updateOrder(currentBusinessId, orderId, { status: 'Completed' });
-        await setAssignmentsCompletedForOrder(currentBusinessId, orderId, true);
+        await updateOrder(bizId, orderId, { status: 'Completed' });
+        await setAssignmentsCompletedForOrder(bizId, orderId, true);
       } catch (err) {
         console.warn('DB confirm order complete notice:', err);
       }
@@ -2840,6 +3041,7 @@ export default function App() {
           staff={staff}
           assignments={assignments}
           orders={orders}
+          customers={customers}
           currentStaffId={currentStaffId || ''}
           workshop={workshop}
           onUpdateAssignment={handleUpdateAssignment}
@@ -2918,6 +3120,9 @@ export default function App() {
               orders={orders}
               payments={payments}
               subscription={subscription}
+              staff={staff}
+              assignments={assignments}
+              onConfirmOrderComplete={handleConfirmOrderComplete}
               onOpenPaymentModal={() => { setPaymentOrderId(null); setIsPaymentModalOpen(true); }}
             />
           )}
@@ -3017,6 +3222,10 @@ export default function App() {
               orders={orders}
               customers={customers}
               workshop={workshop}
+              staff={staff}
+              assignments={assignments}
+              onConfirmOrderComplete={handleConfirmOrderComplete}
+              onAssignWorker={handleAssignOrderToWorker}
               onOpenNewOrder={handleOpenQuickOrder}
               onOpenPaymentModal={(orderId) => {
                 setPaymentOrderId(orderId || null);

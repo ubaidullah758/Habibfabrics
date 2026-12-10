@@ -2317,13 +2317,20 @@ export async function fetchStaffAssignments(businessId: string): Promise<import(
   return Array.from(resultsMap.values());
 }
 
-export async function createStaffAssignment(businessId: string, orderId: string, staffId: string, workType: import('../types').StaffWorkType = 'Full Order'): Promise<import('../types').StaffAssignment> {
+export async function createStaffAssignment(
+  businessId: string,
+  orderId: string,
+  staffId: string,
+  workType: import('../types').StaffWorkType = 'Full Order',
+  staffName?: string
+): Promise<import('../types').StaffAssignment> {
   const client = requireSupabase();
   const assignId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `assign_${Date.now()}`;
   let newAssignment: import('../types').StaffAssignment = {
     id: assignId,
     orderId,
     staffId,
+    staffName: staffName || '',
     workType,
     status: 'Pending',
     assignedAt: new Date().toISOString(),
@@ -2337,19 +2344,28 @@ export async function createStaffAssignment(businessId: string, orderId: string,
       .select('*')
       .maybeSingle();
     if (!error && data) {
-      newAssignment = assignmentFromRow(data);
+      newAssignment = {
+        ...assignmentFromRow(data),
+        staffName: staffName || assignmentFromRow(data).staffName || '',
+      };
     }
   } catch (err) {
     console.warn('createStaffAssignment table notice:', err);
   }
 
-  // 2. Guaranteed sync to cloud storage
+  // 2. Guaranteed sync to cloud storage + local cache
   try {
     const existing = await fetchAssignmentsFromCloud(businessId);
     const updated = [newAssignment, ...existing.filter(a => a.id !== newAssignment.id)];
     await syncAssignmentsToCloud(businessId, updated);
   } catch (syncErr) {
     console.warn('createStaffAssignment sync notice:', syncErr);
+    try {
+      const raw = localStorage.getItem(`darzzy_assignments_${businessId}`);
+      const list = raw ? JSON.parse(raw) : [];
+      const updated = [newAssignment, ...(Array.isArray(list) ? list.filter((a: any) => a?.id !== newAssignment.id) : [])];
+      localStorage.setItem(`darzzy_assignments_${businessId}`, JSON.stringify(updated));
+    } catch {}
   }
 
   return newAssignment;
@@ -2371,16 +2387,26 @@ export async function updateStaffAssignment(businessId: string, assignmentId: st
     console.warn('updateStaffAssignment table notice:', err);
   }
 
-  // 2. Cloud storage sync
+  // 2. Cloud storage sync (preserving existing orderId / staffId / staffName)
   let updatedAssignment: import('../types').StaffAssignment = { id: assignmentId, orderId: '', staffId: '', workType: 'Full Order', status: 'Pending', assignedAt: new Date().toISOString(), ...changes } as any;
   try {
     const existing = await fetchAssignmentsFromCloud(businessId);
     const found = existing.find(a => a.id === assignmentId);
     updatedAssignment = { ...(found || {}), ...changes, id: assignmentId } as import('../types').StaffAssignment;
-    const updatedList = existing.map(a => a.id === assignmentId ? updatedAssignment : a);
+    const updatedList = found
+      ? existing.map(a => a.id === assignmentId ? updatedAssignment : a)
+      : [updatedAssignment, ...existing];
     await syncAssignmentsToCloud(businessId, updatedList);
   } catch (syncErr) {
     console.warn('updateStaffAssignment sync notice:', syncErr);
+    try {
+      const raw = localStorage.getItem(`darzzy_assignments_${businessId}`);
+      const list = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(list)) {
+        const updatedList = list.map((a: any) => a?.id === assignmentId ? { ...a, ...changes } : a);
+        localStorage.setItem(`darzzy_assignments_${businessId}`, JSON.stringify(updatedList));
+      }
+    } catch {}
   }
 
   return updatedAssignment;

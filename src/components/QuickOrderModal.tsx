@@ -842,48 +842,102 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
             </div>
           </div>
 
-          {/* Staff Work Assignment */}
-          {staff && staff.length > 0 && (
-            <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2.5">
-              <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-[#0B1F3A]" />
-                <span className="text-xs font-bold text-slate-900">
-                  {tr('Work Assignment (Karigar / Staff)', 'کاریگر کو کام تفویض کریں', 'Karigar Ko Kaam Dein')}
-                </span>
-              </div>
-              <div className="grid sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    {tr('Assign To Karigar', 'کاریگر منتخب کریں', 'Karigar Muntakhib Karein')}
-                  </label>
-                  <select 
-                    value={assignedStaffId} 
-                    onChange={e => setAssignedStaffId(e.target.value)} 
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs"
-                  >
-                    <option value="none">{tr('None — I will do it myself', 'کوئی نہیں — میں خود سلائی کروں گا', 'Koi nahi — khud silai karunga')}</option>
-                    {staff.filter(s => s.active && s.roleType !== 'cashier' && s.roleType !== 'inventory_staff' && !['POS Cashier', 'Inventory Staff', 'Manager', 'Store Manager'].includes(s.role)).map(s => (
-                      <option key={s.id} value={s.id}>{s.name} · {s.role}</option>
-                    ))}
-                  </select>
+          {/* Worker / Staff Assignment (Always visible so Worker names show while taking an order) */}
+          {(() => {
+            const activeWorkers = (staff || []).filter(
+              (s) => s.active && s.roleType !== 'cashier' && s.roleType !== 'inventory_staff' && !['POS Cashier', 'Inventory Staff'].includes(s.role)
+            );
+            return (
+              <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Users className="w-4 h-4 text-[#0B1F3A]" />
+                    <span className="text-xs font-bold text-slate-900">
+                      {tr('Assign Worker', 'ورکر کو آرڈر تفویض کریں', 'Worker Ko Order Dein')}
+                    </span>
+                  </div>
+                  {activeWorkers.length > 0 && (
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                      {activeWorkers.length} {tr('Workers', 'ورکرز', 'Workers')}
+                    </span>
+                  )}
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    {tr('Work Type', 'کام کی نوعیت', 'Kaam Ki Qisam')}
-                  </label>
-                  <select 
-                    value={workType} 
-                    onChange={e => setWorkType(e.target.value as StaffWorkType)} 
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs"
-                  >
-                    {(['Full Order', 'Cutting', 'Stitching', 'Finishing', 'Pressing', 'Embroidery', 'Alteration'] as StaffWorkType[]).map((wt) => (
-                      <option key={wt} value={wt}>{getWorkTypeLabel(wt)}</option>
-                    ))}
-                  </select>
-                </div>
+
+                {activeWorkers.length > 0 ? (
+                  <>
+                    {/* Quick 1-Tap Worker Name Buttons */}
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setAssignedStaffId('none')}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                          assignedStaffId === 'none'
+                            ? 'bg-[#0B1F3A] text-white border-[#0B1F3A] shadow-2xs'
+                            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        {tr('Self (Owner)', 'خود (مالک)', 'Khud (Owner)')}
+                      </button>
+                      {activeWorkers.map((w) => {
+                        const selected = assignedStaffId === w.id;
+                        return (
+                          <button
+                            key={w.id}
+                            type="button"
+                            onClick={() => setAssignedStaffId(w.id)}
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
+                              selected
+                                ? 'bg-[#075B3A] text-white border-[#075B3A] shadow-2xs'
+                                : 'bg-white text-[#0B1F3A] border-slate-200 hover:border-[#0B1F3A]/40'
+                            }`}
+                          >
+                            <span>👷 {w.name}</span>
+                            {w.role && <span className={`text-[10px] ${selected ? 'text-emerald-100' : 'text-slate-400'}`}>({w.role})</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          {tr('Selected Worker', 'منتخب ورکر', 'Muntakhib Worker')}
+                        </label>
+                        <select 
+                          value={assignedStaffId} 
+                          onChange={e => setAssignedStaffId(e.target.value)} 
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-[#0B1F3A]"
+                        >
+                          <option value="none">{tr('None — I will do it myself', 'کوئی نہیں — میں خود سلائی کروں گا', 'Koi nahi — khud silai karunga')}</option>
+                          {activeWorkers.map(s => (
+                            <option key={s.id} value={s.id}>{s.name} · {s.role}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          {tr('Work Type', 'کام کی نوعیت', 'Kaam Ki Qisam')}
+                        </label>
+                        <select 
+                          value={workType} 
+                          onChange={e => setWorkType(e.target.value as StaffWorkType)} 
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold"
+                        >
+                          {(['Full Order', 'Cutting', 'Stitching', 'Finishing', 'Pressing', 'Embroidery', 'Alteration'] as StaffWorkType[]).map((wt) => (
+                            <option key={wt} value={wt}>{getWorkTypeLabel(wt)}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-[11px] text-slate-500">
+                    {tr('No workers added yet. Add workers with mobile & PIN in Settings → Workers.', 'ابھی کوئی ورکر شامل نہیں۔ سیٹنگز ← ورکرز میں موبائل اور پن سے ورکر شامل کریں۔', 'Abhi koi worker add nahi. Settings -> Workers men mobile aur PIN se worker banayein.')}
+                  </p>
+                )}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* Notes & Special Instructions */}
           <div>

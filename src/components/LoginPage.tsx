@@ -21,11 +21,10 @@ import {
   Globe,
   Scissors
 } from 'lucide-react';
-import { DEFAULT_WORKSHOP, loadStoredAccounts, saveUserAccount, getStoredTailorPin, setStoredTailorPin, getSuperAdminPin, getSuperAdminPassword, isBusinessDeleted, markBusinessDeleted, unmarkBusinessDeleted, syncDeletedBlacklistFromCloud } from '../data/workshopProfile';
+import { DEFAULT_WORKSHOP, loadStoredAccounts, saveUserAccount, getStoredTailorPin, setStoredTailorPin, getSuperAdminPin, isBusinessDeleted } from '../data/workshopProfile';
 import { WorkshopProfile } from '../types';
-import { PAKISTAN_PROVINCES } from '../data/pakistanLocations';
 import { getCleanDigits, getPakistaniCoreNumber } from '../utils/pakistanPhone';
-import { findStaffByCredentials, loadStaffAccounts } from '../utils/inventoryCache';
+import { loadStaffAccounts } from '../utils/inventoryCache';
 import { syncTailorPinToCloud, fetchTailorPinFromCloud } from '../lib/darzzyDb';
 
 interface LoginPageProps {
@@ -42,29 +41,26 @@ interface LoginPageProps {
 }
 
 type AuthScreen = 
-  | 'phone_entry'           // Screen 1: Enter mobile number
-  | 'login_pin'             // Returning user: Enter 6-digit PIN
+  | 'phone_entry'           // Screen 1: Enter mobile number (Owner or Worker)
+  | 'login_pin'             // Returning user / Worker: Enter 4-6 digit PIN
   | 'super_admin_password'  // Super Admin 2-Step: Enter Secret Password
-  | 'signup_step1'          // New user: Owner Name + Optional Email
-  | 'signup_step2'          // New user: Shop Name + Province, City & Address
-  | 'signup_step3'          // New user: Set 6-Digit PIN
-  | 'signup_success';       // Account Created Success Screen
+  | 'backend_login';        // Supabase backend Email + Password login
 
 export const LoginPage: React.FC<LoginPageProps> = ({ 
   onLogin, 
-  onBackToLanding, 
-  onDemoClick 
+  onBackToLanding: _onBackToLanding, 
+  onDemoClick: _onDemoClick 
 }) => {
   const [screen, setScreen] = useState<AuthScreen>('phone_entry');
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
 
-  // Primary identifier: Mobile Number (supports Pakistani & International)
+  // Primary identifier: Mobile Number (Owner or Worker)
   const [mobileNumber, setMobileNumber] = useState('');
   const [matchedAccount, setMatchedAccount] = useState<any | null>(null);
 
-  // Sign In PIN
+  // Sign In PIN (supports 4 to 6 digits)
   const [loginPin, setLoginPin] = useState(['', '', '', '', '', '']);
   const [showLoginPin, setShowLoginPin] = useState(false);
   const loginPinRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -73,53 +69,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [superAdminPassword, setSuperAdminPassword] = useState('');
   const [showSuperAdminPassword, setShowSuperAdminPassword] = useState(false);
 
-  // Sign Up Data
-  const [ownerName, setOwnerName] = useState('');
-  const [email, setEmail] = useState('');
-  const [shopName, setShopName] = useState('');
-  
-  // Province selection & custom province support
-  const [selectedProvinceId, setSelectedProvinceId] = useState('punjab');
-  const [isCustomProvince, setIsCustomProvince] = useState(false);
-  const [customProvinceText, setCustomProvinceText] = useState('');
-
-  // City selection & custom city support
-  const [selectedCity, setSelectedCity] = useState('Lahore');
-  const [isCustomCity, setIsCustomCity] = useState(false);
-  const [customCitySearch, setCustomCitySearch] = useState('');
-  const [isCityDropdownOpen, setIsCityDropdownOpen] = useState(false);
-  const [address, setAddress] = useState('');
-  const [genderCategory, setGenderCategory] = useState<'Male' | 'Female' | 'Both'>('Male');
-
-  // Sign Up PIN
-  const [signupPin, setSignupPin] = useState(['', '', '', '', '', '']);
-  const [showSignupPin, setShowSignupPin] = useState(false);
-  const signupPinRefs = useRef<(HTMLInputElement | null)[]>([]);
-
-  // Created Account Profile for Success Screen
-  const [createdProfile, setCreatedProfile] = useState<WorkshopProfile | null>(null);
+  // Supabase Backend Login (Email + Password)
+  const [backendEmail, setBackendEmail] = useState('');
+  const [backendPassword, setBackendPassword] = useState('');
+  const [showBackendPassword, setShowBackendPassword] = useState(false);
 
   // Support / Forgot PIN Modal
   const [showSupportModal, setShowSupportModal] = useState(false);
 
-  // Province helper
-  const currentProvince = PAKISTAN_PROVINCES.find((p) => p.id === selectedProvinceId) || PAKISTAN_PROVINCES[0];
-  const filteredCities = currentProvince?.cities
-    ? currentProvince.cities.filter((c) => 
-        c.nameEn.toLowerCase().includes(customCitySearch.toLowerCase())
-      )
-    : [];
-
-  useEffect(() => {
-    if (!isCustomProvince && currentProvince && currentProvince.cities.length > 0) {
-      setSelectedCity(currentProvince.cities[0].nameEn);
-      setCustomCitySearch('');
-    }
-  }, [selectedProvinceId, isCustomProvince]);
-
-  // Clean phone input allowing international (+, spaces, digits)
+  // Clean phone input allowing international (+, spaces, digits) or email paste
   const handlePhoneInputChange = (val: string) => {
-    // Keep plus at beginning if present, allow numbers and spaces
+    if (val.includes('@')) {
+      setBackendEmail(val.trim());
+      setErrorMessage('');
+      setInfoMessage('');
+      setScreen('backend_login');
+      return;
+    }
     let formatted = val.replace(/[^\d+ ]/g, '');
     if (formatted.indexOf('+') > 0) {
       formatted = formatted.replace(/\+/g, '');
@@ -217,8 +183,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         return;
       }
 
-      // 1.1 Check Local Staff Accounts
-      const staffAccounts = loadStaffAccounts(DEFAULT_WORKSHOP.email);
+      // 1.1 Check Local Staff / Worker Accounts (across all cached workshop workers)
+      const staffAccounts = loadStaffAccounts();
       const localStaffMatch = staffAccounts.find((s) => {
         const sPhone = s.phone || '';
         const sDigits = getCleanDigits(sPhone);
@@ -231,36 +197,38 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
       if (localStaffMatch) {
         const staffPin = localStaffMatch.pin || '1234';
+        const isTailorWorker = !localStaffMatch.roleType || localStaffMatch.roleType === 'tailor' || localStaffMatch.roleType === 'staff';
+        const resolvedDirectPos = !isTailorWorker && localStaffMatch.directInventoryPos === true;
+        const resolvedBizId = localStaffMatch.businessId || DEFAULT_WORKSHOP.businessId || 'biz_habib_fabrics';
         const foundAcc = {
           id: localStaffMatch.id,
           email: localStaffMatch.email || `${cleanDigits}@darzzy.app`,
           pin: staffPin,
           password: staffPin,
           role: 'staff' as const,
-          roleType: localStaffMatch.roleType || 'tailor',
+          roleType: isTailorWorker ? 'tailor' : localStaffMatch.roleType,
           isStaff: true,
           profile: {
             ...DEFAULT_WORKSHOP,
-            shopName: 'Tailoring Workshop',
+            shopName: DEFAULT_WORKSHOP.shopName || 'HABIB FABRICS & TAILORING SHOP',
             ownerName: localStaffMatch.name,
             mobile: localStaffMatch.phone || mobileNumber,
             phone: localStaffMatch.phone || mobileNumber,
             whatsapp: localStaffMatch.phone || mobileNumber,
             email: localStaffMatch.email || `${cleanDigits}@darzzy.app`,
-            businessId: (localStaffMatch as any).businessId || 'biz-main',
+            businessId: resolvedBizId,
             staffId: localStaffMatch.id,
+            currentStaffId: localStaffMatch.id,
             staffName: localStaffMatch.name,
-            staffRole: localStaffMatch.role,
-            roleType: localStaffMatch.roleType || 'tailor',
-            directInventoryPos: localStaffMatch.directInventoryPos !== false,
-            branchId: localStaffMatch.branchId,
-            branchName: localStaffMatch.branchName,
+            staffRole: localStaffMatch.role || 'Worker',
+            roleType: isTailorWorker ? 'tailor' : localStaffMatch.roleType,
+            directInventoryPos: resolvedDirectPos,
             pin: staffPin,
           },
         };
 
         setMatchedAccount(foundAcc);
-        setInfoMessage(`Welcome back, ${localStaffMatch.name}! Enter your PIN to login.`);
+        setInfoMessage(`Welcome back, ${localStaffMatch.name}! Enter your Worker PIN to login.`);
         setScreen('login_pin');
         setLoginPin(['', '', '', '', '', '']);
         setIsLoading(false);
@@ -274,7 +242,56 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           let bMatch: any = null;
           let savedCloudPin = '';
 
-          // Strategy 0: Check Cloud Staff Settings & staff_members table
+          // Helper to match & build Worker account from cloud staff record
+          const buildCloudStaffAccount = async (cloudMatch: any, bizKeyFallback?: string) => {
+            if (cloudMatch.active === false) {
+              throw new Error('This worker account is inactive. Contact the Shop Owner.');
+            }
+            const staffPin = cloudMatch.pin || '1234';
+            const isTailorWorker = !cloudMatch.roleType || cloudMatch.roleType === 'tailor' || cloudMatch.roleType === 'staff';
+            const resolvedDirectPos = !isTailorWorker && cloudMatch.directInventoryPos === true;
+            const resolvedBizId = cloudMatch.businessId || cloudMatch.business_id || bizKeyFallback || DEFAULT_WORKSHOP.businessId || 'biz_habib_fabrics';
+
+            let parentShop = DEFAULT_WORKSHOP.shopName || 'HABIB FABRICS & TAILORING SHOP';
+            try {
+              const { data: bRow } = await supabase!.from('businesses').select('shop_name').eq('id', resolvedBizId).maybeSingle();
+              if (bRow?.shop_name) parentShop = bRow.shop_name;
+            } catch {}
+
+            return {
+              staffAcc: {
+                id: cloudMatch.id,
+                email: cloudMatch.loginEmail || cloudMatch.login_email || `${cleanDigits}@darzzy.app`,
+                pin: staffPin,
+                password: staffPin,
+                role: 'staff' as const,
+                roleType: isTailorWorker ? 'tailor' : cloudMatch.roleType,
+                isStaff: true,
+                profile: {
+                  ...DEFAULT_WORKSHOP,
+                  shopName: parentShop,
+                  ownerName: cloudMatch.name,
+                  mobile: cloudMatch.phone || mobileNumber,
+                  phone: cloudMatch.phone || mobileNumber,
+                  whatsapp: cloudMatch.phone || mobileNumber,
+                  email: cloudMatch.loginEmail || cloudMatch.login_email || `${cleanDigits}@darzzy.app`,
+                  businessId: resolvedBizId,
+                  staffId: cloudMatch.id,
+                  currentStaffId: cloudMatch.id,
+                  staffName: cloudMatch.name,
+                  staffRole: cloudMatch.role || 'Worker',
+                  roleType: isTailorWorker ? 'tailor' : cloudMatch.roleType,
+                  directInventoryPos: resolvedDirectPos,
+                  branchId: cloudMatch.branchId,
+                  branchName: cloudMatch.branchName,
+                  pin: staffPin,
+                },
+              },
+              parentShop,
+            };
+          };
+
+          // Strategy 0A: Check Cloud Staff Settings (platform_settings staff_*)
           try {
             const { data: staffSettingRows } = await supabase
               .from('platform_settings')
@@ -302,44 +319,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
                 if (cloudMatch) {
                   const bizKey = sRow.key.replace('staff_', '');
-                  const staffPin = cloudMatch.pin || '1234';
-
-                  let parentShop = 'Tailoring Workshop';
-                  try {
-                    const { data: bRow } = await supabase.from('businesses').select('shop_name').eq('id', cloudMatch.businessId || bizKey).maybeSingle();
-                    if (bRow?.shop_name) parentShop = bRow.shop_name;
-                  } catch {}
-
-                  const staffAcc = {
-                    id: cloudMatch.id,
-                    email: cloudMatch.loginEmail || `${cleanDigits}@darzzy.app`,
-                    pin: staffPin,
-                    password: staffPin,
-                    role: 'staff' as const,
-                    roleType: cloudMatch.roleType || 'tailor',
-                    isStaff: true,
-                    profile: {
-                      ...DEFAULT_WORKSHOP,
-                      shopName: parentShop,
-                      ownerName: cloudMatch.name,
-                      mobile: cloudMatch.phone || mobileNumber,
-                      phone: cloudMatch.phone || mobileNumber,
-                      whatsapp: cloudMatch.phone || mobileNumber,
-                      email: cloudMatch.loginEmail || `${cleanDigits}@darzzy.app`,
-                      businessId: cloudMatch.businessId || bizKey,
-                      staffId: cloudMatch.id,
-                      staffName: cloudMatch.name,
-                      staffRole: cloudMatch.role,
-                      roleType: cloudMatch.roleType || 'tailor',
-                      directInventoryPos: cloudMatch.directInventoryPos !== false,
-                      branchId: cloudMatch.branchId,
-                      branchName: cloudMatch.branchName,
-                      pin: staffPin,
-                    },
-                  };
-
+                  const { staffAcc, parentShop } = await buildCloudStaffAccount(cloudMatch, bizKey);
                   setMatchedAccount(staffAcc);
-                  setInfoMessage(`Welcome back, ${cloudMatch.name}! Enter your PIN to login to ${parentShop}.`);
+                  setInfoMessage(`Welcome back, ${cloudMatch.name}! Enter your Worker PIN to login to ${parentShop}.`);
                   setScreen('login_pin');
                   setLoginPin(['', '', '', '', '', '']);
                   setIsLoading(false);
@@ -348,8 +330,39 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 }
               }
             }
-          } catch (staffErr) {
+          } catch (staffErr: any) {
+            if (staffErr?.message?.includes('inactive')) throw staffErr;
             console.warn('Cloud staff check notice:', staffErr);
+          }
+
+          // Strategy 0B: Check staff_members table directly
+          try {
+            const staffPhoneFilter = coreDigits
+              ? `phone.ilike.%${coreDigits}%,phone.eq.${cleanDigits}`
+              : `phone.eq.${cleanDigits}`;
+            const { data: directStaffRows } = await supabase
+              .from('staff_members')
+              .select('*')
+              .or(staffPhoneFilter)
+              .limit(5);
+
+            if (Array.isArray(directStaffRows) && directStaffRows.length > 0) {
+              const row = directStaffRows[0];
+              const { staffAcc, parentShop } = await buildCloudStaffAccount({
+                ...row,
+                loginEmail: row.login_email,
+                businessId: row.business_id,
+              });
+              setMatchedAccount(staffAcc);
+              setInfoMessage(`Welcome back, ${row.name}! Enter your Worker PIN to login to ${parentShop}.`);
+              setScreen('login_pin');
+              setLoginPin(['', '', '', '', '', '']);
+              setIsLoading(false);
+              setTimeout(() => loginPinRefs.current[0]?.focus(), 100);
+              return;
+            }
+          } catch (directStaffErr: any) {
+            if (directStaffErr?.message?.includes('inactive')) throw directStaffErr;
           }
 
           // Strategy 1: Check business_applications (Guaranteed Cloud Persistent, Public, Bypasses RLS & Cookie Clears)
@@ -544,9 +557,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         }
       }
 
-      // 3. New User -> Proceed to Step 1
+      // 3. Self-Signup is disabled — only Supabase backend users or Owner-created Workers can log in
       setMatchedAccount(null);
-      setScreen('signup_step1');
+      setErrorMessage('Account not found for this mobile number. Public sign-up is closed — create new users from the Supabase backend (or use Email Login), or add Workers inside Shop Settings.');
     } catch (err: any) {
       setErrorMessage(err.message || 'Unable to verify mobile number.');
     } finally {
@@ -576,16 +589,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       // 0. Staff Member Login Verification
       if (matchedAccount?.role === 'staff' || (matchedAccount as any)?.isStaff) {
         const staffValidPin = String(matchedAccount.pin || (matchedAccount.profile as any)?.pin || '1234').trim();
-        const inputPin = fullPin;
+        const inputPin = fullPin.trim();
 
-        const isStaffMatch = (
-          inputPin === staffValidPin ||
-          (inputPin.length >= 4 && inputPin.slice(0, staffValidPin.length) === staffValidPin) ||
-          (staffValidPin.length >= 4 && staffValidPin.slice(0, inputPin.length) === inputPin)
-        );
+        const isStaffMatch = inputPin === staffValidPin;
 
         if (!isStaffMatch) {
-          throw new Error('Incorrect Security PIN for Staff Member.');
+          throw new Error('Incorrect Security PIN for Worker.');
         }
 
         const staffIdToUse = matchedAccount.id || (matchedAccount.profile as any)?.staffId || (matchedAccount.profile as any)?.currentStaffId || (matchedAccount as any)?.staffId;
@@ -955,352 +964,140 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   };
 
   // ==========================================================
-  // 3. NEW USER: COMPLETE 3-STEP SIGNUP WITH PIN
+  // 3. SUPABASE BACKEND USER LOGIN (EMAIL + PASSWORD)
   // ==========================================================
-  const handleCompleteSignUp = async (e: React.FormEvent) => {
+  const handleBackendEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+    setInfoMessage('');
 
-    const cleanDigits = getCleanDigits(mobileNumber);
-    const coreDigits = getPakistaniCoreNumber(mobileNumber);
-
-    // Guard: Re-verify that mobile number is not already used
-    const stored = loadStoredAccounts();
-    const existing = stored.find((acc) => {
-      const accPhone = acc.profile?.mobile || '';
-      const accDigits = getCleanDigits(accPhone);
-      const accCore = getPakistaniCoreNumber(accPhone);
-      return (
-        (accDigits && accDigits === cleanDigits) || 
-        (accCore && coreDigits && accCore === coreDigits)
-      );
-    });
-
-    if (existing) {
-      setErrorMessage('An account with this mobile number already exists. Please login using your PIN.');
-      setMatchedAccount(existing);
-      setScreen('login_pin');
+    const cleanEmail = backendEmail.trim().toLowerCase();
+    const pwd = backendPassword.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setErrorMessage('Please enter a valid Supabase user email address.');
       return;
     }
-
-    const fullPin = signupPin.join('');
-    if (fullPin.length !== 6) {
-      setErrorMessage('Please enter all 6 digits for your new PIN.');
+    if (!pwd) {
+      setErrorMessage('Please enter your password.');
+      return;
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      setErrorMessage('Supabase backend is not configured.');
       return;
     }
 
     setIsLoading(true);
-
     try {
-      const finalProvince = isCustomProvince ? (customProvinceText.trim() || 'Custom Region') : currentProvince.nameEn;
-      const finalCity = customCitySearch.trim() || selectedCity || 'General';
-      const finalAddress = address.trim() || `${shopName.trim()}, ${finalCity}, ${finalProvince}`;
-      
-      // Email is 100% optional; if blank, synthesized phone identity is created for database
-      const userEmail = email.trim() ? email.trim().toLowerCase() : `${cleanDigits}@darzzy.com`;
-      const cloudPassword = `dz${fullPin}00`;
-      const normalizedPhone = coreDigits ? `0${coreDigits}` : cleanDigits;
+      const { data: authRes, error: authErr } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password: pwd,
+      });
 
-      const newProfile: WorkshopProfile = {
+      if (authErr || !authRes?.user) {
+        throw new Error(authErr?.message || 'Invalid email or password.');
+      }
+
+      const authUser = authRes.user;
+      const meta = (authUser.user_metadata || {}) as Record<string, any>;
+
+      const [profRes, bizRes, staffRes] = await Promise.all([
+        supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle(),
+        supabase.from('businesses').select('*').eq('owner_id', authUser.id).maybeSingle(),
+        supabase.from('staff_members').select('*').or(`auth_user_id.eq.${authUser.id},login_email.eq.${cleanEmail}`).limit(1).maybeSingle(),
+      ]);
+
+      const prof = profRes.data;
+      const biz = bizRes.data;
+      const staffRow = staffRes.data;
+
+      if (prof?.account_status === 'blocked' || prof?.account_status === 'suspended') {
+        await supabase.auth.signOut();
+        throw new Error('This account has been suspended. Please contact administrator.');
+      }
+
+      // If staff member created in Supabase backend
+      if (prof?.role === 'staff' || staffRow) {
+        if (staffRow && staffRow.active === false) {
+          await supabase.auth.signOut();
+          throw new Error('This worker account is inactive.');
+        }
+        const staffBizId = staffRow?.business_id || meta.business_id || DEFAULT_WORKSHOP.businessId || 'biz_habib_fabrics';
+        const { data: parentBiz } = await supabase.from('businesses').select('*').eq('id', staffBizId).maybeSingle();
+        const staffIdToUse = staffRow?.id || meta.staff_id || authUser.id;
+        const staffNameToUse = staffRow?.name || prof?.display_name || meta.display_name || cleanEmail.split('@')[0];
+        const staffRoleType = staffRow?.role === 'POS Cashier' ? 'cashier' : staffRow?.role === 'Manager' ? 'manager' : 'tailor';
+
+        const staffProfile: WorkshopProfile = {
+          ...DEFAULT_WORKSHOP,
+          shopName: parentBiz?.shop_name || DEFAULT_WORKSHOP.shopName,
+          ownerName: staffNameToUse,
+          mobile: staffRow?.phone || prof?.phone || '',
+          phone: staffRow?.phone || prof?.phone || '',
+          email: cleanEmail,
+          businessId: staffBizId,
+          staffId: staffIdToUse,
+          currentStaffId: staffIdToUse,
+          staffName: staffNameToUse,
+          staffRole: staffRow?.role || 'Worker',
+          roleType: staffRoleType,
+        };
+
+        setIsLoading(false);
+        onLogin({
+          email: cleanEmail,
+          rememberMe: true,
+          customWorkshop: staffProfile,
+          role: 'staff',
+          businessId: staffBizId,
+        });
+        return;
+      }
+
+      // Business owner created in Supabase backend
+      const resolvedBizId = biz?.id || meta.business_id || `biz_${authUser.id}`;
+      const ownerName = biz?.owner_name || prof?.display_name || meta.owner_name || meta.display_name || cleanEmail.split('@')[0] || 'Master Tailor';
+      const ownerPhone = biz?.phone || prof?.phone || meta.phone || '';
+      const shopTitle = biz?.shop_name || meta.shop_name || DEFAULT_WORKSHOP.shopName;
+      const pinValue = String(meta.pin || (prof as any)?.pin || (biz as any)?.pin || '').trim();
+
+      const ownerProfile: WorkshopProfile = {
         ...DEFAULT_WORKSHOP,
-        shopName: shopName.trim() || 'My Tailor Shop',
-        ownerName: ownerName.trim() || 'Master Tailor',
-        mobile: normalizedPhone,
-        phone: normalizedPhone,
-        whatsapp: normalizedPhone,
-        email: userEmail,
-        city: finalCity,
-        address: finalAddress,
+        shopName: shopTitle,
+        ownerName,
+        mobile: ownerPhone || DEFAULT_WORKSHOP.mobile,
+        phone: biz?.phone || ownerPhone || DEFAULT_WORKSHOP.phone,
+        whatsapp: biz?.whatsapp || ownerPhone || DEFAULT_WORKSHOP.whatsapp,
+        email: cleanEmail,
+        city: biz?.city || meta.city || DEFAULT_WORKSHOP.city,
+        address: biz?.shop_address || meta.address || DEFAULT_WORKSHOP.address,
+        businessId: resolvedBizId,
+        pin: pinValue || undefined,
         isDemoAccount: false,
       };
 
-      let ownerId: string = crypto.randomUUID();
-      let bizId: string = crypto.randomUUID();
-
-      // 1. Direct Supabase Cloud Provisioning (Profiles + Businesses + Settings + Subscriptions)
-      if (isSupabaseConfigured && supabase) {
-        // Attempt auth signUp
-        try {
-          const authSignUpRes = await supabase.auth.signUp({
-            email: userEmail,
-            password: cloudPassword,
-            options: {
-              data: {
-                display_name: newProfile.ownerName,
-                phone: normalizedPhone,
-                role: 'business_owner',
-              }
-            }
-          });
-          if (authSignUpRes.data?.user?.id) {
-            ownerId = authSignUpRes.data.user.id;
-          }
-        } catch {}
-
-        // If user already exists in auth, attempt sign-in to get active user ID
-        try {
-          const authSignInRes = await supabase.auth.signInWithPassword({
-            email: userEmail,
-            password: cloudPassword,
-          });
-          if (authSignInRes.data?.user?.id) {
-            ownerId = authSignInRes.data.user.id;
-          }
-        } catch {}
-
-        // Insert / update into profiles table
-        try {
-          await supabase.from('profiles').upsert({
-            id: ownerId,
-            display_name: newProfile.ownerName,
-            phone: normalizedPhone,
-            role: 'business_owner',
-            account_status: 'active',
-            pin: fullPin,
-          }, { onConflict: 'id' });
-        } catch (profErr) {
-          console.warn('Profiles upsert note:', profErr);
-        }
-
-        // Check if business already exists in business_applications or businesses (prevent duplicate orphaned business IDs)
-        try {
-          // Check business_applications first
-          const { data: appMatch } = await supabase
-            .from('business_applications')
-            .select('*')
-            .or(`phone.eq.${normalizedPhone},phone.eq.${cleanDigits},phone.eq.${coreDigits}`)
-            .limit(1)
-            .maybeSingle();
-
-          if (appMatch) {
-            let appMeta: any = {};
-            if (appMatch.admin_notes) {
-              try { appMeta = JSON.parse(appMatch.admin_notes); } catch {}
-            }
-            if (appMeta.businessId) {
-              bizId = appMeta.businessId;
-            } else if (appMatch.id) {
-              bizId = appMatch.id;
-            }
-          }
-
-          const { data: existingB } = await supabase
-            .from('businesses')
-            .select('id')
-            .or(`owner_id.eq.${ownerId},phone.eq.${normalizedPhone},phone.eq.${cleanDigits}`)
-            .limit(1)
-            .maybeSingle();
-
-          if (existingB?.id) {
-            bizId = existingB.id;
-            await supabase.from('businesses').update({
-              shop_name: newProfile.shopName,
-              owner_name: newProfile.ownerName,
-              phone: normalizedPhone,
-              email: userEmail,
-              city: newProfile.city,
-              shop_address: newProfile.address,
-              account_status: 'active',
-              public_profile: true,
-              pin: fullPin,
-            }).eq('id', bizId);
-          } else {
-            const { data: bData } = await supabase.from('businesses').insert({
-              id: bizId,
-              owner_id: ownerId,
-              shop_name: newProfile.shopName,
-              owner_name: newProfile.ownerName,
-              phone: normalizedPhone,
-              email: userEmail,
-              city: newProfile.city,
-              shop_address: newProfile.address,
-              account_status: 'active',
-              public_profile: true,
-              pin: fullPin,
-            }).select('id').maybeSingle();
-            if (bData?.id) bizId = bData.id;
-          }
-        } catch (bizErr) {
-          console.warn('Businesses insert note:', bizErr);
-        }
-
-        // Persist to business_applications for 100% guaranteed cloud recovery across cookie clears
-        try {
-          const appMeta = {
-            pin: fullPin,
-            businessId: bizId,
-            ownerId: ownerId,
-            shopName: newProfile.shopName,
-            ownerName: newProfile.ownerName,
-            email: userEmail,
-            phone: normalizedPhone
-          };
-
-          const { data: existingApp } = await supabase
-            .from('business_applications')
-            .select('id')
-            .or(`phone.eq.${normalizedPhone},phone.eq.${cleanDigits},phone.eq.${coreDigits}`)
-            .limit(1)
-            .maybeSingle();
-
-          if (existingApp?.id) {
-            await supabase.from('business_applications').update({
-              shop_name: newProfile.shopName,
-              owner_name: newProfile.ownerName,
-              phone: normalizedPhone,
-              email: userEmail,
-              city: newProfile.city,
-              shop_address: newProfile.address,
-              status: 'approved',
-              admin_notes: JSON.stringify(appMeta)
-            }).eq('id', existingApp.id);
-          } else {
-            await supabase.from('business_applications').insert({
-              shop_name: newProfile.shopName,
-              owner_name: newProfile.ownerName,
-              phone: normalizedPhone,
-              email: userEmail,
-              city: newProfile.city,
-              shop_address: newProfile.address,
-              status: 'approved',
-              admin_notes: JSON.stringify(appMeta)
-            });
-          }
-        } catch (appErr) {
-          console.warn('business_applications save note:', appErr);
-        }
-
-        // Add to platform_settings (tailor_pins and tailor_accounts)
-        try {
-          const { data: currentSettings } = await supabase.from('platform_settings').select('value').eq('key', 'tailor_pins').maybeSingle();
-          let pinMap: Record<string, string> = {};
-          if (currentSettings?.value) {
-            try { pinMap = typeof currentSettings.value === 'string' ? JSON.parse(currentSettings.value) : currentSettings.value; } catch {}
-          }
-          pinMap[newProfile.mobile] = fullPin;
-          pinMap[normalizedPhone] = fullPin;
-          pinMap[cleanDigits] = fullPin;
-          if (coreDigits) {
-            pinMap[coreDigits] = fullPin;
-            pinMap[`0${coreDigits}`] = fullPin;
-            pinMap[`+92${coreDigits}`] = fullPin;
-            pinMap[`92${coreDigits}`] = fullPin;
-          }
-          pinMap[bizId] = fullPin;
-          pinMap[ownerId] = fullPin;
-          pinMap[userEmail.toLowerCase()] = fullPin;
-          await supabase.from('platform_settings').upsert({ key: 'tailor_pins', value: JSON.stringify(pinMap) }, { onConflict: 'key' });
-
-          // Also save full account profile to tailor_accounts map for persistent offline/cleared cache lookup
-          const { data: accSettings } = await supabase.from('platform_settings').select('value').eq('key', 'tailor_accounts').maybeSingle();
-          let accMap: Record<string, any> = {};
-          if (accSettings?.value) {
-            try { accMap = typeof accSettings.value === 'string' ? JSON.parse(accSettings.value) : accSettings.value; } catch {}
-          }
-          const accountSummary = {
-            businessId: bizId,
-            ownerId: ownerId,
-            shopName: newProfile.shopName,
-            ownerName: newProfile.ownerName,
-            phone: normalizedPhone,
-            mobile: newProfile.mobile,
-            email: userEmail,
-            city: newProfile.city,
-            address: newProfile.address,
-            pin: fullPin,
-            role: 'business_owner',
-            createdAt: new Date().toISOString()
-          };
-          accMap[cleanDigits] = accountSummary;
-          accMap[normalizedPhone] = accountSummary;
-          if (coreDigits) {
-            accMap[coreDigits] = accountSummary;
-            accMap[`0${coreDigits}`] = accountSummary;
-          }
-          accMap[userEmail.toLowerCase()] = accountSummary;
-          accMap[bizId] = accountSummary;
-          await supabase.from('platform_settings').upsert({ key: 'tailor_accounts', value: JSON.stringify(accMap) }, { onConflict: 'key' });
-        } catch {}
-
-        // Insert active Starter Free subscription
-        try {
-          await supabase.from('subscriptions').upsert({
-            business_id: bizId,
-            plan_id: 'starter',
-            billing_cycle: 'monthly',
-            list_price: 0,
-            actual_amount: 0,
-            payment_status: 'paid',
-            payment_method: 'Free Starter Plan',
-            admin_note: 'Free Starter Plan (30 Customers, 30 Orders/mo)',
-            payment_date: new Date().toISOString(),
-          }, { onConflict: 'business_id' });
-        } catch {}
-
-        // Ensure active Supabase auth session is stored for all future DB queries
-        try {
-          await supabase.auth.signInWithPassword({
-            email: userEmail,
-            password: cloudPassword,
-          });
-        } catch {}
-      }
-
-      newProfile.businessId = bizId;
-      newProfile.pin = fullPin;
-
-      // Unmark deleted blacklist for newly registered account
-      unmarkBusinessDeleted({
-        id: bizId,
-        phone: newProfile.mobile,
-        email: userEmail
-      });
-
-      // Save locally
       saveUserAccount({
-        email: userEmail,
-        password: cloudPassword,
-        pin: fullPin,
+        email: cleanEmail,
+        password: pwd,
+        pin: pinValue || '123456',
         role: 'business_owner',
-        profile: newProfile,
+        profile: ownerProfile,
       });
 
-      setStoredTailorPin([
-        newProfile.mobile,
-        cleanDigits,
-        coreDigits,
-        userEmail,
-        bizId,
-      ], fullPin);
-
-      // Cloud PIN Registry Sync
-      if (isSupabaseConfigured && supabase) {
-        await syncTailorPinToCloud(newProfile.mobile, fullPin, {
-          businessId: bizId,
-          shopName: newProfile.shopName,
-          ownerName: newProfile.ownerName,
-          email: userEmail,
-        });
+      if (ownerPhone || pinValue) {
+        setStoredTailorPin([ownerPhone, cleanEmail, resolvedBizId], pinValue || '123456');
       }
 
-      setCreatedProfile(newProfile);
       setIsLoading(false);
-      setScreen('signup_success');
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Unable to create account. Please try again.');
-      setIsLoading(false);
-    }
-  };
-
-  const handleStartUsingApp = () => {
-    if (createdProfile) {
       onLogin({
-        email: createdProfile.email,
+        email: cleanEmail,
         rememberMe: true,
-        customWorkshop: createdProfile,
+        customWorkshop: ownerProfile,
         role: 'business_owner',
-        businessId: createdProfile.businessId,
+        businessId: resolvedBizId,
       });
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Unable to sign in with Supabase account.');
+      setIsLoading(false);
     }
   };
 
@@ -1369,8 +1166,46 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             </div>
           )}
 
+          {/* Login Mode Switcher (Mobile + PIN OR Supabase Backend Email) */}
+          {(screen === 'phone_entry' || screen === 'backend_login') && (
+            <div className="mb-5 p-1 rounded-2xl bg-slate-100 border border-slate-200/80 grid grid-cols-2 gap-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMessage('');
+                  setInfoMessage('');
+                  setScreen('phone_entry');
+                }}
+                className={`py-2 px-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                  screen === 'phone_entry'
+                    ? 'bg-[#0B1F3A] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Phone className="w-3.5 h-3.5" />
+                <span>Mobile &amp; PIN</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMessage('');
+                  setInfoMessage('');
+                  setScreen('backend_login');
+                }}
+                className={`py-2 px-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                  screen === 'backend_login'
+                    ? 'bg-[#0B1F3A] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>Backend Email</span>
+              </button>
+            </div>
+          )}
+
           {/* ========================================================== */}
-          {/* SCREEN 1: PHONE NUMBER ENTRY */}
+          {/* SCREEN 1: PHONE NUMBER ENTRY (OWNER OR WORKER) */}
           {/* ========================================================== */}
           {screen === 'phone_entry' && (
             <form onSubmit={handlePhoneSubmit} className="space-y-4">
@@ -1379,10 +1214,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   <User className="w-5 h-5 stroke-[1.8]" />
                 </div>
                 <h2 className="text-xl font-extrabold text-[#0B1F3A] tracking-tight">
-                  Shop &amp; Staff Login
+                  Owner &amp; Worker Login
                 </h2>
                 <p className="text-xs text-slate-500 mt-1 font-medium">
-                  Enter owner or staff mobile number to continue
+                  Enter Shop Owner or Worker mobile number to login
                 </p>
               </div>
 
@@ -1392,7 +1227,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     <Phone className="w-4 h-4 text-[#0B1F3A]" />
                   </div>
                   <input
-                    type="tel"
+                    type="text"
                     required
                     autoFocus
                     value={mobileNumber}
@@ -1417,18 +1252,108 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   </>
                 )}
               </button>
+
+              <p className="text-[11px] text-center text-slate-500 pt-1">
+                New users are created only via Supabase backend or Settings &rarr; Workers.
+              </p>
             </form>
           )}
 
           {/* ========================================================== */}
-          {/* SCREEN 2: LOGIN WITH 6-DIGIT PIN (Returning User) */}
+          {/* SCREEN 1B: SUPABASE BACKEND LOGIN (EMAIL + PASSWORD) */}
+          {/* ========================================================== */}
+          {screen === 'backend_login' && (
+            <form onSubmit={handleBackendEmailLogin} className="space-y-4">
+              <div className="text-center">
+                <div className="w-12 h-12 rounded-full bg-slate-100 border border-slate-200/70 flex items-center justify-center mx-auto mb-3 text-[#0B1F3A]">
+                  <ShieldCheck className="w-5 h-5 stroke-[1.8]" />
+                </div>
+                <h2 className="text-xl font-extrabold text-[#0B1F3A] tracking-tight">
+                  Supabase Account Login
+                </h2>
+                <p className="text-xs text-slate-500 mt-1 font-medium">
+                  Sign in using credentials created in Supabase backend
+                </p>
+              </div>
+
+              <div className="space-y-3 pt-1">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                    Email Address
+                  </label>
+                  <div className="relative flex items-center rounded-2xl bg-white border border-slate-300 focus-within:border-[#0B1F3A] focus-within:ring-3 focus-within:ring-[#0B1F3A]/10 transition-all">
+                    <div className="pl-3.5 pr-2.5 py-3 flex items-center pointer-events-none border-r border-slate-200">
+                      <Mail className="w-4 h-4 text-[#0B1F3A]" />
+                    </div>
+                    <input
+                      type="email"
+                      required
+                      autoFocus
+                      value={backendEmail}
+                      onChange={(e) => setBackendEmail(e.target.value)}
+                      placeholder="user@habibfabrics.pk"
+                      className="w-full px-3.5 py-3 bg-transparent text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-hidden"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                    Password
+                  </label>
+                  <div className="relative flex items-center rounded-2xl bg-white border border-slate-300 focus-within:border-[#0B1F3A] focus-within:ring-3 focus-within:ring-[#0B1F3A]/10 transition-all">
+                    <div className="pl-3.5 pr-2.5 py-3 flex items-center pointer-events-none border-r border-slate-200">
+                      <Lock className="w-4 h-4 text-[#0B1F3A]" />
+                    </div>
+                    <input
+                      type={showBackendPassword ? 'text' : 'password'}
+                      required
+                      value={backendPassword}
+                      onChange={(e) => setBackendPassword(e.target.value)}
+                      placeholder="Enter Supabase user password"
+                      className="w-full px-3.5 py-3 bg-transparent text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowBackendPassword(!showBackendPassword)}
+                      className="pr-3.5 pl-2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      {showBackendPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-3.5 px-5 rounded-full bg-[#0B1F3A] hover:bg-[#102B4F] disabled:bg-slate-400 text-white font-bold text-sm shadow-[0_8px_20px_rgba(11,31,58,0.22)] transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {isLoading ? (
+                  <span>Signing in...</span>
+                ) : (
+                  <>
+                    <span>Sign In via Supabase</span>
+                    <ArrowRight className="w-4 h-4 text-[#E4B334]" />
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+
+          {/* ========================================================== */}
+          {/* SCREEN 2: LOGIN WITH PIN (Owner / Worker) */}
           {/* ========================================================== */}
           {screen === 'login_pin' && (
             <form onSubmit={handleLoginWithPin} className="space-y-4">
               <div className="flex items-center justify-between">
                 <button
                   type="button"
-                  onClick={() => setScreen('phone_entry')}
+                  onClick={() => {
+                    setErrorMessage('');
+                    setInfoMessage('');
+                    setScreen('phone_entry');
+                  }}
                   className="text-xs font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
@@ -1445,15 +1370,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 </div>
                 <div>
                   <h3 className="text-lg font-bold text-slate-900 leading-tight">
-                    Enter Security PIN
+                    {matchedAccount?.role === 'staff' ? 'Enter Worker PIN' : 'Enter Security PIN'}
                   </h3>
                   <p className="text-xs text-slate-500 font-medium">
-                    {matchedAccount?.profile?.shopName || 'Workshop Login'}
+                    {matchedAccount?.role === 'staff'
+                      ? `Worker: ${matchedAccount?.profile?.staffName || matchedAccount?.profile?.ownerName || 'Worker'}`
+                      : matchedAccount?.profile?.shopName || 'Workshop Login'}
                   </p>
                 </div>
               </div>
 
-              {/* 6 Individual PIN Boxes */}
+              {/* 4 to 6 Digit PIN Boxes */}
               <div className="pt-3">
                 <div className="grid grid-cols-6 gap-1 xs:gap-1.5 sm:gap-2">
                   {loginPin.map((digit, idx) => (
@@ -1502,7 +1429,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   <span>Logging in...</span>
                 ) : (
                   <>
-                    <span>Login to Workshop</span>
+                    <span>{matchedAccount?.role === 'staff' ? 'Login to Worker Account' : 'Login to Workshop'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -1585,497 +1512,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 )}
               </button>
             </form>
-          )}
-
-          {/* ========================================================== */}
-          {/* SIGNUP STEP 1: OWNER NAME + OPTIONAL EMAIL */}
-          {/* ========================================================== */}
-          {screen === 'signup_step1' && (
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              if (!ownerName.trim()) {
-                setErrorMessage('Please enter your name.');
-                return;
-              }
-              setErrorMessage('');
-              setScreen('signup_step2');
-            }} className="space-y-4">
-              
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setScreen('phone_entry')}
-                  className="text-xs font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back</span>
-                </button>
-                <span className="text-xs font-mono text-[#075B3A] font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                  {mobileNumber}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3 pt-1">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex items-center justify-center text-[#075B3A] shrink-0">
-                  <User className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900 leading-tight">
-                    Your Name
-                  </h3>
-                  <p className="text-xs text-slate-500 font-medium">
-                    Owner / Master Tailor Name
-                  </p>
-                </div>
-              </div>
-
-              {/* Owner Name Input */}
-              <div className="pt-1">
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={ownerName}
-                  onChange={(e) => setOwnerName(e.target.value)}
-                  placeholder="e.g. Ahmed Khan"
-                  className="w-full px-4 py-3.5 rounded-2xl bg-slate-50 border-2 border-slate-300 focus:border-[#075B3A] focus:bg-white focus:ring-3 focus:ring-[#075B3A]/20 text-sm font-bold text-slate-900 placeholder:text-slate-400 transition-all outline-hidden"
-                />
-              </div>
-
-              {/* Gender / Workshop Category Selection */}
-              <div className="space-y-1 pt-1">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  GENDER / TAILORING CATEGORY
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setGenderCategory('Male')}
-                    className={`py-1.5 px-2 rounded-xl text-xs font-bold transition-all border cursor-pointer flex items-center justify-center gap-1 ${
-                      genderCategory === 'Male'
-                        ? 'bg-[#075B3A] border-[#075B3A] text-white shadow-xs'
-                        : 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span>👔 Gents</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setGenderCategory('Female')}
-                    className={`py-1.5 px-2 rounded-xl text-xs font-bold transition-all border cursor-pointer flex items-center justify-center gap-1 ${
-                      genderCategory === 'Female'
-                        ? 'bg-[#075B3A] border-[#075B3A] text-white shadow-xs'
-                        : 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span>👗 Ladies</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setGenderCategory('Both')}
-                    className={`py-1.5 px-2 rounded-xl text-xs font-bold transition-all border cursor-pointer flex items-center justify-center gap-1 ${
-                      genderCategory === 'Both'
-                        ? 'bg-[#075B3A] border-[#075B3A] text-white shadow-xs'
-                        : 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span>None</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Optional Email Input */}
-              <div className="space-y-1.5 pt-1">
-                <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                  EMAIL ADDRESS (OPTIONAL)
-                </label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="your@email.com (optional)"
-                  className="w-full px-4 py-3.5 rounded-2xl bg-slate-50 border-2 border-slate-300 focus:border-[#075B3A] focus:bg-white focus:ring-3 focus:ring-[#075B3A]/20 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition-all outline-hidden"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-3.5 px-4 rounded-2xl bg-[#075B3A] hover:bg-[#064E31] text-white font-bold text-sm shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer mt-2"
-              >
-                <span>Continue</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-
-              {/* Step Dots */}
-              <div className="flex gap-1.5 justify-center pt-2">
-                <div className="h-1.5 w-8 rounded-full bg-[#075B3A]"></div>
-                <div className="h-1.5 w-8 rounded-full bg-slate-200"></div>
-                <div className="h-1.5 w-8 rounded-full bg-slate-200"></div>
-              </div>
-            </form>
-          )}
-
-          {/* ========================================================== */}
-          {/* SIGNUP STEP 2: SHOP NAME + PROVINCE, CITY & ADDRESS */}
-          {/* ========================================================== */}
-          {screen === 'signup_step2' && (
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              if (!shopName.trim()) {
-                setErrorMessage('Please enter your shop name.');
-                return;
-              }
-              setErrorMessage('');
-              setScreen('signup_step3');
-              setTimeout(() => signupPinRefs.current[0]?.focus(), 100);
-            }} className="space-y-3.5">
-              
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setScreen('signup_step1')}
-                  className="text-xs font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back</span>
-                </button>
-                <span className="text-xs text-slate-500 font-bold bg-slate-100 px-2.5 py-0.5 rounded-full">
-                  Step 2 of 3
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3 pt-1">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex items-center justify-center text-[#075B3A] shrink-0">
-                  <Store className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900 leading-tight">
-                    Shop Name & Location
-                  </h3>
-                  <p className="text-xs text-slate-500 font-medium">
-                    Appears on customer slips and invoices
-                  </p>
-                </div>
-              </div>
-
-              {/* Shop Name Input */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  SHOP NAME <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  autoFocus
-                  value={shopName}
-                  onChange={(e) => setShopName(e.target.value)}
-                  placeholder="e.g. Royal Tailors & Fabrics"
-                  className="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-300 focus:border-[#075B3A] focus:bg-white text-sm font-bold text-slate-900 placeholder:text-slate-400 transition-all outline-hidden"
-                />
-              </div>
-
-              {/* Province Dropdown */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  PROVINCE / STATE
-                </label>
-                <select
-                  value={selectedProvinceId}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setSelectedProvinceId(val);
-                    if (val === 'other') {
-                      setIsCustomProvince(true);
-                      setIsCustomCity(true);
-                    } else {
-                      setIsCustomProvince(false);
-                      setIsCustomCity(false);
-                      const matchedP = PAKISTAN_PROVINCES.find((p) => p.id === val);
-                      if (matchedP && matchedP.cities.length > 0) {
-                        setSelectedCity(matchedP.cities[0].nameEn);
-                      }
-                    }
-                  }}
-                  className="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-300 focus:border-[#075B3A] focus:bg-white text-sm font-bold text-slate-900 outline-hidden cursor-pointer"
-                >
-                  {PAKISTAN_PROVINCES.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nameEn}
-                    </option>
-                  ))}
-                  <option value="other">+ Other / Custom Region</option>
-                </select>
-
-                {/* Custom Province Text Input */}
-                {selectedProvinceId === 'other' && (
-                  <input
-                    type="text"
-                    required
-                    autoFocus
-                    value={customProvinceText}
-                    onChange={(e) => setCustomProvinceText(e.target.value)}
-                    placeholder="Enter Custom Province / State (e.g. Dubai, Texas)"
-                    className="w-full px-4 py-2.5 mt-1.5 rounded-2xl bg-white border-2 border-[#EA580C]/70 focus:border-[#075B3A] text-sm font-bold text-slate-900 outline-hidden animate-in fade-in"
-                  />
-                )}
-              </div>
-
-              {/* City Selection Dropdown */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  CITY
-                </label>
-                
-                {selectedProvinceId !== 'other' && !isCustomCity ? (
-                  <select
-                    value={selectedCity}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val === 'other_city') {
-                        setIsCustomCity(true);
-                        setCustomCitySearch('');
-                      } else {
-                        setSelectedCity(val);
-                      }
-                    }}
-                    className="w-full px-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-300 focus:border-[#075B3A] focus:bg-white text-sm font-bold text-slate-900 outline-hidden cursor-pointer"
-                  >
-                    {currentProvince?.cities?.map((city) => (
-                      <option key={city.nameEn} value={city.nameEn}>
-                        {city.nameEn}
-                      </option>
-                    ))}
-                    <option value="other_city">+ Other / Type Custom City</option>
-                  </select>
-                ) : (
-                  <div className="space-y-1.5">
-                    <input
-                      type="text"
-                      required
-                      autoFocus
-                      value={customCitySearch}
-                      onChange={(e) => {
-                        setCustomCitySearch(e.target.value);
-                        setSelectedCity(e.target.value);
-                      }}
-                      placeholder="Enter city / town name (e.g. Akora Khattak, Daska)"
-                      className="w-full px-4 py-3 rounded-2xl bg-white border-2 border-slate-300 focus:border-[#075B3A] text-sm font-bold text-slate-900 outline-hidden"
-                    />
-                    {selectedProvinceId !== 'other' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsCustomCity(false);
-                          if (currentProvince && currentProvince.cities.length > 0) {
-                            setSelectedCity(currentProvince.cities[0].nameEn);
-                          }
-                        }}
-                        className="text-[11px] font-bold text-[#075B3A] hover:underline cursor-pointer"
-                      >
-                        ← Choose from {currentProvince.nameEn} cities list
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Shop Address Input */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  SHOP ADDRESS <span className="text-slate-400 font-normal">(OPTIONAL)</span>
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <MapPin className="w-4 h-4 text-[#075B3A]" />
-                  </div>
-                  <input
-                    type="text"
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="e.g. Shop # 14, Main Bazar, G-9 Markaz"
-                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-slate-50 border-2 border-slate-300 focus:border-[#075B3A] focus:bg-white text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-hidden"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-3.5 px-4 rounded-2xl bg-[#075B3A] hover:bg-[#064E31] text-white font-bold text-sm shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer mt-2"
-              >
-                <span>Continue</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-
-              {/* Step Dots */}
-              <div className="flex gap-1.5 justify-center pt-2">
-                <div className="h-1.5 w-8 rounded-full bg-[#075B3A]"></div>
-                <div className="h-1.5 w-8 rounded-full bg-[#075B3A]"></div>
-                <div className="h-1.5 w-8 rounded-full bg-slate-200"></div>
-              </div>
-            </form>
-          )}
-
-          {/* ========================================================== */}
-          {/* SIGNUP STEP 3: SET 6-DIGIT PIN */}
-          {/* ========================================================== */}
-          {screen === 'signup_step3' && (
-            <form onSubmit={handleCompleteSignUp} className="space-y-4">
-              
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setScreen('signup_step2')}
-                  className="text-xs font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back</span>
-                </button>
-                <span className="text-xs text-slate-500 font-bold bg-slate-100 px-2.5 py-0.5 rounded-full">
-                  Step 3 of 3
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3 pt-1">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex items-center justify-center text-[#075B3A] shrink-0">
-                  <Lock className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900 leading-tight">
-                    6-Digit PIN
-                  </h3>
-                  <p className="text-xs text-slate-500 font-medium">
-                    Will be used for login — keep it memorable
-                  </p>
-                </div>
-              </div>
-
-              {/* Hint Box */}
-              <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200 text-xs text-emerald-900 font-medium">
-                <p className="leading-relaxed">
-                  For security, choose a 6-digit PIN. Avoid simple patterns like 111111 or your birth year.
-                </p>
-              </div>
-
-              {/* 6 PIN Input Boxes */}
-              <div className="pt-1">
-                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 block">
-                  NEW PIN
-                </label>
-                <div className="grid grid-cols-6 gap-1 xs:gap-1.5 sm:gap-2">
-                  {signupPin.map((digit, idx) => (
-                    <input
-                      key={idx}
-                      ref={(el) => { signupPinRefs.current[idx] = el; }}
-                      type={showSignupPin ? 'text' : 'password'}
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={1}
-                      value={digit}
-                      onChange={(e) => handlePinBoxChange(idx, e.target.value, signupPin, setSignupPin, signupPinRefs)}
-                      onKeyDown={(e) => handlePinKeyDown(idx, e, signupPin, signupPinRefs)}
-                      className="w-full h-11 xs:h-12 text-center text-lg sm:text-xl font-bold font-mono rounded-xl bg-slate-50 border-2 border-slate-300 focus:border-[#075B3A] focus:bg-white focus:ring-2 sm:focus:ring-3 focus:ring-[#075B3A]/20 text-slate-900 outline-hidden transition-all px-0"
-                    />
-                  ))}
-                </div>
-
-                <div className="flex justify-between items-center mt-3 text-xs text-slate-500">
-                  <button
-                    type="button"
-                    onClick={() => setShowSignupPin(!showSignupPin)}
-                    className="flex items-center gap-1.5 hover:text-slate-900 font-medium cursor-pointer"
-                  >
-                    {showSignupPin ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    <span>{showSignupPin ? 'Hide PIN' : 'Show PIN'}</span>
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isLoading || signupPin.join('').length !== 6}
-                className="w-full py-3.5 px-4 rounded-2xl bg-[#075B3A] hover:bg-[#064E31] disabled:bg-slate-400 text-white font-bold text-sm shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer mt-2"
-              >
-                {isLoading ? (
-                  <span>Creating Account...</span>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4 text-amber-300" />
-                    <span>Create Account & Start</span>
-                  </>
-                )}
-              </button>
-
-              {/* Step Dots */}
-              <div className="flex gap-1.5 justify-center pt-2">
-                <div className="h-1.5 w-8 rounded-full bg-[#075B3A]"></div>
-                <div className="h-1.5 w-8 rounded-full bg-[#075B3A]"></div>
-                <div className="h-1.5 w-8 rounded-full bg-[#075B3A]"></div>
-              </div>
-            </form>
-          )}
-
-          {/* ========================================================== */}
-          {/* SCREEN: SIGNUP SUCCESS (Account Created!) */}
-          {/* ========================================================== */}
-          {screen === 'signup_success' && createdProfile && (
-            <div className="space-y-4 text-center animate-in zoom-in-95 duration-300">
-              
-              {/* Success Shield Icon */}
-              <div className="w-16 h-16 rounded-full bg-emerald-50 border-2 border-emerald-300 flex items-center justify-center mx-auto text-[#075B3A] shadow-sm">
-                <ShieldCheck className="w-9 h-9" />
-              </div>
-
-              <div>
-                <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
-                  Account Created Successfully! 🎉
-                </h2>
-                <p className="text-xs text-slate-500 mt-1 font-medium">
-                  Your workshop account is ready. Welcome to DARZZY.
-                </p>
-              </div>
-
-              {/* Summary Box */}
-              <div className="p-4 rounded-2xl bg-slate-50 border-2 border-slate-200 text-left space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">Shop</span>
-                  <strong className="text-slate-900 font-bold">{createdProfile.shopName}</strong>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">Owner</span>
-                  <strong className="text-slate-900 font-bold">{createdProfile.ownerName}</strong>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">Phone</span>
-                  <strong className="text-[#075B3A] font-mono font-bold">{createdProfile.mobile}</strong>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-semibold">City</span>
-                  <strong className="text-slate-900 font-bold">{createdProfile.city}</strong>
-                </div>
-                {createdProfile.email && !createdProfile.email.endsWith('@darzzy.app') && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 font-semibold">Email</span>
-                    <strong className="text-slate-900 font-bold">{createdProfile.email}</strong>
-                  </div>
-                )}
-              </div>
-
-              {/* Green Active Alert */}
-              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 text-xs text-[#075B3A] font-bold">
-                Your account is now active. You can start using DARZZY immediately.
-              </div>
-
-              {/* Action Button: Open Workshop App */}
-              <button
-                type="button"
-                onClick={handleStartUsingApp}
-                className="w-full py-4 px-4 rounded-2xl bg-[#075B3A] hover:bg-[#064E31] text-white font-bold text-sm shadow-lg transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <span>✓ Open Workshop App</span>
-              </button>
-            </div>
           )}
 
         </div>

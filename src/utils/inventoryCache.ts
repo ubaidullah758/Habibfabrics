@@ -268,15 +268,17 @@ export function loadStaffAccounts(workshopEmail?: string): StaffAccountCache[] {
       !a.name?.toLowerCase().includes('zahid (cashier)')
     );
 
-    // If workshopEmail is provided, return strictly matching accounts for this specific workshop
+    // If workshopEmail is provided, return strictly matching accounts for this specific workshop;
+    // when omitted (e.g., Worker login lookup across workshops), return all cached workers.
     if (workshopEmail) {
       const current = workshopEmail.toLowerCase().trim();
-      return list.filter(a => {
+      const matched = list.filter(a => {
         const we = (a.workshopEmail || '').toLowerCase().trim();
-        return we === current;
+        return !we || we === current;
       });
+      return matched.length > 0 ? matched : list;
     }
-    return [];
+    return list;
   } catch (err) {
     console.warn('Failed to load staff accounts cache:', err);
     return [];

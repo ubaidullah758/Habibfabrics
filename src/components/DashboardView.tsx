@@ -12,9 +12,10 @@ import {
   Calendar,
   Plus,
   RefreshCw,
-  ChevronDown
+  ChevronDown,
+  CheckCircle2
 } from 'lucide-react';
-import { Customer, ActiveTab, WorkshopProfile, TailoringOrder, PaymentRecord } from '../types';
+import { Customer, ActiveTab, WorkshopProfile, TailoringOrder, PaymentRecord, StaffMember, StaffAssignment } from '../types';
 import { DEFAULT_WORKSHOP } from '../data/workshopProfile';
 import { useLanguage } from '../context/LanguageContext';
 import { translateOrderStatus, translateGarmentList } from '../utils/i18nHelpers';
@@ -29,6 +30,9 @@ interface DashboardViewProps {
   onOpenPaymentModal: () => void;
   orders: TailoringOrder[];
   payments: PaymentRecord[];
+  staff?: StaffMember[];
+  assignments?: StaffAssignment[];
+  onConfirmOrderComplete?: (orderId: string) => Promise<void> | void;
   subscription?: { plan_id: string; customer_limit: number|null; monthly_order_limit: number|null };
 }
 
@@ -42,6 +46,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenPaymentModal,
   orders,
   payments,
+  staff = [],
+  assignments = [],
+  onConfirmOrderComplete,
   subscription,
 }) => {
   const { t, tr, isUrdu, isRTL } = useLanguage();
@@ -242,7 +249,38 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   // Recent data is derived from the authenticated business only.
   const recentCustomersList = customers.slice(0, 5).map((c, index) => ({ index: index + 1, id: c.id, name: c.name, initials: c.name.split(' ').map(x => x[0]).join('').slice(0,2).toUpperCase(), mobile: c.mobile, lastVisit: c.lastVisitDate, orders: c.orderCount, status: tr('Active', 'فعال', 'Active'), avatarBg: 'bg-[#0B1F3A] text-white' }));
 
-  const recentOrdersList = orders.slice(0, 5).map((order, idx) => ({ uid: order.id || String(idx), id: order.orderNumber ? `HF-${String(order.orderNumber).padStart(3,'0')}` : '—', customerName: order.customerName, initials: order.customerName.split(' ').map(x => x[0]).join('').slice(0,2).toUpperCase(), avatarBg: 'bg-[#0B1F3A] text-white', item: translateGarmentList(order.garment, tr), status: translateOrderStatus(order.status, tr), rawStatus: order.status, statusClass: order.status === 'Completed' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-amber-100 text-amber-900 border-amber-300', date: order.date }));
+  const recentOrdersList = orders.slice(0, 5).map((order, idx) => {
+    const activeAssign = assignments.find((a) => a.orderId === order.id && a.status !== 'Handed Over');
+    const workerObj = activeAssign ? staff.find((s) => s.id === activeAssign.staffId) : undefined;
+    const workerName = workerObj?.name || activeAssign?.staffName || '';
+    return {
+      uid: order.id || String(idx),
+      id: order.orderNumber ? `HF-${String(order.orderNumber).padStart(3,'0')}` : '—',
+      customerName: order.customerName,
+      initials: order.customerName.split(' ').map(x => x[0]).join('').slice(0,2).toUpperCase(),
+      avatarBg: 'bg-[#0B1F3A] text-white',
+      item: translateGarmentList(order.garment, tr),
+      status: translateOrderStatus(order.status, tr),
+      rawStatus: order.status,
+      statusClass: order.status === 'Completed' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-amber-100 text-amber-900 border-amber-300',
+      date: order.date,
+      workerName,
+      workerCompleted: Boolean(activeAssign && activeAssign.status === 'Completed'),
+    };
+  });
+
+  const workerCompletedItems = orders
+    .map((order) => {
+      if (order.status === 'Completed') return null;
+      const doneAssign = assignments.find((a) => a.orderId === order.id && a.status === 'Completed');
+      if (!doneAssign) return null;
+      const workerObj = staff.find((s) => s.id === doneAssign.staffId);
+      return {
+        order,
+        workerName: workerObj?.name || doneAssign.staffName || 'Worker',
+      };
+    })
+    .filter(Boolean) as { order: TailoringOrder; workerName: string }[];
 
   const todaysActivities = [
     ...orders.filter(o => o.status === 'Pending').slice(0, 3).map(o => ({ time: o.dueDate || tr('Upcoming', 'آنے والا', 'Aane Wala'), title: `${o.customerName} — ${translateGarmentList(o.garment, tr)}`, icon: FileText, iconBg: 'bg-amber-50 text-amber-700' })),
@@ -363,6 +401,54 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* WORKER COMPLETED ORDERS ALERT FOR MAIN OWNER */}
+      {workerCompletedItems.length > 0 && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2.5 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-emerald-900">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="text-xs sm:text-sm font-bold">
+                {tr(
+                  `${workerCompletedItems.length} Order(s) Completed by Worker`,
+                  `ورکر نے ${workerCompletedItems.length} آرڈر مکمل کر دیے ہیں`,
+                  `Worker ne ${workerCompletedItems.length} order complete kar diye hain`
+                )}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('orders')}
+              className="text-xs font-bold text-[#075B3A] hover:underline cursor-pointer"
+            >
+              {tr('View Orders', 'آرڈرز دیکھیں', 'Orders Dekhein')}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {workerCompletedItems.map(({ order, workerName }) => (
+              <div
+                key={order.id}
+                className="inline-flex items-center gap-2 bg-white border border-emerald-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs"
+              >
+                <span className="font-mono font-bold text-[#0B1F3A]">
+                  {order.orderNumber ? `HF-${String(order.orderNumber).padStart(3, '0')}` : 'Order'}
+                </span>
+                <span className="font-semibold text-slate-700">{order.customerName}</span>
+                <span className="text-emerald-700 font-bold">✓ {workerName}</span>
+                {onConfirmOrderComplete && (
+                  <button
+                    type="button"
+                    onClick={() => onConfirmOrderComplete(order.id)}
+                    className="px-2.5 py-0.5 rounded-lg bg-[#075B3A] hover:bg-[#064E31] text-white font-bold text-[11px] cursor-pointer"
+                  >
+                    {tr('Confirm Complete', 'مکمل کنفرم', 'Confirm Complete')}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* PROMINENT 3-BUTTON ACTION BAR (+ New Order, Add Customer, Measurement) */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
@@ -774,6 +860,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </div>
                       <div className="text-[11px] text-slate-500 truncate">
                         {order.item}
+                        {order.workerName && (
+                          <span className={`ml-1.5 font-bold ${order.workerCompleted ? 'text-emerald-700' : 'text-[#0B1F3A]'}`}>
+                            · {order.workerCompleted ? `✓ ${order.workerName}` : `👷 ${order.workerName}`}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -818,8 +909,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           </span>
                         </div>
                       </td>
-                      <td className="py-2.5 px-2.5 text-slate-700 font-medium text-[11px] truncate max-w-[85px]" title={order.item}>
-                        {order.item}
+                      <td className="py-2.5 px-2.5 text-slate-700 font-medium text-[11px] truncate max-w-[105px]" title={order.item}>
+                        <div className="truncate">{order.item}</div>
+                        {order.workerName && (
+                          <div className={`text-[10px] font-bold truncate ${order.workerCompleted ? 'text-emerald-700' : 'text-slate-500'}`}>
+                            {order.workerCompleted ? `✓ ${order.workerName}` : `👷 ${order.workerName}`}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-2.5 text-center">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${order.statusClass}`}>

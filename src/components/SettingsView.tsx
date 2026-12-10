@@ -71,7 +71,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
    ['tailoring', t('settings.tailoringPref', 'Tailoring Preferences'), Ruler],
    ['backup', t('settings.backupData', 'Data & Backup'), Database],
    ['notifications', t('settings.notifications', 'Notifications'), Bell],
-   ['team', t('settings.staffTeam', 'Staff & Team'), Users],
+   ['team', tr('Workers', 'ورکرز (اکاؤنٹس)', 'Workers'), Users],
    ['language', t('settings.languageDisplay', 'Language & Display'), MessageSquare]
  ] as const;
  const [open,setOpen]=useState(initialSection || 'business'); const [saved,setSaved]=useState(false); const [error,setError]=useState('');
@@ -88,7 +88,9 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
  const [pinError, setPinError] = useState('');
  const [pinSuccess, setPinSuccess] = useState('');
  const [whatsappAlerts,setWhatsappAlerts]=useState(true),[orderAlerts,setOrderAlerts]=useState(true),[paymentAlerts,setPaymentAlerts]=useState(true),[deliveryAlerts,setDeliveryAlerts]=useState(true),[currency,setCurrency]=useState('PKR');
- const [staffModal,setStaffModal]=useState(false),[selectedStaff,setSelectedStaff]=useState<StaffMember|null>(null),[staffName,setStaffName]=useState(''),[staffPhone,setStaffPhone]=useState(''),[staffRole,setStaffRole]=useState('Tailor'),[staffRoleType,setStaffRoleType]=useState('tailor'),[staffDirectPos,setStaffDirectPos]=useState(false),[staffSkills,setStaffSkills]=useState(''),[joiningDate,setJoiningDate]=useState(new Date().toISOString().slice(0,10)),[payType,setPayType]=useState<StaffMember['payType']>('Monthly Salary'),[payRate,setPayRate]=useState(''),[staffNotes,setStaffNotes]=useState(''),[loginEmail,setLoginEmail]=useState(''),[loginPassword,setLoginPassword]=useState(''),[staffPin,setStaffPin]=useState('');
+ const [staffModal,setStaffModal]=useState(false),[selectedStaff,setSelectedStaff]=useState<StaffMember|null>(null),[staffName,setStaffName]=useState(''),[staffPhone,setStaffPhone]=useState(''),[staffRole,setStaffRole]=useState('Worker'),[staffRoleType,setStaffRoleType]=useState('tailor'),[staffDirectPos,setStaffDirectPos]=useState(false),[staffSkills,setStaffSkills]=useState(''),[joiningDate,setJoiningDate]=useState(new Date().toISOString().slice(0,10)),[payType,setPayType]=useState<StaffMember['payType']>('Monthly Salary'),[payRate,setPayRate]=useState(''),[staffNotes,setStaffNotes]=useState(''),[loginEmail,setLoginEmail]=useState(''),[loginPassword,setLoginPassword]=useState(''),[staffPin,setStaffPin]=useState('');
+ const [showStaffPin, setShowStaffPin] = useState(true);
+ const [showSelectedStaffPin, setShowSelectedStaffPin] = useState(false);
  const [staffCategory, setStaffCategory] = useState<'tailor' | 'inventory'>('tailor');
  const [permDirectPos, setPermDirectPos] = useState(true);
  const [permManageStock, setPermManageStock] = useState(true);
@@ -337,6 +339,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
    }
  };
  const openAddStaff = () => {
+    setError('');
     setSelectedStaff(null);
     setStaffName('');
     setStaffPhone('');
@@ -350,7 +353,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
       setPermManageStock(true);
       setPermRecordExpenses(true);
     } else {
-      setStaffRole('Master Tailor');
+      setStaffRole('Worker');
       setStaffRoleType('tailor');
       setStaffDirectPos(false);
       setPermDirectPos(false);
@@ -363,6 +366,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
     setLoginEmail('');
     setLoginPassword('');
     setStaffPin('');
+    setShowStaffPin(true);
     setStaffModal(true);
   };
 
@@ -418,27 +422,48 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
   const [isSubmittingStaff, setIsSubmittingStaff] = useState(false);
   const submitStaff = async () => {
     if (isSubmittingStaff) return;
+    setError('');
     if (!staffName.trim()) {
-      setError('Staff name is required.');
+      setError('Worker name is required.');
       return;
     }
-    if (!staffPhone.trim()) {
-      setError('Staff mobile number is required for login identification.');
+    const cleanDigits = staffPhone.replace(/\D/g, '');
+    if (!cleanDigits || cleanDigits.length < 7) {
+      setError('Valid mobile number (at least 7 digits) is required for Worker login.');
       return;
     }
-    if (!selectedStaff && staffCategory === 'inventory' && !staffPin.trim()) {
-      setError('A 4 to 6 digit PIN is required for Inventory / POS staff login.');
+    const cleanPin = staffPin.trim();
+    if (!cleanPin && !selectedStaff?.pin) {
+      setError('A 4 to 6 digit PIN code is required for Worker login.');
+      return;
+    }
+    if (cleanPin && !/^\d{4,6}$/.test(cleanPin)) {
+      setError('Worker PIN code must be 4 to 6 numeric digits (e.g. 1234 or 123456).');
+      return;
+    }
+
+    const ownerDigits = (workshop.mobile || '').replace(/\D/g, '').slice(-10);
+    const workerCore = cleanDigits.slice(-10);
+    if (ownerDigits && workerCore && ownerDigits === workerCore) {
+      setError('Worker mobile number cannot be the same as the Shop Owner mobile number.');
+      return;
+    }
+    const dupWorker = staff.find(
+      (s) => s.id !== selectedStaff?.id && (s.phone || '').replace(/\D/g, '').slice(-10) === workerCore
+    );
+    if (dupWorker) {
+      setError(`This mobile number is already assigned to worker "${dupWorker.name}".`);
       return;
     }
 
     const effectiveRoleType = staffCategory === 'tailor' ? 'tailor' : staffRoleType;
     const effectiveDirectPos = staffCategory === 'tailor' ? false : (permDirectPos || staffRoleType === 'cashier');
-    const cleanDigits = staffPhone.replace(/\D/g, '');
+    const pinToSave = cleanPin || selectedStaff?.pin || '1234';
 
     const data: any = {
       name: staffName.trim(),
       phone: staffPhone.trim(),
-      role: staffRole,
+      role: staffRole || 'Worker',
       roleType: effectiveRoleType,
       directInventoryPos: effectiveDirectPos,
       skills: staffSkills.split(',').map(x => x.trim()).filter(Boolean),
@@ -447,13 +472,10 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
       payRate: Number(payRate) || 0,
       active: selectedStaff ? selectedStaff.active : true,
       notes: staffNotes.trim(),
+      pin: pinToSave,
+      loginPassword: pinToSave,
+      loginEmail: (loginEmail.trim() || `${cleanDigits || 'worker'}@darzzy.app`).toLowerCase(),
     };
-
-    if (staffPin.trim()) {
-      data.pin = staffPin.trim();
-      data.loginPassword = staffPin.trim();
-    }
-    data.loginEmail = (loginEmail.trim() || `${cleanDigits || 'staff'}@darzzy.app`).toLowerCase();
 
     try {
       setIsSubmittingStaff(true);
@@ -461,7 +483,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
       else await onAddStaff(data);
       setStaffModal(false);
     } catch (e: any) {
-      setError(e.message || 'Could not save staff');
+      setError(e.message || 'Could not save worker');
     } finally {
       setIsSubmittingStaff(false);
     }
@@ -1137,7 +1159,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
 
     return (
       <>
-        <SectionTitle icon={Users} title={t('settings.staffTeam', 'Staff & Team')} text={tr('Manage tailoring workers and staff accounts.', 'درزی کاریگروں اور اسٹاف کے اکاؤنٹس سنبھالیں۔', 'Karigaron aur staff accounts manage karein.')}/>
+        <SectionTitle icon={Users} title={tr('Workers & Team Accounts', 'ورکرز کے اکاؤنٹس', 'Workers Accounts')} text={tr('Create Worker accounts with mobile number & PIN. Workers log in to see assigned orders and mark them Complete.', 'موبائل نمبر اور پن کوڈ سے ورکر اکاؤنٹ بنائیں۔ ورکر لاگ ان کر کے اپنے آرڈرز دیکھ سکتا ہے اور مکمل کر سکتا ہے۔', 'Mobile number aur PIN code se worker account banayein. Worker login kar ke apne orders dekh sakta hai aur complete kar sakta hai.')}/>
         
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
@@ -1146,7 +1168,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
               onClick={() => setTeamFilter('tailors')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${teamFilter === 'tailors' ? 'bg-white text-[#0B1F3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
             >
-              ✂️ {tr('Tailoring Staff', 'سلائی اسٹاف', 'Silai Staff')} ({tailoringStaff.length})
+              ✂️ {tr('Workers', 'ورکرز', 'Workers')} ({tailoringStaff.length})
             </button>
             <button
               type="button"
@@ -1158,7 +1180,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           </div>
 
           <button onClick={openAddStaff} className="px-4 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold cursor-pointer shrink-0">
-            <Plus className="w-4 h-4 inline mr-1"/>{tr('Add Tailoring Staff', 'نیا کاریگر شامل کریں', 'Naya Karigar Shamil Karein')}
+            <Plus className="w-4 h-4 inline mr-1"/>{tr('Add Worker', 'نیا ورکر شامل کریں', 'Naya Worker Add Karein')}
           </button>
         </div>
 
@@ -1167,7 +1189,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
             const st = profileStats(s);
             const isTailor = isTailorMember(s);
             return (
-              <button key={s.id} onClick={() => setSelectedStaff(s)} className="text-left p-4 rounded-2xl border border-slate-200 hover:border-[#0B1F3A]/40 hover:shadow-sm transition">
+              <button key={s.id} onClick={() => { setShowSelectedStaffPin(false); setSelectedStaff(s); }} className="text-left p-4 rounded-2xl border border-slate-200 hover:border-[#0B1F3A]/40 hover:shadow-sm transition cursor-pointer">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-2.5">
                     <div className={`w-10 h-10 rounded-xl ${isTailor ? 'bg-[#FDF9EE] text-[#0B1F3A]' : 'bg-amber-50 text-amber-800 border border-amber-200'} flex items-center justify-center font-bold`}>
@@ -1175,13 +1197,20 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                     </div>
                     <div>
                       <p className="text-sm font-bold text-slate-900">{s.name}</p>
-                      <p className="text-[11px] text-slate-500">{s.role} {s.phone ? `· ${s.phone}` : ''}</p>
+                      <p className="text-[11px] text-slate-500 font-mono">{s.role} {s.phone ? `· ${s.phone}` : ''}</p>
                     </div>
                   </div>
                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${s.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
                     {s.active ? 'Active' : 'Inactive'}
                   </span>
                 </div>
+
+                {s.pin && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50/70 border border-emerald-200 text-[10px] font-semibold text-[#0B1F3A]">
+                    <KeyRound className="w-3 h-3 text-[#075B3A]" />
+                    <span>Login PIN Set</span>
+                  </div>
+                )}
 
                 {isTailor ? (
                   <div className="grid grid-cols-3 gap-2 mt-3 text-center">
@@ -1268,8 +1297,8 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
             <span className="text-lg">{staffCategory === 'tailor' ? '✂️' : '📦'}</span>
             <h2 className="text-base font-bold text-slate-900">
               {selectedStaff 
-                ? (staffCategory === 'tailor' ? 'Edit Tailoring Staff' : 'Edit Inventory & POS User') 
-                : (staffCategory === 'tailor' ? 'Add Tailoring Staff' : 'Add Inventory & POS User')}
+                ? (staffCategory === 'tailor' ? 'Edit Worker Account' : 'Edit Inventory & POS User') 
+                : (staffCategory === 'tailor' ? 'Create Worker Account' : 'Add Inventory & POS User')}
             </h2>
           </div>
           <button onClick={() => setStaffModal(false)} className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition cursor-pointer">
@@ -1277,74 +1306,79 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           </button>
         </div>
 
-        {/* Category Badge */}
-        {!selectedStaff && (
-          <div className="mt-4 p-1 bg-slate-100 rounded-xl flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setStaffCategory('tailor');
-                setStaffRole('Master Tailor');
-                setStaffRoleType('tailor');
-                setStaffDirectPos(false);
-              }}
-              className="flex-1 py-2 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer bg-white text-[#0B1F3A] shadow-xs"
-            >
-              <span>✂️ Tailoring Staff</span>
-            </button>
-          </div>
-        )}
-
-        {/* Tailoring Staff Form */}
+        {/* Tailoring Worker Form */}
         {staffCategory === 'tailor' && (
-          <div className="grid sm:grid-cols-2 gap-3 mt-4">
-            <Field label="Staff Full Name *" value={staffName} onChange={setStaffName} placeholder="e.g. Master Aslam" />
-            <Field label="Mobile / Phone" value={staffPhone} onChange={setStaffPhone} placeholder="0300-1234567" />
-            
-            <div>
-              <label className="text-xs font-bold text-slate-700 mb-1.5 block">Tailoring Role / Designation *</label>
-              <select 
-                value={staffRole} 
-                onChange={e => setStaffRole(e.target.value)} 
-                className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
-              >
-                <option value="Master Tailor">Master Tailor</option>
-                <option value="Master Cutter">Master Cutter</option>
-                <option value="Stitching Specialist">Stitching Specialist</option>
-                <option value="Helper / Karigar">Helper / Karigar</option>
-                <option value="Presser & Finisher">Presser &amp; Finisher</option>
-                <option value="Embroidery Specialist">Embroidery Specialist</option>
-                <option value="Alteration Master">Alteration Master</option>
-              </select>
+          <div className="space-y-4 mt-4">
+            {/* Primary Login & Identity Credentials */}
+            <div className="p-3.5 bg-emerald-50/60 border border-emerald-200/80 rounded-xl space-y-3">
+              <div>
+                <p className="text-xs font-bold text-[#0B1F3A]">Worker Login Credentials (Mobile &amp; PIN)</p>
+                <p className="text-[11px] text-slate-600">Worker will log in with this Mobile Number &amp; 4–6 digit PIN to see assigned orders and mark them Complete.</p>
+              </div>
+              <div className="grid sm:grid-cols-3 gap-2.5">
+                <Field label="Worker Name *" value={staffName} onChange={setStaffName} placeholder="e.g. Ubaid / Master Aslam" />
+                <Field label="Mobile Number (Login ID) *" value={staffPhone} onChange={setStaffPhone} placeholder="03001234567" />
+                <div>
+                  <label className="text-xs font-semibold text-slate-700">Security PIN (4-6 Digits) *</label>
+                  <div className="relative mt-1.5">
+                    <input
+                      type={showStaffPin ? 'text' : 'password'}
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={staffPin}
+                      onChange={e => setStaffPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="e.g. 1234"
+                      className="w-full px-3.5 py-2.5 pr-9 bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowStaffPin(!showStaffPin)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      title={showStaffPin ? 'Hide PIN' : 'Show PIN'}
+                    >
+                      {showStaffPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <Field label="Skills (comma separated)" value={staffSkills} onChange={setStaffSkills} placeholder="e.g. Shalwar, Kameez, Coat" />
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-bold text-slate-700 mb-1.5 block">Worker Role / Designation</label>
+                <select 
+                  value={staffRole} 
+                  onChange={e => setStaffRole(e.target.value)} 
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
+                >
+                  <option value="Worker">Worker / Karigar</option>
+                  <option value="Master Tailor">Master Tailor</option>
+                  <option value="Master Cutter">Master Cutter</option>
+                  <option value="Stitching Specialist">Stitching Specialist</option>
+                  <option value="Presser & Finisher">Presser &amp; Finisher</option>
+                  <option value="Embroidery Specialist">Embroidery Specialist</option>
+                  <option value="Alteration Master">Alteration Master</option>
+                </select>
+              </div>
 
-            <div>
-              <label className="text-xs font-bold text-slate-700 mb-1.5 block">Payment Type</label>
-              <select value={payType} onChange={e => setPayType(e.target.value as any)} className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold">
-                <option>Monthly Salary</option>
-                <option>Per Suit</option>
-                <option>Per Piece</option>
-                <option>Custom</option>
-              </select>
-            </div>
+              <Field label="Skills (optional)" value={staffSkills} onChange={setStaffSkills} placeholder="e.g. Shalwar, Kameez, Coat" />
 
-            <Field label={payType === 'Monthly Salary' ? 'Monthly Salary (Rs.)' : 'Rate Per Suit / Piece (Rs.)'} value={payRate} onChange={setPayRate} type="number" placeholder="e.g. 25000 or 600" />
-            <Field label="Joining Date" value={joiningDate} onChange={setJoiningDate} type="date" />
+              <div>
+                <label className="text-xs font-bold text-slate-700 mb-1.5 block">Payment Type</label>
+                <select value={payType} onChange={e => setPayType(e.target.value as any)} className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold">
+                  <option>Monthly Salary</option>
+                  <option>Per Suit</option>
+                  <option>Per Piece</option>
+                  <option>Custom</option>
+                </select>
+              </div>
 
-            <div className="sm:col-span-2">
-              <label className="text-xs font-bold text-slate-700 mb-1 block">Notes (Optional)</label>
-              <textarea value={staffNotes} onChange={e => setStaffNotes(e.target.value)} placeholder="Experience, specialty notes..." className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" rows={2} />
-            </div>
+              <Field label={payType === 'Monthly Salary' ? 'Monthly Salary (Rs.)' : 'Rate Per Suit / Piece (Rs.)'} value={payRate} onChange={setPayRate} type="number" placeholder="Optional e.g. 25000 or 600" />
+              <Field label="Joining Date" value={joiningDate} onChange={setJoiningDate} type="date" />
 
-            {/* Login & Security PIN for Tailor */}
-            <div className="sm:col-span-2 p-3.5 bg-emerald-50/50 border border-emerald-200/80 rounded-xl space-y-2">
-              <p className="text-xs font-bold text-[#0B1F3A]">Tailor Mobile Login &amp; Security PIN</p>
-              <p className="text-[11px] text-slate-500">The tailor will log in on mobile using their mobile number and 6-digit PIN to check assigned suits.</p>
-              <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
-                <Field label="Mobile Number (Login ID) *" value={staffPhone} onChange={setStaffPhone} placeholder="0300-1234567" />
-                <Field label="Security PIN (4-6 Digits)" value={staffPin} onChange={setStaffPin} type="password" placeholder="e.g. 123456" />
+              <div className="sm:col-span-2">
+                <label className="text-xs font-bold text-slate-700 mb-1 block">Notes (Optional)</label>
+                <textarea value={staffNotes} onChange={e => setStaffNotes(e.target.value)} placeholder="Experience, specialty notes..." className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" rows={2} />
               </div>
             </div>
           </div>
@@ -1429,7 +1463,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                   <span>Saving...</span>
                 </>
               ) : (
-                <span>{selectedStaff ? 'Save Changes' : staffCategory === 'tailor' ? 'Add Tailoring Staff' : 'Add Inventory User'}</span>
+                <span>{selectedStaff ? 'Save Changes' : staffCategory === 'tailor' ? 'Create Worker' : 'Add Inventory User'}</span>
               )}
             </button>
           </div>
@@ -1440,7 +1474,20 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
  {selectedStaff&&<div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
   <div className="bg-white rounded-2xl w-full max-w-4xl p-4 sm:p-6 shadow-2xl max-h-[calc(100vh-2rem)] overflow-y-auto">
    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-    <div><h2 className="text-xl font-bold">{selectedStaff.name}</h2><p className="text-xs text-slate-500">{selectedStaff.role} · {selectedStaff.payType} · Rs. {selectedStaff.payRate.toLocaleString()}</p><span className={`inline-flex mt-2 text-[10px] font-bold px-2 py-1 rounded-full ${selectedStaff.active?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'}`}>{selectedStaff.active?'Active':'Suspended'}</span></div>
+    <div>
+      <h2 className="text-xl font-bold">{selectedStaff.name}</h2>
+      <p className="text-xs text-slate-500">{selectedStaff.role} · {selectedStaff.phone || 'No mobile'} · {selectedStaff.payType} · Rs. {selectedStaff.payRate.toLocaleString()}</p>
+      <div className="flex items-center gap-2 mt-2 flex-wrap">
+        <span className={`inline-flex text-[10px] font-bold px-2 py-1 rounded-full ${selectedStaff.active?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'}`}>{selectedStaff.active?'Active':'Suspended'}</span>
+        {selectedStaff.pin && (
+          <button type="button" onClick={() => setShowSelectedStaffPin(!showSelectedStaffPin)} className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#EEF3F9] text-[#0B1F3A] border border-[#0B1F3A]/15 cursor-pointer">
+            <KeyRound className="w-3 h-3" />
+            <span>PIN: {showSelectedStaffPin ? selectedStaff.pin : '••••'}</span>
+            {showSelectedStaffPin ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+          </button>
+        )}
+      </div>
+    </div>
     <div className="flex items-center gap-2"><button type="button" onClick={toggleSelectedStaff} className={`px-3 py-2 rounded-lg text-xs font-semibold ${selectedStaff.active?'bg-amber-50 text-amber-700':'bg-emerald-50 text-emerald-700'}`}>{selectedStaff.active?'Suspend':'Activate'}</button><button type="button" onClick={deleteSelectedStaff} className="px-3 py-2 rounded-lg bg-red-50 text-red-600 text-xs font-semibold"><Trash2 className="w-3.5 h-3.5 inline mr-1"/>Delete</button><button type="button" onClick={()=>setSelectedStaff(null)} className="shrink-0 p-2 rounded-lg hover:bg-slate-100 active:scale-[0.96]"><X className="w-5 h-5"/></button></div>
    </div>
    {(() => { const st=profileStats(selectedStaff); return <>

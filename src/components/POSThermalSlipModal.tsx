@@ -86,7 +86,7 @@ export const POSThermalSlipModal: React.FC<POSThermalSlipModalProps> = ({
             top: 0 !important;
             margin: 0 !important;
             padding: ${activeFormat === 'thermal' ? '4mm' : '12mm'} !important;
-            width: ${activeFormat === 'thermal' ? '80mm' : '210mm'} !important;
+            width: ${activeFormat === 'thermal' ? '80mm' : '148mm'} !important;
             background: #fff !important;
             color: #000 !important;
             font-size: ${activeFormat === 'thermal' ? '11px' : '12px'} !important;
@@ -242,8 +242,8 @@ export const POSThermalSlipModal: React.FC<POSThermalSlipModalProps> = ({
               </>
             )}
 
-            {/* ========== FORMAT 2: A4 FULL PROFESSIONAL CORPORATE INVOICE ========== */}
-            {activeFormat === 'a4' && (
+            {/* ========== FORMAT 2: A5 PROFESSIONAL CORPORATE INVOICE ========== */}
+            {activeFormat === 'a5' && (
               <div className="space-y-6 font-sans">
                 
                 {/* Header Bar */}

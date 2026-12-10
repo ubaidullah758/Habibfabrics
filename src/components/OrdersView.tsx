@@ -10,9 +10,11 @@ import {
   Trash2,
   Phone,
   MessageCircle,
-  Printer
+  Printer,
+  CheckCircle2,
+  UserRound
 } from 'lucide-react';
-import { Customer, OrderStatus, TailoringOrder, WorkshopProfile } from '../types';
+import { Customer, OrderStatus, StaffAssignment, StaffMember, TailoringOrder, WorkshopProfile } from '../types';
 import { matchCustomer } from '../utils/pakistanPhone';
 import { openWhatsAppLink, generateStatusWhatsAppMessage } from '../utils/whatsapp';
 import { useLanguage } from '../context/LanguageContext';
@@ -25,6 +27,10 @@ interface OrdersViewProps {
   customers: Customer[];
   orders: TailoringOrder[];
   workshop?: WorkshopProfile;
+  staff?: StaffMember[];
+  assignments?: StaffAssignment[];
+  onConfirmOrderComplete?: (orderId: string) => Promise<void> | void;
+  onAssignWorker?: (orderId: string, staffId: string) => Promise<void> | void;
   onUpdateOrderStatus: (orderId: string, status: OrderStatus) => void;
   onDeleteOrder?: (orderId: string) => void;
   onOpenNewOrder: (customer?: Customer) => void;
@@ -35,6 +41,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   customers,
   orders,
   workshop = DEFAULT_WORKSHOP,
+  staff = [],
+  assignments = [],
+  onConfirmOrderComplete,
+  onAssignWorker,
   onUpdateOrderStatus,
   onDeleteOrder,
   onOpenNewOrder,
@@ -51,6 +61,29 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const [isSlipModalOpen, setIsSlipModalOpen] = useState(false);
 
   const { t, tr, isRTL } = useLanguage();
+
+  const activeWorkers = staff.filter(
+    (s) => s.active && s.roleType !== 'cashier' && s.roleType !== 'inventory_staff' && !['POS Cashier', 'Inventory Staff'].includes(s.role)
+  );
+
+  const getWorkerInfoForOrder = (orderId: string) => {
+    const orderAssigns = assignments.filter((a) => a.orderId === orderId && a.status !== 'Handed Over');
+    if (orderAssigns.length === 0) return null;
+    const latest = orderAssigns[0];
+    const workerObj = staff.find((s) => s.id === latest.staffId);
+    const workerName = workerObj?.name || latest.staffName || 'Worker';
+    return {
+      assignment: latest,
+      workerName,
+      isWorkerCompleted: latest.status === 'Completed',
+    };
+  };
+
+  const workerCompletedOrders = orders.filter((order) => {
+    if (order.status === 'Completed') return false;
+    const info = getWorkerInfoForOrder(order.id);
+    return Boolean(info?.isWorkerCompleted);
+  });
 
   const flipDetailCard = () => {
     if (detailAnimating) return;
@@ -196,6 +229,48 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         })}
       </div>
 
+      {/* Worker Completed Notifications Banner */}
+      {workerCompletedOrders.length > 0 && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 sm:p-4 space-y-2.5 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-emerald-900">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="text-xs sm:text-sm font-bold">
+                {tr(
+                  `${workerCompletedOrders.length} Order(s) Completed by Worker — Ready for Owner Confirmation`,
+                  `ورکر نے ${workerCompletedOrders.length} آرڈر مکمل کر دیے ہیں`,
+                  `Worker ne ${workerCompletedOrders.length} order complete kar diye hain`
+                )}
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {workerCompletedOrders.map((ord) => {
+              const wInfo = getWorkerInfoForOrder(ord.id);
+              return (
+                <div
+                  key={ord.id}
+                  className="inline-flex items-center gap-2 bg-white border border-emerald-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs"
+                >
+                  <span className="font-mono font-bold text-[#0B1F3A]">{formatOrderCode(ord.orderNumber || ord.id)}</span>
+                  <span className="font-semibold text-slate-700">{ord.customerName}</span>
+                  <span className="text-emerald-700 font-bold">✓ {wInfo?.workerName}</span>
+                  {onConfirmOrderComplete && (
+                    <button
+                      type="button"
+                      onClick={() => onConfirmOrderComplete(ord.id)}
+                      className="px-2 py-0.5 rounded-lg bg-[#075B3A] hover:bg-[#064E31] text-white font-bold text-[11px] cursor-pointer"
+                    >
+                      {tr('Confirm Complete', 'مکمل کنفرم', 'Confirm Complete')}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Orders Table Container */}
       <div className="bg-white rounded-2xl border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] overflow-hidden">
         {/* Search Bar */}
@@ -217,6 +292,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           {filteredOrders.length > 0 ? (
             filteredOrders.map((order) => {
               const remaining = Math.max(0, order.totalAmount - (order.paidAmount || 0));
+              const wInfo = getWorkerInfoForOrder(order.id);
               return (
                 <div
                   key={order.id}
@@ -288,6 +364,50 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                       )}
                     </div>
                   </div>
+
+                  {/* Worker Assignment / Completion Row */}
+                  {(wInfo || (onAssignWorker && activeWorkers.length > 0)) && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5">
+                      {wInfo ? (
+                        <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                          wInfo.isWorkerCompleted
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-[#EEF3F9] text-[#0B1F3A] border-[#0B1F3A]/15'
+                        }`}>
+                          {wInfo.isWorkerCompleted ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <UserRound className="w-3.5 h-3.5" />}
+                          <span>
+                            {wInfo.isWorkerCompleted
+                              ? tr(`Completed by ${wInfo.workerName}`, `مکمل: ${wInfo.workerName}`, `Complete: ${wInfo.workerName}`)
+                              : tr(`Worker: ${wInfo.workerName}`, `ورکر: ${wInfo.workerName}`, `Worker: ${wInfo.workerName}`)}
+                          </span>
+                        </div>
+                      ) : (
+                        onAssignWorker && activeWorkers.length > 0 && (
+                          <select
+                            defaultValue=""
+                            onChange={(e) => {
+                              if (e.target.value) onAssignWorker(order.id, e.target.value);
+                            }}
+                            className="px-2 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-slate-50 text-[#0B1F3A] cursor-pointer"
+                          >
+                            <option value="">{tr('+ Assign Worker', '+ ورکر لگائیں', '+ Worker Lagayein')}</option>
+                            {activeWorkers.map((w) => (
+                              <option key={w.id} value={w.id}>{w.name}</option>
+                            ))}
+                          </select>
+                        )
+                      )}
+                      {wInfo?.isWorkerCompleted && order.status !== 'Completed' && onConfirmOrderComplete && (
+                        <button
+                          type="button"
+                          onClick={() => onConfirmOrderComplete(order.id)}
+                          className="px-2.5 py-1 rounded-lg bg-[#075B3A] text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          {tr('Confirm Complete', 'مکمل کنفرم کریں', 'Confirm Complete')}
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   {/* Financial amounts */}
                   <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
@@ -396,6 +516,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
               {filteredOrders.length > 0 ? (
                 filteredOrders.map((order) => {
                   const remaining = Math.max(0, order.totalAmount - (order.paidAmount || 0));
+                  const wInfo = getWorkerInfoForOrder(order.id);
                   return (
                     <tr
                       key={order.id}
@@ -442,18 +563,56 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                           </span>
                         )}
                       </td>
-                      <td className="py-4 px-4">
-                        <select
-                          value={order.status === 'In Progress' ? 'Pending' : order.status}
-                          onChange={(e) => onUpdateOrderStatus(order.id, e.target.value as OrderStatus)}
-                          onClick={(e) => e.stopPropagation()}
-                          className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-[#0B1F3A] focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/15 cursor-pointer"
-                          aria-label={`Change status for order ${order.orderNumber ?? ''}`}
-                        >
-                          {orderStatusOptions.map(status => (
-                            <option key={status} value={status}>{getStatusLabel(status)}</option>
-                          ))}
-                        </select>
+                      <td className="py-4 px-4" onClick={(e) => e.stopPropagation()}>
+                        <div className="space-y-1.5">
+                          <select
+                            value={order.status === 'In Progress' ? 'Pending' : order.status}
+                            onChange={(e) => onUpdateOrderStatus(order.id, e.target.value as OrderStatus)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 bg-white text-[#0B1F3A] focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/15 cursor-pointer"
+                            aria-label={`Change status for order ${order.orderNumber ?? ''}`}
+                          >
+                            {orderStatusOptions.map(status => (
+                              <option key={status} value={status}>{getStatusLabel(status)}</option>
+                            ))}
+                          </select>
+                          {wInfo ? (
+                            <div className="flex items-center gap-1 flex-wrap">
+                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                                wInfo.isWorkerCompleted
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                  : 'bg-[#EEF3F9] text-[#0B1F3A] border-[#0B1F3A]/15'
+                              }`}>
+                                {wInfo.isWorkerCompleted ? '✓ Done:' : '👷'} {wInfo.workerName}
+                              </span>
+                              {wInfo.isWorkerCompleted && order.status !== 'Completed' && onConfirmOrderComplete && (
+                                <button
+                                  type="button"
+                                  onClick={() => onConfirmOrderComplete(order.id)}
+                                  className="px-2 py-0.5 rounded-md bg-[#075B3A] hover:bg-[#064E31] text-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  {tr('Confirm', 'کنفرم', 'Confirm')}
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            onAssignWorker && activeWorkers.length > 0 && (
+                              <div>
+                                <select
+                                  defaultValue=""
+                                  onChange={(e) => {
+                                    if (e.target.value) onAssignWorker(order.id, e.target.value);
+                                  }}
+                                  className="px-2 py-0.5 rounded-md text-[10px] font-semibold border border-slate-200 bg-slate-50 text-slate-700 cursor-pointer"
+                                >
+                                  <option value="">{tr('+ Assign Worker', '+ ورکر لگائیں', '+ Worker Lagayein')}</option>
+                                  {activeWorkers.map((w) => (
+                                    <option key={w.id} value={w.id}>{w.name}</option>
+                                  ))}
+                                </select>
+                              </div>
+                            )
+                          )}
+                        </div>
                       </td>
                       <td className="py-4 px-4">
                         <div dir="ltr" className="font-mono font-bold text-[#0B1F3A]">

@@ -22,6 +22,7 @@ import {
   PATTI_STYLE_OPTIONS,
   SILAI_STYLE_OPTIONS,
   BUTTON_STYLE_OPTIONS,
+  STUD_CHECKBOX_OPTIONS,
 } from '../data/garmentTemplates';
 import { generateSlipWhatsAppMessage, openWhatsAppLink, getTrackOrderUrl } from '../utils/whatsapp';
 import { 
@@ -305,6 +306,11 @@ export function getInlineSegments(
     if (width) segments.push({ text: width, mono: true });
     return segments.length >= 2 ? segments : null;
   }
+  if (field.fieldType === 'stud-inline') {
+    const selectedStuds = STUD_CHECKBOX_OPTIONS.filter((o) => vals?.[o.key] === 'Y');
+    if (selectedStuds.length === 0) return null;
+    return selectedStuds.map((o) => ({ text: isUrdu ? o.urdu : o.label }));
+  }
   if (field.fieldType === 'patti-inline') {
     const { size, ready, design } = getPattiParts(vals, isUrdu);
     const segments: InlineSlipSegment[] = [];
@@ -375,6 +381,10 @@ export function formatSlipFieldValue(
     const tip = isValidTip ? translateStyleValue(rawTip, isUrdu) : '';
     const width = vals?.cuffWidth?.trim() || '';
     return [fit, tip, width].filter(Boolean).join(' ');
+  }
+  if (field.fieldType === 'stud-inline') {
+    const selectedStuds = STUD_CHECKBOX_OPTIONS.filter((o) => vals?.[o.key] === 'Y');
+    return selectedStuds.map((o) => (isUrdu ? o.urdu : o.label)).join(' · ');
   }
   if (field.fieldType === 'patti-inline') {
     const { size, ready, design } = getPattiParts(vals, isUrdu);
@@ -852,18 +862,32 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
   }) => {
     const label = isUrdu ? labelUrdu : labelEng;
     const displayVal = value && value.trim() ? value : '—';
+    const isNumericOrLatin = /^[A-Za-z0-9.\s/+×–—-]+$/.test(displayVal);
     return (
-      <div className="border-b border-slate-200 py-0.5 sm:py-1 px-0.5 sm:px-1 min-w-0">
-        <div className={`grid ${wideValue ? 'grid-cols-[34%_66%]' : 'grid-cols-[44%_56%]'} items-center gap-1 min-w-0`}>
-          <span className="text-slate-700 font-bold leading-tight text-start min-w-0 whitespace-nowrap truncate text-[10px] sm:text-xs">
+      <div className="flip-print-row border-b border-slate-300 py-0.5 px-0.5 sm:px-1 min-w-0">
+        <div className={`grid ${wideValue ? 'grid-cols-[32%_68%]' : 'grid-cols-[44%_56%]'} items-center gap-1 min-w-0`}>
+          <span
+            className={`text-black font-semibold text-start min-w-0 whitespace-nowrap overflow-visible ${
+              isUrdu ? 'text-[19px] sm:text-[20px] leading-[1.3]' : 'text-xs sm:text-[13px] leading-tight'
+            }`}
+          >
             {label} :
           </span>
-          <span dir="auto" className="text-center font-mono font-bold text-slate-950 px-1 min-w-0 break-words leading-snug text-[11px] sm:text-xs md:text-sm">
+          <span
+            dir="auto"
+            className={`text-center font-bold text-black px-1 min-w-0 break-words ${
+              isNumericOrLatin
+                ? 'font-mono text-[15px] sm:text-[16px] leading-snug'
+                : isUrdu
+                  ? 'text-[19px] sm:text-[20px] leading-[1.3]'
+                  : 'text-[13px] sm:text-sm leading-snug'
+            }`}
+          >
             {displayVal}
           </span>
         </div>
         {subNote && (
-          <div className="text-[10px] sm:text-[11px] font-bold text-[#0B1F3A] leading-snug pt-0.5 text-center break-words">
+          <div className="text-[12px] sm:text-[13px] font-bold text-[#0B1F3A] leading-snug pt-0.5 text-center break-words">
             {subNote}
           </div>
         )}
@@ -885,26 +909,38 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
   }) => {
     const label = isUrdu ? labelUrdu : labelEng;
     return (
-      <div className={compact ? 'py-0.5 px-0.5 min-w-0' : 'border-b border-slate-200 py-0.5 sm:py-1 px-0.5 sm:px-1 min-w-0'}>
-        <div className="grid grid-cols-[34%_66%] items-center gap-1 min-w-0">
-          <span className="text-slate-700 font-bold leading-tight text-start min-w-0 whitespace-nowrap truncate text-[10px] sm:text-xs">
+      <div className={compact ? 'py-0.5 px-0.5 min-w-0' : 'flip-print-row border-b border-slate-300 py-0.5 px-0.5 sm:px-1 min-w-0'}>
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <span
+            className={`text-black font-semibold text-start shrink-0 whitespace-nowrap overflow-visible ${
+              isUrdu ? 'text-[19px] sm:text-[20px] leading-[1.3]' : 'text-xs sm:text-[13px] leading-tight'
+            }`}
+          >
             {label} :
           </span>
-          <div className="flex items-center justify-center flex-wrap gap-x-2.5 gap-y-0.5 px-1 min-w-0 text-[11px] sm:text-xs">
+          <div
+            className={`flex items-center justify-end flex-nowrap gap-x-2 px-0.5 min-w-0 whitespace-nowrap ${
+              isUrdu ? 'text-[18.5px] sm:text-[19.5px]' : 'text-[13px]'
+            }`}
+          >
             {segments.map((seg, idx) => (
               <React.Fragment key={`${seg.prefix || ''}-${seg.text}-${idx}`}>
                 {idx > 0 && (
-                  <span className="h-3.5 w-px bg-slate-300 shrink-0" aria-hidden="true" />
+                  <span className="h-3.5 w-px bg-slate-400 shrink-0" aria-hidden="true" />
                 )}
                 <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
                   {seg.prefix && (
-                    <span className="text-slate-600 font-bold text-[10px] sm:text-[11px]">
+                    <span className={`text-slate-800 font-semibold ${isUrdu ? 'text-[17px] sm:text-[18px]' : 'text-xs'}`}>
                       {seg.prefix}
                     </span>
                   )}
                   <span
                     dir="auto"
-                    className={seg.mono ? 'font-mono font-bold text-slate-950' : 'font-bold text-slate-950'}
+                    className={
+                      seg.mono
+                        ? 'font-mono font-bold text-black text-[15px] sm:text-[16px]'
+                        : `font-semibold text-black ${isUrdu ? 'text-[18.5px] sm:text-[19.5px] leading-[1.28]' : 'text-[13px]'}`
+                    }
                   >
                     {seg.text}
                   </span>
@@ -938,15 +974,30 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
         
         {/* Clean Print Styles: Portal isolates printable slip so nothing crops or hides on desktop or mobile */}
         <style>{`
+          .urdu-font,
+          .urdu-font h2,
+          .urdu-font h3,
+          .urdu-font p,
+          .urdu-font span,
+          .urdu-font div,
+          .urdu-font td,
+          .urdu-font th {
+            font-family: 'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif !important;
+          }
           .urdu-font {
-            font-family: 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif !important;
-            line-height: 1.55 !important;
+            line-height: 1.45 !important;
+          }
+          .urdu-font .font-mono,
+          .urdu-font .font-sans,
+          .urdu-font .font-mono span {
+            font-family: 'Plus Jakarta Sans', ui-monospace, SFMono-Regular, monospace !important;
+            line-height: 1.3 !important;
+          }
+          @page {
+            size: ${format === 'thermal' ? '80mm auto' : 'A5 portrait'};
+            margin: ${format === 'thermal' ? '2mm' : '2.5mm'};
           }
           @media print {
-            @page {
-              size: ${format === 'thermal' ? '80mm auto' : 'A4 portrait'};
-              margin: ${format === 'thermal' ? '2mm' : '8mm'} !important;
-            }
             *, *::before, *::after {
               box-sizing: border-box !important;
             }
@@ -994,27 +1045,121 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
               max-height: none !important;
               overflow: visible !important;
               margin: 0 auto !important;
-              padding: ${format === 'thermal' ? '2.5mm' : '4mm 5mm'} !important;
-              border: ${format === 'thermal' ? '1px dashed #000000' : '1.5px solid #0B1F3A'} !important;
-              border-radius: ${format === 'thermal' ? '0px' : '8px'} !important;
+              padding: ${format === 'thermal' ? '2.5mm' : '1.2mm 2.2mm'} !important;
+              border: ${format === 'thermal' ? '1px dashed #000000' : '1.5px solid #000000'} !important;
+              border-radius: ${format === 'thermal' ? '0px' : '6px'} !important;
               background: #ffffff !important;
               color: #000000 !important;
               box-shadow: none !important;
               transform: none !important;
               opacity: 1 !important;
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
             }
-            #printable-slip-target .urdu-font {
-              line-height: 1.35 !important;
+            #printable-slip-target [class*="text-slate-"] {
+              color: #000000 !important;
+            }
+            #printable-slip-target [class*="border-slate-200"],
+            #printable-slip-target [class*="border-slate-300"] {
+              border-color: #475569 !important;
+            }
+            #printable-slip-target [class*="border-slate-400"] {
+              border-color: #000000 !important;
+            }
+            #printable-slip-target .urdu-font,
+            #printable-slip-target .urdu-font span {
+              font-family: 'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', 'Noto Sans Arabic', 'Segoe UI', Tahoma, sans-serif !important;
+              line-height: 1.12 !important;
+            }
+            #printable-slip-target .urdu-font .font-mono,
+            #printable-slip-target .urdu-font .font-sans,
+            #printable-slip-target .urdu-font .font-mono span {
+              font-family: 'Plus Jakarta Sans', ui-monospace, SFMono-Regular, monospace !important;
+              line-height: 1.12 !important;
+            }
+            #printable-slip-target .flip-print-a5-stack > * + * {
+              margin-top: 2px !important;
+            }
+            #printable-slip-target .flip-print-measurement-wrap {
+              margin-top: 2px !important;
+            }
+            #printable-slip-target .flip-print-measurement-wrap > * + * {
+              margin-top: 2px !important;
+            }
+            #printable-slip-target .flip-print-a4-header {
+              padding-bottom: 2px !important;
+            }
+            #printable-slip-target .flip-print-title-wrap {
+              margin-top: 1px !important;
+              margin-bottom: 1px !important;
+            }
+            #printable-slip-target .flip-print-title-pill {
+              min-height: 0 !important;
+              padding: 1px 18px !important;
+            }
+            #printable-slip-target .flip-print-meta-grid {
+              padding: 2px 6px !important;
+            }
+            #printable-slip-target .flip-print-meta-row {
+              min-height: 17px !important;
+            }
+            #printable-slip-target .flip-print-garment-bar {
+              padding-top: 1px !important;
+              padding-bottom: 1px !important;
+            }
+            #printable-slip-target .flip-print-col {
+              padding: 3px 6px !important;
+              gap: 3px !important;
+            }
+            #printable-slip-target .flip-print-col > * + * {
+              margin-top: 2px !important;
+            }
+            #printable-slip-target .flip-print-compact-list > * + * {
+              margin-top: 0px !important;
+            }
+            #printable-slip-target .flip-print-section-head {
+              padding-bottom: 0px !important;
+            }
+            #printable-slip-target .flip-print-section-divider {
+              padding-top: 3px !important;
+              margin-top: 2px !important;
+            }
+            #printable-slip-target .flip-print-row {
+              padding-top: 0px !important;
+              padding-bottom: 0px !important;
+            }
+            #printable-slip-target .flip-print-badges {
+              gap: 3px !important;
+              padding-top: 3px !important;
+            }
+            #printable-slip-target .flip-print-badge {
+              padding: 0px 6px !important;
+              font-size: 15px !important;
+              line-height: 1.14 !important;
+            }
+            #printable-slip-target .flip-print-notes-box {
+              margin-top: 2px !important;
+              min-height: 48px !important;
+              padding: 3px 6px !important;
+            }
+            #printable-slip-target .flip-print-footer {
+              padding-top: 1px !important;
+              margin-top: 2px !important;
+            }
+            #printable-slip-target .flip-print-footer p {
+              font-size: 14.5px !important;
+              line-height: 1.16 !important;
             }
             #printable-slip-target h1 {
-              font-size: 0.9rem !important;
+              font-size: 12px !important;
             }
             #printable-slip-target .flip-print-a4-brand h1 {
-              font-size: 14.5px !important;
+              font-size: 12px !important;
               white-space: nowrap !important;
             }
             #printable-slip-target h2 {
-              font-size: 0.95rem !important;
+              font-size: 14.5px !important;
+              line-height: 1.15 !important;
             }
             #printable-slip-target tr {
               page-break-inside: avoid !important;
@@ -1028,8 +1173,11 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
             }
             #printable-slip-target .flip-print-desktop-table {
               display: block !important;
-              page-break-inside: avoid !important;
-              break-inside: avoid !important;
+            }
+            #printable-slip-target .flip-print-meta-grid {
+              display: grid !important;
+              grid-template-columns: 1fr 1fr !important;
+              gap: ${format === 'a5' ? '10px' : '16px'} !important;
             }
             #printable-slip-target .flip-print-a4-header {
               display: flex !important;
@@ -1086,12 +1234,12 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                 <div className="inline-flex items-center bg-[#071529] rounded-lg p-0.5 border border-white/15 text-[11px] font-semibold">
                   <button
                     type="button"
-                    onClick={() => handleFormatChange('a4')}
+                    onClick={() => handleFormatChange('a5')}
                     className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-                      format === 'a4' ? 'bg-[#C89214] text-[#071529] font-bold shadow-xs' : 'text-slate-300 hover:text-white'
+                      format === 'a5' ? 'bg-[#C89214] text-[#071529] font-bold shadow-xs' : 'text-slate-300 hover:text-white'
                     }`}
                   >
-                    A4
+                    A5
                   </button>
                   <button
                     type="button"
@@ -1172,58 +1320,60 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
         {/* ----------------------------------------------------
             PRINTABLE SLIP CONTAINER (Clean Full Card, Swipeable/Responsive on Mobile)
            ---------------------------------------------------- */}
-        <div id="flip-print-slip-wrapper" className="w-full max-w-2xl mx-auto overflow-x-hidden">
+        <div id="flip-print-slip-wrapper" className={`w-full mx-auto overflow-x-hidden ${format === 'a5' ? 'max-w-[580px]' : 'max-w-2xl'}`}>
           <div 
             id="printable-slip-target" 
-            className={`bg-white text-slate-900 border border-slate-300 shadow-2xl transition-all duration-200 relative mb-4 w-full max-w-full overflow-x-hidden ${
+            className={`bg-white text-slate-900 border border-slate-400 shadow-2xl transition-all duration-200 relative mb-4 w-full max-w-full overflow-x-hidden ${
               isFlipping ? 'scale-95 opacity-50' : 'scale-100 opacity-100'
             } ${
               isUrdu ? 'urdu-font' : 'font-sans'
             } ${
               format === 'thermal' 
                 ? 'max-w-[380px] mx-auto p-2.5 sm:p-3 text-xs rounded-xl' 
-                : 'max-w-2xl mx-auto p-2 sm:p-5 text-xs sm:text-sm rounded-2xl'
+                : format === 'a5'
+                  ? 'max-w-[580px] mx-auto p-2.5 sm:p-3.5 text-xs sm:text-sm rounded-2xl'
+                  : 'max-w-2xl mx-auto p-2 sm:p-5 text-xs sm:text-sm rounded-2xl'
             }`}
           >
 
           {/* ====================================================
-              A4 FORMAT
+              A5 / A4 PAGE FORMAT
              ==================================================== */}
-          {format === 'a4' ? (
-            <div className="space-y-2 text-slate-950">
+          {format !== 'thermal' ? (
+            <div className="flip-print-a5-stack space-y-1.5 text-black">
               
               {/* Header: Centered Boutique Stack on Mobile, Balanced Two-Column Letterhead on Desktop/Print */}
-              <div dir="ltr" className="flip-print-a4-header pb-2.5 border-b border-slate-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+              <div dir="ltr" className="flip-print-a4-header border-b border-slate-400 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 pb-1 sm:gap-2">
                 {/* Brand Block: Centered Logo + Title + Tagline on Mobile; Left-Aligned on Desktop */}
-                <div className="flip-print-a4-brand flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2.5 min-w-0 sm:flex-1 text-center sm:text-left">
+                <div className="flip-print-a4-brand flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2 min-w-0 sm:flex-1 text-center sm:text-left">
                   {workshop.logoUrl ? (
-                    <img src={workshop.logoUrl} alt={shopName} className="w-10 h-10 rounded-xl object-cover border border-[#C89214] shrink-0" />
+                    <img src={workshop.logoUrl} alt={shopName} className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg object-cover border border-[#C89214] shrink-0" />
                   ) : (
-                    <img src="/habib-fabrics-icon.svg" alt={shopName} className="w-10 h-10 rounded-xl object-cover border border-[#C89214] shrink-0" />
+                    <img src="/habib-fabrics-icon.svg" alt={shopName} className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg object-cover border border-[#C89214] shrink-0" />
                   )}
                   <div className="min-w-0 flex-1">
-                    <h1 className="text-[13.5px] sm:text-[14.5px] sm:whitespace-nowrap print:whitespace-nowrap font-extrabold tracking-tight text-[#0B1F3A] leading-tight">
+                    <h1 className="text-[12px] sm:text-[13px] sm:whitespace-nowrap print:whitespace-nowrap font-extrabold tracking-tight text-[#0B1F3A] leading-tight">
                       {shopName}
                     </h1>
-                    <p className="text-[8.5px] sm:text-[9px] sm:whitespace-nowrap print:whitespace-nowrap uppercase tracking-[0.06em] text-[#B8860B] font-bold mt-0.5 font-sans leading-snug">
+                    <p className="text-[7.5px] sm:text-[8px] sm:whitespace-nowrap print:whitespace-nowrap uppercase tracking-[0.05em] text-[#B8860B] font-bold mt-0.5 font-sans leading-snug">
                       {shopTagline}
                     </p>
                   </div>
                 </div>
 
                 {/* Contact Block: Centered Phone Pill + Full Address Directly Below on Mobile; Right-Aligned on Desktop */}
-                <div className="flip-print-a4-contact flex flex-col items-center sm:items-end justify-center gap-1.5 sm:gap-1 min-w-0 w-full sm:w-auto sm:max-w-[44%] print:max-w-[44%] shrink-0 pt-2 sm:pt-0 border-t border-slate-100 sm:border-t-0">
+                <div className="flip-print-a4-contact flex flex-col items-center sm:items-end justify-center gap-0.5 min-w-0 w-full sm:w-auto sm:max-w-[46%] print:max-w-[46%] shrink-0 pt-1.5 sm:pt-0 border-t border-slate-100 sm:border-t-0">
                   {displayShopPhone && (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-lg bg-[#FDF9EE] border border-[#E5D39E]">
-                      <Phone className="w-3 h-3 text-[#C89214] shrink-0" />
-                      <span dir="ltr" className="font-mono font-extrabold text-[11px] sm:text-xs text-[#0B1F3A] tracking-wide whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FDF9EE] border border-[#E5D39E]">
+                      <Phone className="w-2.5 h-2.5 text-[#C89214] shrink-0" />
+                      <span dir="ltr" className="font-mono font-bold text-[10px] sm:text-[10.5px] text-[#0B1F3A] tracking-wide whitespace-nowrap">
                         {displayShopPhone}
                       </span>
                     </div>
                   )}
                   {shopAddress && (
-                    <p className="text-center sm:text-right text-[10px] text-slate-600 font-medium leading-snug break-words min-w-0">
-                      <MapPin className="inline-block w-3 h-3 text-[#B8860B] -mt-0.5 mr-1 align-middle" />
+                    <p className="text-center sm:text-right text-[8px] sm:text-[8.5px] text-slate-800 font-medium leading-tight break-words min-w-0">
+                      <MapPin className="inline-block w-2.5 h-2.5 text-[#B8860B] -mt-0.5 mr-0.5 align-middle" />
                       <span className={isUrdu ? 'urdu-font font-semibold' : ''}>
                         {shopAddress}
                       </span>
@@ -1233,9 +1383,9 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
               </div>
 
               {/* Center Title Badge */}
-              <div className="flex justify-center my-1 sm:my-1.5 overflow-visible">
-                <div className="inline-flex items-center justify-center bg-[#0B1F3A] text-white px-8 sm:px-14 py-1 sm:pt-2 sm:pb-1.5 rounded-xl shadow-xs text-center min-h-[36px] sm:min-h-[42px] overflow-visible border border-[#C89214]/40">
-                  <h2 className="text-sm sm:text-lg font-bold tracking-wide leading-relaxed whitespace-nowrap overflow-visible">
+              <div className="flip-print-title-wrap flex justify-center my-0.5 overflow-visible">
+                <div className="flip-print-title-pill inline-flex items-center justify-center bg-[#0B1F3A] text-white rounded-lg shadow-xs text-center overflow-visible border border-[#C89214]/40 px-6 py-0.5 min-h-[24px]">
+                  <h2 className={`${isUrdu ? 'text-[17px] sm:text-[19px]' : 'text-xs sm:text-sm'} font-bold tracking-wide leading-tight whitespace-nowrap overflow-visible`}>
                     {slipType === 'order' 
                       ? (isUrdu ? 'آرڈر سلپ' : 'ORDER SLIP')
                       : (isUrdu ? 'پیمائش سلپ' : 'MEASUREMENT SLIP')
@@ -1247,56 +1397,58 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
               {/* Customer & Order Details Meta Box */}
               <div 
                 dir={isUrdu ? 'rtl' : 'ltr'}
-                className="border border-slate-300 rounded-xl p-2 sm:p-4 text-xs sm:text-sm font-semibold grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-5 bg-white overflow-visible"
+                className={`flip-print-meta-grid border border-slate-400 rounded-xl font-semibold grid grid-cols-1 sm:grid-cols-2 bg-white overflow-visible p-1.5 sm:p-2 gap-1 sm:gap-3 ${
+                  isUrdu ? 'text-[17px] sm:text-[18px]' : 'text-xs sm:text-[13px]'
+                }`}
               >
                 {/* Customer Meta */}
-                <div className="space-y-1 sm:space-y-1.5 overflow-visible">
-                  <div className="flex items-center justify-between border-b border-dotted border-slate-300 py-1 sm:py-1.5 min-h-[28px] sm:min-h-[34px] overflow-visible">
-                    <span className="text-slate-700 font-bold whitespace-nowrap shrink-0 leading-relaxed">
+                <div className="flip-print-compact-list space-y-0.5 overflow-visible">
+                  <div className="flip-print-meta-row flex items-center justify-between border-b border-dotted border-slate-400 overflow-visible py-0 min-h-[20px]">
+                    <span className="text-black font-semibold whitespace-nowrap shrink-0 leading-[1.3]">
                       {isUrdu ? 'کسٹمر کا نام :' : 'Customer Name :'}
                     </span>
-                    <span className="font-bold text-slate-950 text-xs sm:text-sm px-1.5 leading-normal flex items-center justify-end gap-1 flex-wrap">
+                    <span className="font-bold text-black px-1 leading-tight flex items-center justify-end gap-1 flex-wrap text-[13px] sm:text-sm font-sans">
                       <span>{customer.name}</span>
                       {familyRecipient && (
-                        <span className="text-slate-600 font-medium text-[11px] sm:text-xs">
+                        <span className="text-slate-700 font-medium text-xs">
                           ({familyRecipient})
                         </span>
                       )}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between border-b border-dotted border-slate-300 py-1 sm:py-1.5 min-h-[28px] sm:min-h-[34px] overflow-visible">
-                    <span className="text-slate-700 font-bold whitespace-nowrap shrink-0 leading-relaxed">
+                  <div className="flip-print-meta-row flex items-center justify-between border-b border-dotted border-slate-400 overflow-visible py-0 min-h-[20px]">
+                    <span className="text-black font-semibold whitespace-nowrap shrink-0 leading-[1.3]">
                       {isUrdu ? 'فون نمبر :' : 'Phone Number :'}
                     </span>
-                    <span dir="ltr" className="font-mono font-bold text-slate-900 px-1.5 leading-normal">{displayCustomerPhone}</span>
+                    <span dir="ltr" className="font-mono font-bold text-black px-1 leading-tight text-[13px] sm:text-sm">{displayCustomerPhone}</span>
                   </div>
-                  <div className="flex items-center justify-between border-b border-dotted border-slate-300 py-1 sm:py-1.5 min-h-[28px] sm:min-h-[34px] overflow-visible">
-                    <span className="text-slate-700 font-bold whitespace-nowrap shrink-0 leading-relaxed">
+                  <div className="flip-print-meta-row flex items-center justify-between border-b border-dotted border-slate-400 overflow-visible py-0 min-h-[20px]">
+                    <span className="text-black font-semibold whitespace-nowrap shrink-0 leading-[1.3]">
                       {isUrdu ? 'کسٹمر آئی ڈی :' : 'Customer ID :'}
                     </span>
-                    <span className="font-mono font-bold text-slate-900 px-1.5 leading-normal">{customerIdFormatted}</span>
+                    <span className="font-mono font-bold text-black px-1 leading-tight text-[13px] sm:text-sm">{customerIdFormatted}</span>
                   </div>
                 </div>
 
                 {/* Order Meta */}
-                <div className="space-y-1 sm:space-y-1.5 overflow-visible">
-                  <div className="flex items-center justify-between border-b border-dotted border-slate-300 py-1 sm:py-1.5 min-h-[28px] sm:min-h-[34px] overflow-visible">
-                    <span className="text-slate-700 font-bold whitespace-nowrap shrink-0 leading-relaxed">
+                <div className="flip-print-compact-list space-y-0.5 overflow-visible">
+                  <div className="flip-print-meta-row flex items-center justify-between border-b border-dotted border-slate-400 overflow-visible py-0 min-h-[20px]">
+                    <span className="text-black font-semibold whitespace-nowrap shrink-0 leading-[1.3]">
                       {isUrdu ? 'آرڈر نمبر :' : 'Order No :'}
                     </span>
-                    <span className="font-mono font-bold text-slate-950 px-1.5 leading-normal">{orderNoFormatted}</span>
+                    <span className="font-mono font-bold text-black px-1 leading-tight text-[13px] sm:text-sm">{orderNoFormatted}</span>
                   </div>
-                  <div className="flex items-center justify-between border-b border-dotted border-slate-300 py-1 sm:py-1.5 min-h-[28px] sm:min-h-[34px] overflow-visible">
-                    <span className="text-slate-700 font-bold whitespace-nowrap shrink-0 leading-relaxed">
-                      {isUrdu ? 'آرڈر تاریخ :' : 'Order Date :'}
+                  <div className="flip-print-meta-row flex items-center justify-between border-b border-dotted border-slate-400 overflow-visible py-0 min-h-[20px]">
+                    <span className="text-black font-semibold whitespace-nowrap shrink-0 leading-[1.3]">
+                      {isUrdu ? 'تاریخ بکنگ :' : 'Booking Date :'}
                     </span>
-                    <span className="font-semibold text-slate-900 px-1.5 leading-relaxed">{orderDateFormatted}</span>
+                    <span className="font-semibold text-black px-1 leading-[1.3]">{orderDateFormatted}</span>
                   </div>
-                  <div className="flex items-center justify-between border-b border-dotted border-slate-300 py-1 sm:py-1.5 min-h-[28px] sm:min-h-[34px] overflow-visible">
-                    <span className="text-slate-700 font-bold whitespace-nowrap shrink-0 leading-relaxed">
-                      {isUrdu ? 'ڈلیوری تاریخ :' : 'Delivery Date :'}
+                  <div className="flip-print-meta-row flex items-center justify-between border-b border-dotted border-slate-400 overflow-visible py-0 min-h-[20px]">
+                    <span className="text-black font-semibold whitespace-nowrap shrink-0 leading-[1.3]">
+                      {isUrdu ? 'تاریخ واپسی :' : 'Return Date :'}
                     </span>
-                    <span className="font-bold text-slate-950 px-1.5 leading-relaxed">{deliveryDateFormatted}</span>
+                    <span className="font-semibold text-black px-1 leading-[1.3]">{deliveryDateFormatted}</span>
                   </div>
                 </div>
               </div>
@@ -1422,7 +1574,7 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                   MEASUREMENT SLIP VIEW (Mobile Responsive Cards + Print/Desktop Table, Zero Duplicates)
                  -------------------------------------------------------- */}
               {slipType === 'measurement' && (
-                <div dir={isUrdu ? 'rtl' : 'ltr'} className="space-y-2.5 mt-1.5 overflow-visible">
+                <div dir={isUrdu ? 'rtl' : 'ltr'} className="flip-print-measurement-wrap space-y-2.5 mt-1.5 overflow-visible">
 
                   {orderItems.map((item, idx) => {
                     const tmpl = findMatchingTemplate(item.garment);
@@ -1598,19 +1750,19 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
 
                         {/* DESKTOP & PRINT VIEW: 2-Column Slip (Right/First: Qameez on top + Shalwar below; Left/Second: Designs + Other Details) */}
                         <div className="flip-print-desktop-table hidden md:block print:block border border-slate-400 rounded-xl overflow-hidden w-full bg-white">
-                          <div className="bg-[#0B1F3A] text-white px-3 py-1.5 flex items-center justify-between text-xs sm:text-sm font-bold">
-                            <span>
+                          <div className="flip-print-garment-bar bg-[#0B1F3A] text-white px-3 py-0.5 flex items-center justify-between font-bold">
+                            <span className={isUrdu ? 'text-[18px] sm:text-[19px] leading-[1.35]' : 'text-xs sm:text-sm'}>
                               {orderItems.length > 1 ? `${idx + 1}. ` : ''}
                               {getGarmentName(item.garment, isUrdu)}
                             </span>
-                            <span className="text-[11px] font-semibold text-[#E4B334]">
+                            <span className={`font-semibold text-[#E4B334] ${isUrdu ? 'text-[15px] sm:text-[16px] leading-[1.35]' : 'text-[11px]'}`}>
                               {isUrdu ? `پیمائش (${slipUnitLabel})` : `Measurements (${slipUnitLabel})`}
                             </span>
                           </div>
 
                           <div className="grid grid-cols-2 items-stretch text-xs sm:text-sm">
                             {/* Column 1 (Right in RTL / Left in LTR): Upper Garment on top, Lower Garment (Shalwar) below */}
-                            <div className="p-2.5 sm:p-3 border-e border-slate-400 space-y-2.5 min-w-0">
+                            <div className="flip-print-col p-2 sm:p-2.5 border-e border-slate-400 space-y-1.5 min-w-0">
                               {(() => {
                                 const nonEmptySections = tmpl.sections
                                   .map((section, sIdx) => ({
@@ -1631,14 +1783,14 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                                   return (
                                     <div
                                       key={`${item.id || idx}-sec-${section.id}`}
-                                      className={renderIdx > 0 ? 'pt-2 border-t-2 border-slate-400 space-y-1' : 'space-y-1'}
+                                      className={renderIdx > 0 ? 'flip-print-section-divider pt-2 border-t-2 border-slate-400 space-y-1' : 'space-y-1'}
                                     >
-                                      <div className="flex items-center justify-between pb-1 border-b border-slate-300">
-                                        <span className="text-[11px] sm:text-xs font-extrabold text-[#0B1F3A]">
+                                      <div className="flip-print-section-head flex items-center justify-between pb-0.5 border-b border-slate-300">
+                                        <span className={`font-bold text-[#0B1F3A] ${isUrdu ? 'text-[19px] sm:text-[20px] leading-[1.3]' : 'text-xs sm:text-[13px]'}`}>
                                           {sectionTitle}
                                         </span>
                                       </div>
-                                      <div className="space-y-0.5">
+                                      <div className="flip-print-compact-list space-y-0.5">
                                         {visibleFields.map((f) => (
                                           <MeasurementRow
                                             key={f.key}
@@ -1664,16 +1816,16 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                             </div>
 
                             {/* Column 2 (Left in RTL / Right in LTR): Designs + Other Details */}
-                            <div className="p-2.5 sm:p-3 flex flex-col justify-between gap-2.5 min-w-0">
-                              <div className="space-y-2">
-                                <div className="flex items-center justify-between pb-1 border-b border-slate-300">
-                                  <span className="text-[11px] sm:text-xs font-extrabold text-[#0B1F3A]">
+                            <div className="flip-print-col p-2 sm:p-2.5 flex flex-col justify-between gap-2 min-w-0">
+                              <div className="flip-print-compact-list space-y-1.5">
+                                <div className="flip-print-section-head flex items-center justify-between pb-0.5 border-b border-slate-300">
+                                  <span className={`font-bold text-[#0B1F3A] ${isUrdu ? 'text-[19px] sm:text-[20px] leading-[1.3]' : 'text-xs sm:text-[13px]'}`}>
                                     {isUrdu ? 'ڈیزائن' : 'Design'}
                                   </span>
                                 </div>
 
                                 {visibleStyleFields.length > 0 && (
-                                  <div className="space-y-0.5">
+                                  <div className="flip-print-compact-list space-y-0.5">
                                     {visibleStyleFields.map((f) => {
                                       const segments = getInlineSegments(vals, f, isUrdu);
                                       return segments ? (
@@ -1697,11 +1849,13 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                                 )}
 
                                 {styleBadges.length > 0 && (
-                                  <div className="flex flex-wrap gap-1.5 pt-1">
+                                  <div className="flip-print-badges flex flex-wrap gap-1.5 pt-1">
                                     {styleBadges.map((b) => (
                                       <span
                                         key={b.key}
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-slate-300 text-[#0B1F3A] text-[11px] font-bold"
+                                        className={`flip-print-badge inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-white border border-slate-400 text-black font-semibold ${
+                                          isUrdu ? 'text-[17px] sm:text-[18px] leading-[1.28]' : 'text-xs'
+                                        }`}
                                       >
                                         <Check className="w-3 h-3 text-[#B8860B] stroke-[2.5] shrink-0" />
                                         <span>{b.label}</span>
@@ -1716,11 +1870,11 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                               </div>
 
                               {garmentNotes && (
-                                <div className="mt-auto border border-slate-400 rounded-lg p-2 bg-slate-50/70 text-start">
-                                  <div className="text-[11px] font-extrabold text-[#0B1F3A] border-b border-slate-300 pb-0.5 mb-1">
+                                <div className="flip-print-notes-box mt-1.5 flex-1 border-2 border-slate-600 rounded-lg p-2.5 bg-slate-50/70 text-start min-h-[95px] sm:min-h-[115px] flex flex-col">
+                                  <div className={`font-bold text-[#0B1F3A] border-b border-slate-400 pb-0.5 mb-1.5 ${isUrdu ? 'text-[19px] sm:text-[20px] leading-[1.28]' : 'text-[13px]'}`}>
                                     {isUrdu ? 'دیگر تفصیل' : 'Other Details'}
                                   </div>
-                                  <p className={`text-xs font-bold text-slate-900 whitespace-pre-wrap break-words ${isUrdu ? 'urdu-font leading-relaxed' : ''}`}>
+                                  <p className={`font-semibold text-black whitespace-pre-wrap break-words ${isUrdu ? 'urdu-font text-[19px] sm:text-[20px] leading-[1.4]' : 'text-sm'}`}>
                                     {garmentNotes}
                                   </p>
                                 </div>
@@ -1733,18 +1887,15 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                   })}
 
                   {/* Footer Tagline */}
-                  <div className="pt-1 sm:pt-2 text-center overflow-visible">
+                  <div className="flip-print-footer pt-0.5 text-center overflow-visible">
                     <div className="w-full flex items-center justify-center gap-2">
-                      <div className="h-[1px] bg-slate-300 flex-1"></div>
+                      <div className="h-[1px] bg-slate-400 flex-1"></div>
                       <div className="text-center">
-                        <p className="text-xs sm:text-sm md:text-base font-extrabold text-slate-950 tracking-wide leading-relaxed">
+                        <p className={`${isUrdu ? 'text-[16px] sm:text-[17px] leading-[1.3]' : 'text-xs sm:text-sm'} font-bold text-black tracking-wide`}>
                           {isUrdu ? 'آپ کا اعتماد ہمارا سرمایہ ہے۔' : 'Your Trust Is Our Greatest Asset.'}
                         </p>
-                        <p className="text-[9px] sm:text-xs text-slate-600 font-semibold mt-0.5">
-                          {shopName} — {shopTagline}
-                        </p>
                       </div>
-                      <div className="h-[1px] bg-slate-300 flex-1"></div>
+                      <div className="h-[1px] bg-slate-400 flex-1"></div>
                     </div>
                   </div>
 
@@ -1814,11 +1965,11 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                   <span className="font-mono">{customerIdFormatted}</span>
                 </div>
                 <div className="flex justify-between py-0.5 min-h-[20px] items-center">
-                  <span className="whitespace-nowrap leading-relaxed">{isUrdu ? 'تاریخ آرڈر :' : 'Date :'}</span>
+                  <span className="whitespace-nowrap leading-relaxed">{isUrdu ? 'تاریخ بکنگ :' : 'Booking Date :'}</span>
                   <span className="leading-relaxed">{orderDateFormatted}</span>
                 </div>
                 <div className="flex justify-between font-bold text-[#0B1F3A] py-0.5 min-h-[20px] items-center">
-                  <span className="whitespace-nowrap leading-relaxed">{isUrdu ? 'ڈلیوری تاریخ :' : 'Due Date :'}</span>
+                  <span className="whitespace-nowrap leading-relaxed">{isUrdu ? 'تاریخ واپسی :' : 'Return Date :'}</span>
                   <span className="leading-relaxed">{deliveryDateFormatted}</span>
                 </div>
               </div>

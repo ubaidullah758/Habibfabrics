@@ -24,6 +24,7 @@ import {
   PATTI_STYLE_OPTIONS,
   SADA_AASTEEN_OPTIONS,
   SILAI_STYLE_OPTIONS,
+  STUD_CHECKBOX_OPTIONS,
   StyleCheckboxDef,
 } from '../data/garmentTemplates';
 import { FlipPrintSlipModal } from './FlipPrintSlipModal';
@@ -373,7 +374,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
         <div key={field.key} className="flex items-center justify-between gap-1.5 min-w-0">
           <label
             htmlFor="meas-banType"
-            className="text-sm font-bold text-[#0B1F3A] leading-snug shrink-0"
+            className="text-[15px] sm:text-base font-bold text-[#0B1F3A] leading-snug shrink-0"
           >
             {fieldLabel}
           </label>
@@ -383,7 +384,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 id="meas-banType"
                 value={cleanBanVal}
                 onChange={(e) => handleFieldChange('banType', e.target.value)}
-                className="min-w-0 flex-1 max-w-[96px] px-1.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+                className="min-w-0 flex-1 max-w-[105px] px-1.5 py-1.5 rounded-lg text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
               >
                 <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
                 {field.selectOptions?.map((opt) => (
@@ -392,7 +393,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                   </option>
                 ))}
               </select>
-              <span className="text-[11px] sm:text-xs font-bold text-[#0B1F3A] shrink-0 whitespace-nowrap">
+              <span className="text-xs sm:text-sm font-bold text-[#0B1F3A] shrink-0 whitespace-nowrap">
                 {tr('Nok Size', 'نوک سائز', 'Nok Size')}
               </span>
               <input
@@ -402,7 +403,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 value={nokSizeVal}
                 onChange={(e) => handleFieldChange('collarNokSize', e.target.value)}
                 placeholder={tr('Size', 'سائز', 'Size')}
-                className="w-14 sm:w-16 shrink-0 px-1.5 py-1.5 rounded-lg font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+                className="w-14 sm:w-16 shrink-0 px-1.5 py-1.5 rounded-lg font-mono text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
               />
             </div>
           ) : (
@@ -410,7 +411,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
               id="meas-banType"
               value={cleanBanVal}
               onChange={(e) => handleFieldChange('banType', e.target.value)}
-              className="w-36 sm:w-40 shrink-0 px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+              className="w-36 sm:w-44 shrink-0 px-2.5 py-1.5 rounded-lg text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
             >
               <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
               {field.selectOptions?.map((opt) => (
@@ -420,6 +421,44 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
               ))}
             </select>
           )}
+        </div>
+      );
+    }
+
+    if (field.fieldType === 'stud-inline') {
+      return (
+        <div key={field.key} className="flex items-center justify-between gap-2 min-w-0 py-0.5">
+          <span className="text-[15px] sm:text-base font-bold text-[#0B1F3A] leading-snug shrink-0">
+            {fieldLabel}
+          </span>
+          <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-0">
+            {STUD_CHECKBOX_OPTIONS.map((opt) => {
+              const checked = formValues[opt.key] === 'Y';
+              const optLabel = isUrdu ? opt.urdu : isRoman ? opt.roman : opt.label;
+              return (
+                <button
+                  key={opt.key}
+                  id={`style-chk-${opt.key}`}
+                  type="button"
+                  onClick={() => toggleStyleCheckbox(opt.key)}
+                  className={`px-2 py-1.5 rounded-lg text-[13px] sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition border ${
+                    checked
+                      ? 'bg-white text-[#0B1F3A] border-[#C89214] shadow-2xs ring-1 ring-[#C89214]/40'
+                      : 'bg-slate-50 text-slate-800 border-slate-300 hover:bg-white'
+                  }`}
+                >
+                  <span className="leading-snug whitespace-nowrap">{optLabel}</span>
+                  <span
+                    className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                      checked ? 'bg-[#E4B334] border-[#C89214] text-[#071529]' : 'bg-white border-slate-400 text-transparent'
+                    }`}
+                  >
+                    <Check className="w-3 h-3 stroke-[3]" />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       );
     }
@@ -435,7 +474,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
           <div className="flex items-center justify-between gap-1.5 min-w-0">
             <label
               htmlFor="meas-buttonCount"
-              className="text-sm font-bold text-[#0B1F3A] leading-snug shrink-0"
+              className="text-[15px] sm:text-base font-bold text-[#0B1F3A] leading-snug shrink-0"
             >
               {fieldLabel}
             </label>
@@ -444,7 +483,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 id="meas-buttonCount"
                 value={cleanBtnVal}
                 onChange={(e) => handleFieldChange('buttonCount', e.target.value)}
-                className="min-w-0 flex-1 max-w-[140px] px-2 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+                className="min-w-0 flex-1 max-w-[155px] px-2 py-1.5 rounded-lg text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
               >
                 <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
                 {field.selectOptions?.map((opt) => (
@@ -460,7 +499,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 value={btnQtyVal}
                 onChange={(e) => handleFieldChange('buttonQty', e.target.value)}
                 placeholder={tr('Qty', 'تعداد', 'Tadad')}
-                className="w-16 sm:w-20 shrink-0 px-2 py-1.5 rounded-lg font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+                className="w-16 sm:w-20 shrink-0 px-2 py-1.5 rounded-lg font-mono text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
               />
             </div>
           </div>
@@ -472,7 +511,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
               value={btnCustomVal}
               onChange={(e) => handleFieldChange('buttonCustom', e.target.value)}
               placeholder={tr('Write button details...', 'بٹن کی تفصیل لکھیں...', 'Button ki tafseel likhein...')}
-              className="w-full px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+              className="w-full px-2.5 py-1.5 rounded-lg text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
             />
           )}
         </div>
@@ -489,7 +528,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
         <div key={field.key} className="flex items-center justify-between gap-1.5 min-w-0">
           <label
             htmlFor="meas-cuffFit"
-            className="text-sm font-bold text-[#0B1F3A] leading-snug shrink-0"
+            className="text-[15px] sm:text-base font-bold text-[#0B1F3A] leading-snug shrink-0"
           >
             {fieldLabel}
           </label>
@@ -498,7 +537,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
               id="meas-cuffFit"
               value={isInFitOptions ? cuffFitVal : ''}
               onChange={(e) => handleFieldChange('cuffFit', e.target.value)}
-              className="w-[78px] sm:w-[86px] shrink-0 px-1.5 py-1.5 rounded-lg text-xs font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+              className="w-[82px] sm:w-[92px] shrink-0 px-1.5 py-1.5 rounded-lg text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
             >
               <option value="">{tr('Fit/Dabota', 'فٹ/ڈبوٹا', 'Fit/Dabota')}</option>
               {CUFF_FIT_OPTIONS.map((opt) => (
@@ -511,7 +550,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
               id="meas-cuffTip"
               value={isInOptions ? cuffVal : ''}
               onChange={(e) => handleFieldChange('cuffTip', e.target.value)}
-              className="min-w-0 flex-1 px-1.5 py-1.5 rounded-lg text-xs font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+              className="min-w-0 flex-1 px-1.5 py-1.5 rounded-lg text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
             >
               <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
               {field.selectOptions?.map((opt) => (
@@ -527,7 +566,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
               value={cuffWidthVal}
               onChange={(e) => handleFieldChange('cuffWidth', e.target.value)}
               placeholder={tr('Size', 'سائز', 'Size')}
-              className="w-12 sm:w-14 shrink-0 px-1.5 py-1.5 rounded-lg font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+              className="w-12 sm:w-14 shrink-0 px-1.5 py-1.5 rounded-lg font-mono text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
             />
           </div>
         </div>
@@ -544,7 +583,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
         <div key={field.key} className="flex items-center gap-1.5 min-w-0">
           <label
             htmlFor="meas-pattiSize"
-            className="text-sm font-bold text-[#0B1F3A] leading-snug shrink-0"
+            className="text-[15px] sm:text-base font-bold text-[#0B1F3A] leading-snug shrink-0"
           >
             {fieldLabel}
           </label>
@@ -555,9 +594,9 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
             value={pattiSizeVal}
             onChange={(e) => handleFieldChange('pattiSize', e.target.value)}
             placeholder={tr('Size', 'سائز', 'Size')}
-            className="w-12 sm:w-14 shrink-0 px-1.5 py-1.5 rounded-lg font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+            className="w-12 sm:w-14 shrink-0 px-1.5 py-1.5 rounded-lg font-mono text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
           />
-          <span className="text-xs sm:text-sm font-bold text-[#0B1F3A] shrink-0">
+          <span className="text-sm sm:text-[15px] font-bold text-[#0B1F3A] shrink-0">
             {tr('Ready', 'تیار', 'Tayyar')}
           </span>
           <input
@@ -567,13 +606,13 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
             value={pattiReadyVal}
             onChange={(e) => handleFieldChange('pattiReady', e.target.value)}
             placeholder={tr('Size', 'سائز', 'Size')}
-            className="w-12 sm:w-14 shrink-0 px-1.5 py-1.5 rounded-lg font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+            className="w-12 sm:w-14 shrink-0 px-1.5 py-1.5 rounded-lg font-mono text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
           />
           <select
             id="meas-pattiStyle"
             value={cleanPattiStyle}
             onChange={(e) => handleFieldChange('pattiStyle', e.target.value)}
-            className="min-w-0 flex-1 px-1.5 py-1.5 rounded-lg text-xs font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+            className="min-w-0 flex-1 px-1.5 py-1.5 rounded-lg text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
           >
             <option value="">{tr('Design...', 'ڈیزائن...', 'Design...')}</option>
             {field.selectOptions?.map((opt) => (
@@ -601,18 +640,18 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
       <div key={field.key} className={`flex justify-between gap-2.5 ${showCustomInput ? 'items-start' : 'items-center'}`}>
         <label
           htmlFor={`meas-${field.key}`}
-          className={`text-sm font-bold text-[#0B1F3A] leading-snug min-w-0 ${showCustomInput ? 'pt-1.5' : ''}`}
+          className={`text-[15px] sm:text-base font-bold text-[#0B1F3A] leading-snug min-w-0 ${showCustomInput ? 'pt-1.5' : ''}`}
         >
           {fieldLabel}
         </label>
 
         {isSelect ? (
-          <div className="w-36 sm:w-40 shrink-0 space-y-1.5">
+          <div className="w-36 sm:w-44 shrink-0 space-y-1.5">
             <select
               id={`meas-${field.key}`}
               value={selectVal}
               onChange={(e) => handleFieldChange(field.key, e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+              className="w-full px-2.5 py-1.5 rounded-lg text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
             >
               <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
               {field.selectOptions!.map((opt) => (
@@ -636,7 +675,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                       ? (field.customInputPlaceholderRoman || 'Size waghera likhein...')
                       : (field.customInputPlaceholder || 'Size / details...')
                 }
-                className="w-full px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+                className="w-full px-2.5 py-1.5 rounded-lg text-sm sm:text-[15px] font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
               />
             )}
           </div>
@@ -648,7 +687,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
             value={val}
             onChange={(e) => handleFieldChange(field.key, e.target.value)}
             placeholder={field.placeholder || ''}
-            className="w-36 sm:w-40 shrink-0 px-2.5 py-1.5 rounded-lg font-mono text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+            className="w-36 sm:w-44 shrink-0 px-2.5 py-1.5 rounded-lg font-mono text-[15px] sm:text-base font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
           />
         )}
       </div>
@@ -664,7 +703,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
         id={`style-chk-${chk.key}`}
         type="button"
         onClick={() => toggleStyleCheckbox(chk.key)}
-        className={`w-full px-2.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-between gap-2 cursor-pointer transition text-start ${
+        className={`w-full px-2.5 py-2 rounded-xl text-sm sm:text-[15px] font-bold flex items-center justify-between gap-2 cursor-pointer transition text-start ${
           checked
             ? 'bg-white text-[#0B1F3A] border border-[#C89214] shadow-2xs'
             : 'bg-white text-[#0B1F3A] border border-slate-200 hover:border-slate-300 hover:bg-slate-100/70'
