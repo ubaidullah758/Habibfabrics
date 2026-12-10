@@ -12,9 +12,10 @@ export interface MeasurementFieldDef {
   roman?: string;
   placeholder?: string;
   defaultValue?: string;
-  fieldType?: 'text' | 'select';
+  fieldType?: 'text' | 'select' | 'patti-inline' | 'cuff-inline' | 'gala-inline' | 'button-inline';
   selectOptions?: SelectOptionDef[];
   customInputKey?: string;
+  customInputShowWhen?: string;
   customInputPlaceholder?: string;
   customInputPlaceholderUrdu?: string;
   customInputPlaceholderRoman?: string;
@@ -56,6 +57,7 @@ export const BAN_COLLAR_OPTIONS: SelectOptionDef[] = [
   { value: 'Full Ban', label: 'Full Ban', urdu: 'فل بین', roman: 'Full Ban' },
   { value: 'Gol Ban', label: 'Gol Ban', urdu: 'گول بین', roman: 'Gol Ban' },
   { value: 'Choras Ban', label: 'Choras Ban', urdu: 'چورس بین', roman: 'Choras Ban' },
+  { value: 'Collar', label: 'Collar', urdu: 'کالر', roman: 'Collar' },
 ];
 
 export const CUFF_SIZE_OPTIONS: SelectOptionDef[] = [
@@ -89,10 +91,14 @@ export const SHALWAR_GHERA_OPTIONS: SelectOptionDef[] = [
 ];
 
 export const CUFF_TIP_OPTIONS: SelectOptionDef[] = [
-  { value: 'Cuff Choras', label: 'Choras Cuff', urdu: 'کف چورس', roman: 'Cuff Choras' },
-  { value: 'Cuff Gol', label: 'Round Cuff', urdu: 'کف گول', roman: 'Cuff Gol' },
-  { value: 'Cuff Cut', label: 'Cut Cuff', urdu: 'کف کٹ', roman: 'Cuff Cut' },
-  { value: 'Sada Aasteen', label: 'Simple Sleeve', urdu: 'سادہ آستین', roman: 'Sada Aasteen' },
+  { value: 'Cuff Choras', label: 'Choras', urdu: 'چورس', roman: 'Choras' },
+  { value: 'Cuff Gol', label: 'Gol', urdu: 'گول', roman: 'Gol' },
+  { value: 'Cuff Cut', label: 'Cut', urdu: 'کٹ', roman: 'Cut' },
+];
+
+export const CUFF_FIT_OPTIONS: SelectOptionDef[] = [
+  { value: 'Fit', label: 'Fit', urdu: 'فٹ', roman: 'Fit' },
+  { value: 'Dabota', label: 'Dabota', urdu: 'ڈبوٹا', roman: 'Dabota' },
 ];
 
 export const PATTI_SIZE_OPTIONS: SelectOptionDef[] = [
@@ -128,20 +134,24 @@ export const CUFF_WIDTH_OPTIONS: SelectOptionDef[] = [
 ];
 
 export const PATTI_STYLE_OPTIONS: SelectOptionDef[] = [
-  { value: 'Nokdar Patti', label: 'Pointed Patti', urdu: 'نوکدار پٹی', roman: 'Nokdar Patti' },
-  { value: 'Gum Patti', label: 'Hidden (Gum) Patti', urdu: 'گم پٹی', roman: 'Gum Patti' },
   { value: 'Sada Patti', label: 'Simple Patti', urdu: 'سادہ پٹی', roman: 'Sada Patti' },
-  { value: 'Kurta Tordar', label: 'Kurta Tordar', urdu: 'کرتہ طور دار', roman: 'Kurta Tordar' },
-  { value: 'Nokdar Gum', label: 'Pointed Gum Patti', urdu: 'نوکدار گم', roman: 'Nokdar Gum' },
+  { value: 'Nokdar Patti', label: 'Pointed Patti', urdu: 'نوکدار پٹی', roman: 'Nokdar Patti' },
 ];
 
 export const SILAI_STYLE_OPTIONS: SelectOptionDef[] = [
-  { value: 'Single Silai', label: 'Single Stitch', urdu: 'سنگل سلائی', roman: 'Single Silai' },
+  { value: 'Sada Silai', label: 'Simple Stitch', urdu: 'سادہ سلائی', roman: 'Sada Silai' },
   { value: 'Double Silai', label: 'Double Stitch', urdu: 'ڈبل سلائی', roman: 'Double Silai' },
   { value: 'Chamak Tar Single Silai', label: 'Chamak Tar Single', urdu: 'چمک تار سنگل سلائی', roman: 'Chamak Tar Single Silai' },
   { value: 'Chamak Tar Double Silai', label: 'Chamak Tar Double', urdu: 'چمک تار ڈبل سلائی', roman: 'Chamak Tar Double Silai' },
-  { value: 'Chamak Tar 1 Choka', label: 'Chamak Tar 1 Choka', urdu: 'چمک تار 1 چوکہ', roman: 'Chamak Tar 1 Choka' },
-  { value: 'Chamak Tar Tri Double Silai', label: 'Chamak Tar Tri-Double', urdu: 'چمک تار ٹری ڈبل سلائی', roman: 'Chamak Tar Tri Double Silai' },
+  { value: 'Other', label: 'Other', urdu: 'دیگر', roman: 'Other' },
+];
+
+export const BUTTON_STYLE_OPTIONS: SelectOptionDef[] = [
+  { value: 'Sada Button', label: 'Simple Button', urdu: 'سادہ بٹن', roman: 'Sada Button' },
+  { value: 'Fancy Button', label: 'Fancy Button', urdu: 'فینسی بٹن', roman: 'Fancy Button' },
+  { value: 'Metal Button', label: 'Metal Button', urdu: 'میٹل بٹن', roman: 'Metal Button' },
+  { value: 'Fancy Ring Button', label: 'Fancy Ring Button', urdu: 'فینسی رنگ بٹن', roman: 'Fancy Ring Button' },
+  { value: 'Other', label: 'Other', urdu: 'دیگر', roman: 'Other' },
 ];
 
 export const MOZA_OPTIONS: SelectOptionDef[] = [
@@ -158,69 +168,55 @@ export const MOZA_OPTIONS: SelectOptionDef[] = [
 
 const KAMEEZ_STYLE_FIELDS: MeasurementFieldDef[] = [
   {
-    key: 'silaiStyle',
-    label: 'Stitching',
-    urduScript: 'سلائی',
-    roman: 'Silai',
-    fieldType: 'select',
-    selectOptions: SILAI_STYLE_OPTIONS,
-  },
-  { key: 'buttonCount', label: 'Button', urduScript: 'بٹن', roman: 'Button', placeholder: '5' },
-  {
     key: 'cuffTip',
-    label: 'Cuff Tip',
-    urduScript: 'کف نوک',
-    roman: 'Cuff Nok',
-    fieldType: 'select',
+    label: 'Cuff',
+    urduScript: 'کف',
+    roman: 'Cuff',
+    fieldType: 'cuff-inline',
     selectOptions: CUFF_TIP_OPTIONS,
   },
   {
-    key: 'cuffWidth',
-    label: 'Cuff Size',
-    urduScript: 'کف سائز',
-    roman: 'Cuff Size',
-    fieldType: 'select',
-    selectOptions: CUFF_WIDTH_OPTIONS,
+    key: 'banType',
+    label: 'Neck Design',
+    urduScript: 'گلہ ڈیزائن',
+    roman: 'Gala Design',
+    fieldType: 'gala-inline',
+    selectOptions: BAN_COLLAR_OPTIONS,
   },
   {
     key: 'pattiStyle',
     label: 'Patti',
     urduScript: 'پٹی',
     roman: 'Patti',
-    fieldType: 'select',
+    fieldType: 'patti-inline',
     selectOptions: PATTI_STYLE_OPTIONS,
   },
   {
-    key: 'pattiSize',
-    label: 'Patti Size',
-    urduScript: 'پٹی سائز',
-    roman: 'Patti Size',
-    fieldType: 'select',
-    selectOptions: PATTI_SIZE_OPTIONS,
+    key: 'buttonCount',
+    label: 'Button',
+    urduScript: 'بٹن',
+    roman: 'Button',
+    fieldType: 'button-inline',
+    selectOptions: BUTTON_STYLE_OPTIONS,
   },
   {
-    key: 'pattiTayyar',
-    label: 'Patti Length',
-    urduScript: 'پٹی لمبائی',
-    roman: 'Patti Lambai',
+    key: 'silaiStyle',
+    label: 'Stitching',
+    urduScript: 'سلائی',
+    roman: 'Silai',
     fieldType: 'select',
-    selectOptions: PATTI_LENGTH_OPTIONS,
-  },
-  {
-    key: 'pattiReady',
-    label: 'Patti Ready',
-    urduScript: 'پٹی تیار',
-    roman: 'Patti Tayyar',
-    fieldType: 'select',
-    selectOptions: PATTI_LENGTH_OPTIONS,
+    selectOptions: SILAI_STYLE_OPTIONS,
+    customInputKey: 'silaiCustom',
+    customInputShowWhen: 'Other',
+    customInputPlaceholder: 'Write stitching details...',
+    customInputPlaceholderUrdu: 'سلائی کی تفصیل لکھیں...',
+    customInputPlaceholderRoman: 'Silai ki tafseel likhein...',
   },
   {
     key: 'moza',
-    label: 'Moza',
-    urduScript: 'موزه',
-    roman: 'Moza',
-    fieldType: 'select',
-    selectOptions: MOZA_OPTIONS,
+    label: 'Moda',
+    urduScript: 'موڈا',
+    roman: 'Moda',
   },
 ];
 
@@ -232,10 +228,8 @@ const KAMEEZ_STYLE_CHECKBOXES: StyleCheckboxDef[] = [
   { key: 'chkWithoutPleat', label: 'Without Pleat', urdu: 'بغیر پلیٹ', roman: 'Baghair Plate', columnGroup: 'outer' },
   { key: 'chkDownShoulder', label: 'Down Shoulder', urdu: 'ڈون شولڈر', roman: 'Down Shoulder', columnGroup: 'outer' },
   { key: 'chkFullShoulder', label: 'Full Shoulder', urdu: 'فل شولڈر', roman: 'Full Shoulder', columnGroup: 'outer' },
-  { key: 'chkStraightDaman', label: 'Straight Daman', urdu: 'دامن سیدھا', roman: 'Daman Seedha', columnGroup: 'outer' },
+  { key: 'chkStraightDaman', label: 'Choras Daman', urdu: 'دامن چورس', roman: 'Daman Choras', columnGroup: 'outer' },
   { key: 'chkRoundDaman', label: 'Round Daman', urdu: 'دامن گول', roman: 'Daman Gol', columnGroup: 'outer' },
-  { key: 'chkSteelButton', label: 'Steel Button', urdu: 'سٹیل بٹن', roman: 'Steel Button', columnGroup: 'outer' },
-  { key: 'chkChakpattiButton', label: 'Chakpatti Button', urdu: 'چاکپٹی بٹن', roman: 'Chakpatti Button', columnGroup: 'outer' },
 ];
 
 const PANT_STYLE_CHECKBOXES: StyleCheckboxDef[] = [
@@ -292,8 +286,8 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
         title: 'Kameez / Shirt (قمیض شرٹ)',
         titleRoman: 'Kameez / Shirt',
         fields: [
-          { key: 'kameezLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai', placeholder: '40.0' },
-          { key: 'sleeveLength', label: 'Sleeve Length', urduScript: 'آستین لمبائی', roman: 'Aasteen Lambai', placeholder: '24.0' },
+          { key: 'kameezLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai' },
+          { key: 'sleeveLength', label: 'Sleeve Length', urduScript: 'آستین لمبائی', roman: 'Aasteen Lambai' },
           {
             key: 'sadaAasteen',
             label: 'Sleeve Design',
@@ -302,31 +296,12 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
             fieldType: 'select',
             selectOptions: SADA_AASTEEN_OPTIONS,
           },
-          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera', placeholder: '18.5' },
-          { key: 'neck', label: 'Neck (Gala)', urduScript: 'گلہ', roman: 'Gala', placeholder: '15.5' },
-          {
-            key: 'banType',
-            label: 'Neck Design',
-            urduScript: 'گلہ ڈیزائن',
-            roman: 'Gala Design',
-            fieldType: 'select',
-            selectOptions: BAN_COLLAR_OPTIONS,
-            customInputKey: 'banSize',
-            customInputPlaceholder: 'Size / details...',
-            customInputPlaceholderUrdu: 'سائز وغیرہ لکھیں...',
-            customInputPlaceholderRoman: 'Size waghera likhein...',
-          },
-          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati', placeholder: '42.0' },
-          { key: 'halfLoose', label: 'Half Loose', urduScript: 'ہاف لوز', roman: 'Half Loose', placeholder: '22.0' },
-          { key: 'daman', label: 'Daman', urduScript: 'دامن', roman: 'Daman', placeholder: '24.0' },
-          {
-            key: 'cuff',
-            label: 'Cuff',
-            urduScript: 'کف',
-            roman: 'Cuff',
-            fieldType: 'select',
-            selectOptions: CUFF_SIZE_OPTIONS,
-          },
+          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera' },
+          { key: 'collarSize', label: 'Collar', urduScript: 'کالر', roman: 'Collar' },
+          { key: 'banSize', label: 'Ban', urduScript: 'بین', roman: 'Ban' },
+          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati' },
+          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar' },
+          { key: 'daman', label: 'Ghera', urduScript: 'گھیرا', roman: 'Ghera' },
         ],
       },
       {
@@ -334,17 +309,10 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
         title: 'Shalwar (شلوار)',
         titleRoman: 'Shalwar',
         fields: [
-          { key: 'shalwarLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai', placeholder: '39.0' },
-          { key: 'bottom', label: 'Paincha', urduScript: 'پانچہ', roman: 'Paincha', placeholder: '8.5' },
-          { key: 'pajamaInseam', label: 'Asan', urduScript: 'آسن', roman: 'Asan', placeholder: '16.5' },
-          {
-            key: 'shalwarHip',
-            label: 'Shalwar Ghera',
-            urduScript: 'شلوار گھیر',
-            roman: 'Shalwar Ghera',
-            fieldType: 'select',
-            selectOptions: SHALWAR_GHERA_OPTIONS,
-          },
+          { key: 'shalwarLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai' },
+          { key: 'bottom', label: 'Paincha', urduScript: 'پانچہ', roman: 'Paincha' },
+          { key: 'pajamaInseam', label: 'Asan', urduScript: 'آسن', roman: 'Asan' },
+          { key: 'shalwarHip', label: 'Shalwar Ghera', urduScript: 'شلوار گھیرا', roman: 'Shalwar Ghera' },
         ],
       },
     ],
@@ -366,10 +334,10 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
         title: 'Pant (پینٹ)',
         titleRoman: 'Pant',
         fields: [
-          { key: 'trouserLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai', placeholder: '40.0' },
-          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar', placeholder: '34.0' },
-          { key: 'hip', label: 'Hip', urduScript: 'ہپ', roman: 'Hip', placeholder: '40.0' },
-          { key: 'bottom', label: 'Pancha', urduScript: 'پانچہ', roman: 'Paincha', placeholder: '14.5' },
+          { key: 'trouserLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai' },
+          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar' },
+          { key: 'hip', label: 'Hip', urduScript: 'ہپ', roman: 'Hip' },
+          { key: 'bottom', label: 'Pancha', urduScript: 'پانچہ', roman: 'Paincha' },
         ],
       },
     ],
@@ -390,12 +358,12 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
         title: 'Coat (کوٹ)',
         titleRoman: 'Coat',
         fields: [
-          { key: 'coatLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai', placeholder: '30.0' },
-          { key: 'sleeveLength', label: 'Sleeve', urduScript: 'آستین', roman: 'Aasteen', placeholder: '25.0' },
-          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera', placeholder: '18.5' },
-          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati', placeholder: '41.0' },
-          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar', placeholder: '37.5' },
-          { key: 'hip', label: 'Hip', urduScript: 'ہپ', roman: 'Hip', placeholder: '42.0' },
+          { key: 'coatLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai' },
+          { key: 'sleeveLength', label: 'Sleeve', urduScript: 'آستین', roman: 'Aasteen' },
+          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera' },
+          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati' },
+          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar' },
+          { key: 'hip', label: 'Hip', urduScript: 'ہپ', roman: 'Hip' },
         ],
       },
     ],
@@ -416,12 +384,12 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
         title: 'Waistcoat (واسکٹ)',
         titleRoman: 'Waistcoat',
         fields: [
-          { key: 'waistcoatLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai', placeholder: '27.5' },
-          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera', placeholder: '17.5' },
-          { key: 'neck', label: 'Neck (Gala)', urduScript: 'گلہ', roman: 'Gala', placeholder: '16.0' },
-          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati', placeholder: '40.0' },
-          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar', placeholder: '37.0' },
-          { key: 'hip', label: 'Hip', urduScript: 'ہپ', roman: 'Hip', placeholder: '41.0' },
+          { key: 'waistcoatLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai' },
+          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera' },
+          { key: 'neck', label: 'Neck (Gala)', urduScript: 'گلہ', roman: 'Gala' },
+          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati' },
+          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar' },
+          { key: 'hip', label: 'Hip', urduScript: 'ہپ', roman: 'Hip' },
         ],
       },
     ],
@@ -443,8 +411,8 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
         title: 'Kurta (کُرتا)',
         titleRoman: 'Kurta',
         fields: [
-          { key: 'kurtaLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai', placeholder: '41.0' },
-          { key: 'sleeveLength', label: 'Sleeve Length', urduScript: 'آستین لمبائی', roman: 'Aasteen Lambai', placeholder: '24.5' },
+          { key: 'kurtaLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai' },
+          { key: 'sleeveLength', label: 'Sleeve Length', urduScript: 'آستین لمبائی', roman: 'Aasteen Lambai' },
           {
             key: 'sadaAasteen',
             label: 'Sleeve Design',
@@ -453,31 +421,12 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
             fieldType: 'select',
             selectOptions: SADA_AASTEEN_OPTIONS,
           },
-          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera', placeholder: '18.5' },
-          { key: 'neck', label: 'Neck (Gala)', urduScript: 'گلہ', roman: 'Gala', placeholder: '16.0' },
-          {
-            key: 'banType',
-            label: 'Neck Design',
-            urduScript: 'گلہ ڈیزائن',
-            roman: 'Gala Design',
-            fieldType: 'select',
-            selectOptions: BAN_COLLAR_OPTIONS,
-            customInputKey: 'banSize',
-            customInputPlaceholder: 'Size / details...',
-            customInputPlaceholderUrdu: 'سائز وغیرہ لکھیں...',
-            customInputPlaceholderRoman: 'Size waghera likhein...',
-          },
-          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati', placeholder: '42.0' },
-          { key: 'halfLoose', label: 'Half Loose', urduScript: 'ہاف لوز', roman: 'Half Loose', placeholder: '22.5' },
-          { key: 'daman', label: 'Daman', urduScript: 'دامن', roman: 'Daman', placeholder: '25.0' },
-          {
-            key: 'cuff',
-            label: 'Cuff',
-            urduScript: 'کف',
-            roman: 'Cuff',
-            fieldType: 'select',
-            selectOptions: CUFF_SIZE_OPTIONS,
-          },
+          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera' },
+          { key: 'collarSize', label: 'Collar', urduScript: 'کالر', roman: 'Collar' },
+          { key: 'banSize', label: 'Ban', urduScript: 'بین', roman: 'Ban' },
+          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati' },
+          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar' },
+          { key: 'daman', label: 'Ghera', urduScript: 'گھیرا', roman: 'Ghera' },
         ],
       },
       {
@@ -485,17 +434,10 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
         title: 'Pajama / Shalwar (پاجامہ / شلوار)',
         titleRoman: 'Pajama / Shalwar',
         fields: [
-          { key: 'pajamaLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai', placeholder: '39.0' },
-          { key: 'bottom', label: 'Paincha', urduScript: 'پانچہ', roman: 'Paincha', placeholder: '7.5' },
-          { key: 'pajamaInseam', label: 'Asan', urduScript: 'آسن', roman: 'Asan', placeholder: '16.5' },
-          {
-            key: 'shalwarHip',
-            label: 'Shalwar Ghera',
-            urduScript: 'شلوار گھیر',
-            roman: 'Shalwar Ghera',
-            fieldType: 'select',
-            selectOptions: SHALWAR_GHERA_OPTIONS,
-          },
+          { key: 'pajamaLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai' },
+          { key: 'bottom', label: 'Paincha', urduScript: 'پانچہ', roman: 'Paincha' },
+          { key: 'pajamaInseam', label: 'Asan', urduScript: 'آسن', roman: 'Asan' },
+          { key: 'shalwarHip', label: 'Shalwar Ghera', urduScript: 'شلوار گھیرا', roman: 'Shalwar Ghera' },
         ],
       },
     ],
@@ -519,13 +461,13 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
         title: 'Prince Coat (پرنس کوٹ)',
         titleRoman: 'Prince Coat',
         fields: [
-          { key: 'coatLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai', placeholder: '30.5' },
-          { key: 'sleeveLength', label: 'Sleeve', urduScript: 'آستین', roman: 'Aasteen', placeholder: '24.5' },
-          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera', placeholder: '18.0' },
-          { key: 'collar', label: 'Collar / Ban', urduScript: 'گلہ / بین', roman: 'Gala / Ban', placeholder: '16.0' },
-          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati', placeholder: '40.5' },
-          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar', placeholder: '37.0' },
-          { key: 'hip', label: 'Hip', urduScript: 'ہپ', roman: 'Hip', placeholder: '41.5' },
+          { key: 'coatLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai' },
+          { key: 'sleeveLength', label: 'Sleeve', urduScript: 'آستین', roman: 'Aasteen' },
+          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera' },
+          { key: 'collar', label: 'Collar / Ban', urduScript: 'گلہ / بین', roman: 'Gala / Ban' },
+          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati' },
+          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar' },
+          { key: 'hip', label: 'Hip', urduScript: 'ہپ', roman: 'Hip' },
         ],
       },
     ],
@@ -555,14 +497,14 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
         title: 'Sherwani (شیروانی)',
         titleRoman: 'Sherwani',
         fields: [
-          { key: 'sherwaniLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai', placeholder: '42.0' },
-          { key: 'sleeveLength', label: 'Sleeve', urduScript: 'آستین', roman: 'Aasteen', placeholder: '25.0' },
-          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera', placeholder: '18.5' },
-          { key: 'collarBan', label: 'Collar / Ban', urduScript: 'گلہ / بین', roman: 'Gala / Ban', placeholder: '16.5' },
-          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati', placeholder: '41.0' },
-          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar', placeholder: '37.0' },
-          { key: 'hip', label: 'Hip', urduScript: 'ہپ', roman: 'Hip', placeholder: '42.0' },
-          { key: 'armhole', label: 'Armhole', urduScript: 'موڈھا', roman: 'Modha', placeholder: '10.0' },
+          { key: 'sherwaniLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai' },
+          { key: 'sleeveLength', label: 'Sleeve', urduScript: 'آستین', roman: 'Aasteen' },
+          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera' },
+          { key: 'collarBan', label: 'Collar / Ban', urduScript: 'گلہ / بین', roman: 'Gala / Ban' },
+          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati' },
+          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar' },
+          { key: 'hip', label: 'Hip', urduScript: 'ہپ', roman: 'Hip' },
+          { key: 'armhole', label: 'Armhole', urduScript: 'موڈا', roman: 'Moda' },
         ],
       },
       {
@@ -570,10 +512,10 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
         title: 'Churidar Pajama (چوڑیدار پاجامہ)',
         titleRoman: 'Churidar Pajama',
         fields: [
-          { key: 'pajamaLength', label: 'Length', urduScript: 'لمبائی (مع چن)', roman: 'Lambai (Chun)', placeholder: '48.0' },
-          { key: 'bottom', label: 'Paincha', urduScript: 'پائنچہ', roman: 'Paincha', placeholder: '6.5' },
-          { key: 'inseam', label: 'Asan / Inseam', urduScript: 'آسن', roman: 'Asan', placeholder: '24.0' },
-          { key: 'calf', label: 'Calf', urduScript: 'پنڈلی', roman: 'Pindli', placeholder: '14.0' },
+          { key: 'pajamaLength', label: 'Length', urduScript: 'لمبائی (مع چن)', roman: 'Lambai (Chun)' },
+          { key: 'bottom', label: 'Paincha', urduScript: 'پائنچہ', roman: 'Paincha' },
+          { key: 'inseam', label: 'Asan / Inseam', urduScript: 'آسن', roman: 'Asan' },
+          { key: 'calf', label: 'Calf', urduScript: 'پنڈلی', roman: 'Pindli' },
         ],
       },
     ],
@@ -600,12 +542,12 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
         title: 'Formal Shirt (شرٹ)',
         titleRoman: 'Formal Shirt',
         fields: [
-          { key: 'shirtLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai', placeholder: '30.0' },
-          { key: 'sleeveLength', label: 'Sleeve Length', urduScript: 'آستین لمبائی', roman: 'Aasteen Lambai', placeholder: '24.0' },
-          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera', placeholder: '18.0' },
-          { key: 'collar', label: 'Collar Size', urduScript: 'کالر سائز', roman: 'Collar Size', placeholder: '15.5' },
-          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati', placeholder: '40.0' },
-          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar', placeholder: '36.0' },
+          { key: 'shirtLength', label: 'Length', urduScript: 'لمبائی', roman: 'Lambai' },
+          { key: 'sleeveLength', label: 'Sleeve Length', urduScript: 'آستین لمبائی', roman: 'Aasteen Lambai' },
+          { key: 'shoulder', label: 'Shoulder (Teera)', urduScript: 'تیرا', roman: 'Teera' },
+          { key: 'collar', label: 'Collar Size', urduScript: 'کالر سائز', roman: 'Collar Size' },
+          { key: 'chest', label: 'Chest', urduScript: 'چھاتی', roman: 'Chaati' },
+          { key: 'waist', label: 'Waist', urduScript: 'کمر', roman: 'Kamar' },
           {
             key: 'cuff',
             label: 'Cuff',

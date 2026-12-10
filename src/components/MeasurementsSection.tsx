@@ -14,7 +14,18 @@ import {
   Plus,
 } from 'lucide-react';
 import { Customer, CustomerMeasurementRecord, MeasurementUnit, WorkshopProfile } from '../types';
-import { GARMENT_TEMPLATES, MeasurementFieldDef, StyleCheckboxDef } from '../data/garmentTemplates';
+import {
+  BAN_COLLAR_OPTIONS,
+  BUTTON_STYLE_OPTIONS,
+  CUFF_FIT_OPTIONS,
+  CUFF_TIP_OPTIONS,
+  GARMENT_TEMPLATES,
+  MeasurementFieldDef,
+  PATTI_STYLE_OPTIONS,
+  SADA_AASTEEN_OPTIONS,
+  SILAI_STYLE_OPTIONS,
+  StyleCheckboxDef,
+} from '../data/garmentTemplates';
 import { FlipPrintSlipModal } from './FlipPrintSlipModal';
 import { DEFAULT_WORKSHOP } from '../data/workshopProfile';
 import { useLanguage } from '../context/LanguageContext';
@@ -44,6 +55,57 @@ const FAMILY_RELATIONS_LIST = [
   { id: 'Father', en: 'Father', ur: 'والد', roman: 'Walid' },
   { id: 'Other', en: 'Other', ur: 'دیگر', roman: 'Deegar' },
 ];
+
+const isValidBanOption = (val?: string) =>
+  Boolean(val && BAN_COLLAR_OPTIONS.some((opt) => opt.value === val));
+
+const VALID_SELECT_OPTIONS_BY_KEY: Record<string, { value: string }[]> = {
+  sadaAasteen: SADA_AASTEEN_OPTIONS,
+  banType: BAN_COLLAR_OPTIONS,
+  silaiStyle: SILAI_STYLE_OPTIONS,
+  buttonCount: BUTTON_STYLE_OPTIONS,
+  cuffTip: CUFF_TIP_OPTIONS,
+  cuffFit: CUFF_FIT_OPTIONS,
+  pattiStyle: PATTI_STYLE_OPTIONS,
+};
+
+function normalizeLoadedValues(rawValues?: Record<string, string>): Record<string, string> {
+  const loaded = { ...(rawValues || {}) };
+  if (!loaded.banType && isValidBanOption(loaded.collarStyle)) {
+    loaded.banType = loaded.collarStyle;
+  }
+  for (const [fieldKey, validOpts] of Object.entries(VALID_SELECT_OPTIONS_BY_KEY)) {
+    const cur = loaded[fieldKey];
+    if (cur && !validOpts.some((opt) => opt.value === cur)) {
+      loaded[fieldKey] = '';
+    }
+  }
+  if (loaded.collarStyle && !isValidBanOption(loaded.collarStyle)) {
+    loaded.collarStyle = '';
+  }
+  if (!loaded.banType && loaded.neckType === 'collar') {
+    loaded.neckType = '';
+  }
+  if (!loaded.cuffTip && loaded.cuffStyle) {
+    const mappedCuff = loaded.cuffStyle === 'Choras Cuff' ? 'Cuff Choras' : loaded.cuffStyle;
+    if (CUFF_TIP_OPTIONS.some((opt) => opt.value === mappedCuff)) {
+      loaded.cuffTip = mappedCuff;
+    }
+  }
+  if (!loaded.pattiReady && loaded.pattiTayyar) {
+    loaded.pattiReady = loaded.pattiTayyar;
+  }
+  const legacyPockets = (loaded.pockets || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!loaded.chkFrontPocket && legacyPockets.includes('Front Pocket')) loaded.chkFrontPocket = 'Y';
+  if (!loaded.chkShalwarPocket && legacyPockets.includes('Shalwar Pocket')) loaded.chkShalwarPocket = 'Y';
+  if (!loaded.chkSidePocket1 && !loaded.chkSidePocket2 && legacyPockets.includes('Side Pocket')) {
+    if (loaded.sidePocketCount === '2') loaded.chkSidePocket2 = 'Y';
+    else loaded.chkSidePocket1 = 'Y';
+  }
+  if (!loaded.chkRoundDaman && loaded.damanStyle === 'Gol Daman') loaded.chkRoundDaman = 'Y';
+  if (!loaded.chkStraightDaman && loaded.damanStyle === 'Choras Daman') loaded.chkStraightDaman = 'Y';
+  return loaded;
+}
 
 export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
   customer,
@@ -156,27 +218,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
     if (lastKeyRef.current !== currentKey) {
       lastKeyRef.current = currentKey;
       if (activeRecord) {
-        const loaded = { ...(activeRecord.values || {}) };
-        if (!loaded.banType && loaded.collarStyle) {
-          loaded.banType = loaded.collarStyle;
-        }
-        if (!loaded.banSize && loaded.collarSize) {
-          loaded.banSize = loaded.collarSize;
-        }
-        if (!loaded.cuffTip && loaded.cuffStyle) {
-          loaded.cuffTip = loaded.cuffStyle === 'Choras Cuff' ? 'Cuff Choras' : loaded.cuffStyle;
-        }
-        const legacyPockets = (loaded.pockets || '').split(',').map((s) => s.trim()).filter(Boolean);
-        if (!loaded.chkFrontPocket && legacyPockets.includes('Front Pocket')) loaded.chkFrontPocket = 'Y';
-        if (!loaded.chkShalwarPocket && legacyPockets.includes('Shalwar Pocket')) loaded.chkShalwarPocket = 'Y';
-        if (!loaded.chkSidePocket1 && !loaded.chkSidePocket2 && legacyPockets.includes('Side Pocket')) {
-          if (loaded.sidePocketCount === '2') loaded.chkSidePocket2 = 'Y';
-          else loaded.chkSidePocket1 = 'Y';
-        }
-        if (!loaded.chkRoundDaman && loaded.damanStyle === 'Gol Daman') loaded.chkRoundDaman = 'Y';
-        if (!loaded.chkStraightDaman && loaded.damanStyle === 'Choras Daman') loaded.chkStraightDaman = 'Y';
-
-        setFormValues(loaded);
+        setFormValues(normalizeLoadedValues(activeRecord.values));
         setSelectedUnit(activeRecord.unit || 'Inches');
         setMeasurementNotes(activeRecord.notes || '');
         setUpdatedByName(activeRecord.updatedBy || workshop.ownerName || 'Shahid Khan');
@@ -203,6 +245,18 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
         const lower = val.toLowerCase();
         next.neckType = lower.includes('collar') || val.includes('کالر') ? 'collar' : val ? 'ban' : '';
         next.collarStyle = val;
+        if (val !== 'Collar') {
+          next.collarNokSize = '';
+        }
+      }
+      if (key === 'silaiStyle' && val !== 'Other') {
+        next.silaiCustom = '';
+      }
+      if (key === 'buttonCount' && val !== 'Other') {
+        next.buttonCustom = '';
+      }
+      if (key === 'pattiStyle' && val !== 'Other') {
+        next.pattiCustom = '';
       }
       return next;
     });
@@ -274,7 +328,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
   };
 
   const handleApplyHistory = (historyRecord: CustomerMeasurementRecord) => {
-    setFormValues({ ...historyRecord.values });
+    setFormValues(normalizeLoadedValues(historyRecord.values));
     setSelectedUnit(historyRecord.unit);
     setMeasurementNotes(historyRecord.notes || '');
     setIsEditMode(true);
@@ -307,12 +361,241 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
   const hasTwoSections = selectedTemplate.sections.length >= 2;
 
   const renderFieldRow = (field: MeasurementFieldDef) => {
+    const fieldLabel = isUrdu ? field.urduScript : isRoman ? (field.roman || field.label) : field.label;
+
+    if (field.fieldType === 'gala-inline') {
+      const banVal = formValues.banType || '';
+      const isInOptions = Boolean(field.selectOptions?.some((o) => o.value === banVal));
+      const cleanBanVal = isInOptions ? banVal : '';
+      const nokSizeVal = formValues.collarNokSize || '';
+      const isCollar = cleanBanVal === 'Collar';
+      return (
+        <div key={field.key} className="flex items-center justify-between gap-1.5 min-w-0">
+          <label
+            htmlFor="meas-banType"
+            className="text-sm font-bold text-[#0B1F3A] leading-snug shrink-0"
+          >
+            {fieldLabel}
+          </label>
+          {isCollar ? (
+            <div className="flex items-center gap-1 flex-1 min-w-0 justify-end">
+              <select
+                id="meas-banType"
+                value={cleanBanVal}
+                onChange={(e) => handleFieldChange('banType', e.target.value)}
+                className="min-w-0 flex-1 max-w-[96px] px-1.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+              >
+                <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
+                {field.selectOptions?.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {isUrdu ? opt.urdu : isRoman ? (opt.roman || opt.label) : opt.label}
+                  </option>
+                ))}
+              </select>
+              <span className="text-[11px] sm:text-xs font-bold text-[#0B1F3A] shrink-0 whitespace-nowrap">
+                {tr('Nok Size', 'نوک سائز', 'Nok Size')}
+              </span>
+              <input
+                id="meas-collarNokSize"
+                type="text"
+                dir="auto"
+                value={nokSizeVal}
+                onChange={(e) => handleFieldChange('collarNokSize', e.target.value)}
+                placeholder={tr('Size', 'سائز', 'Size')}
+                className="w-14 sm:w-16 shrink-0 px-1.5 py-1.5 rounded-lg font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+              />
+            </div>
+          ) : (
+            <select
+              id="meas-banType"
+              value={cleanBanVal}
+              onChange={(e) => handleFieldChange('banType', e.target.value)}
+              className="w-36 sm:w-40 shrink-0 px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+            >
+              <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
+              {field.selectOptions?.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {isUrdu ? opt.urdu : isRoman ? (opt.roman || opt.label) : opt.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      );
+    }
+
+    if (field.fieldType === 'button-inline') {
+      const btnVal = formValues.buttonCount || '';
+      const isInOptions = Boolean(field.selectOptions?.some((o) => o.value === btnVal));
+      const cleanBtnVal = isInOptions ? btnVal : '';
+      const btnQtyVal = formValues.buttonQty || '';
+      const btnCustomVal = formValues.buttonCustom || '';
+      return (
+        <div key={field.key} className="space-y-1.5">
+          <div className="flex items-center justify-between gap-1.5 min-w-0">
+            <label
+              htmlFor="meas-buttonCount"
+              className="text-sm font-bold text-[#0B1F3A] leading-snug shrink-0"
+            >
+              {fieldLabel}
+            </label>
+            <div className="flex items-center gap-1.5 flex-1 min-w-0 justify-end">
+              <select
+                id="meas-buttonCount"
+                value={cleanBtnVal}
+                onChange={(e) => handleFieldChange('buttonCount', e.target.value)}
+                className="min-w-0 flex-1 max-w-[140px] px-2 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+              >
+                <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
+                {field.selectOptions?.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {isUrdu ? opt.urdu : isRoman ? (opt.roman || opt.label) : opt.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                id="meas-buttonQty"
+                type="text"
+                dir="auto"
+                value={btnQtyVal}
+                onChange={(e) => handleFieldChange('buttonQty', e.target.value)}
+                placeholder={tr('Qty', 'تعداد', 'Tadad')}
+                className="w-16 sm:w-20 shrink-0 px-2 py-1.5 rounded-lg font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+              />
+            </div>
+          </div>
+          {cleanBtnVal === 'Other' && (
+            <input
+              id="meas-buttonCustom"
+              type="text"
+              dir="auto"
+              value={btnCustomVal}
+              onChange={(e) => handleFieldChange('buttonCustom', e.target.value)}
+              placeholder={tr('Write button details...', 'بٹن کی تفصیل لکھیں...', 'Button ki tafseel likhein...')}
+              className="w-full px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+            />
+          )}
+        </div>
+      );
+    }
+
+    if (field.fieldType === 'cuff-inline') {
+      const cuffVal = formValues.cuffTip || '';
+      const cuffFitVal = formValues.cuffFit || '';
+      const cuffWidthVal = formValues.cuffWidth || '';
+      const isInOptions = Boolean(field.selectOptions?.some((o) => o.value === cuffVal));
+      const isInFitOptions = CUFF_FIT_OPTIONS.some((o) => o.value === cuffFitVal);
+      return (
+        <div key={field.key} className="flex items-center justify-between gap-1.5 min-w-0">
+          <label
+            htmlFor="meas-cuffFit"
+            className="text-sm font-bold text-[#0B1F3A] leading-snug shrink-0"
+          >
+            {fieldLabel}
+          </label>
+          <div className="flex items-center gap-1 flex-1 min-w-0 justify-end">
+            <select
+              id="meas-cuffFit"
+              value={isInFitOptions ? cuffFitVal : ''}
+              onChange={(e) => handleFieldChange('cuffFit', e.target.value)}
+              className="w-[78px] sm:w-[86px] shrink-0 px-1.5 py-1.5 rounded-lg text-xs font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+            >
+              <option value="">{tr('Fit/Dabota', 'فٹ/ڈبوٹا', 'Fit/Dabota')}</option>
+              {CUFF_FIT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {isUrdu ? opt.urdu : isRoman ? (opt.roman || opt.label) : opt.label}
+                </option>
+              ))}
+            </select>
+            <select
+              id="meas-cuffTip"
+              value={isInOptions ? cuffVal : ''}
+              onChange={(e) => handleFieldChange('cuffTip', e.target.value)}
+              className="min-w-0 flex-1 px-1.5 py-1.5 rounded-lg text-xs font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+            >
+              <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
+              {field.selectOptions?.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {isUrdu ? opt.urdu : isRoman ? (opt.roman || opt.label) : opt.label}
+                </option>
+              ))}
+            </select>
+            <input
+              id="meas-cuffWidth"
+              type="text"
+              dir="auto"
+              value={cuffWidthVal}
+              onChange={(e) => handleFieldChange('cuffWidth', e.target.value)}
+              placeholder={tr('Size', 'سائز', 'Size')}
+              className="w-12 sm:w-14 shrink-0 px-1.5 py-1.5 rounded-lg font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+            />
+          </div>
+        </div>
+      );
+    }
+
+    if (field.fieldType === 'patti-inline') {
+      const pattiSizeVal = formValues.pattiSize || '';
+      const pattiReadyVal = formValues.pattiReady || '';
+      const pattiStyleVal = formValues.pattiStyle || '';
+      const isInOptions = Boolean(field.selectOptions?.some((o) => o.value === pattiStyleVal));
+      const cleanPattiStyle = isInOptions ? pattiStyleVal : '';
+      return (
+        <div key={field.key} className="flex items-center gap-1.5 min-w-0">
+          <label
+            htmlFor="meas-pattiSize"
+            className="text-sm font-bold text-[#0B1F3A] leading-snug shrink-0"
+          >
+            {fieldLabel}
+          </label>
+          <input
+            id="meas-pattiSize"
+            type="text"
+            dir="auto"
+            value={pattiSizeVal}
+            onChange={(e) => handleFieldChange('pattiSize', e.target.value)}
+            placeholder={tr('Size', 'سائز', 'Size')}
+            className="w-12 sm:w-14 shrink-0 px-1.5 py-1.5 rounded-lg font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+          />
+          <span className="text-xs sm:text-sm font-bold text-[#0B1F3A] shrink-0">
+            {tr('Ready', 'تیار', 'Tayyar')}
+          </span>
+          <input
+            id="meas-pattiReady"
+            type="text"
+            dir="auto"
+            value={pattiReadyVal}
+            onChange={(e) => handleFieldChange('pattiReady', e.target.value)}
+            placeholder={tr('Size', 'سائز', 'Size')}
+            className="w-12 sm:w-14 shrink-0 px-1.5 py-1.5 rounded-lg font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden text-center"
+          />
+          <select
+            id="meas-pattiStyle"
+            value={cleanPattiStyle}
+            onChange={(e) => handleFieldChange('pattiStyle', e.target.value)}
+            className="min-w-0 flex-1 px-1.5 py-1.5 rounded-lg text-xs font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
+          >
+            <option value="">{tr('Design...', 'ڈیزائن...', 'Design...')}</option>
+            {field.selectOptions?.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {isUrdu ? opt.urdu : isRoman ? (opt.roman || opt.label) : opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      );
+    }
+
     const val = formValues[field.key] || '';
     const isSelect = field.fieldType === 'select' && field.selectOptions && field.selectOptions.length > 0;
-    const hasCustomVal = isSelect && val && !field.selectOptions!.some((o) => o.value === val);
+    const isInSelectOptions = isSelect && field.selectOptions!.some((o) => o.value === val);
+    const selectVal = isSelect && !isInSelectOptions ? '' : val;
     const customInputVal = field.customInputKey ? (formValues[field.customInputKey] || '') : '';
-    const showCustomInput = Boolean(isSelect && field.customInputKey && (val || customInputVal));
-    const fieldLabel = isUrdu ? field.urduScript : isRoman ? (field.roman || field.label) : field.label;
+    const showCustomInput = Boolean(
+      isSelect &&
+        field.customInputKey &&
+        (field.customInputShowWhen ? selectVal === field.customInputShowWhen : selectVal || customInputVal)
+    );
 
     return (
       <div key={field.key} className={`flex justify-between gap-2.5 ${showCustomInput ? 'items-start' : 'items-center'}`}>
@@ -327,12 +610,11 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
           <div className="w-36 sm:w-40 shrink-0 space-y-1.5">
             <select
               id={`meas-${field.key}`}
-              value={val}
+              value={selectVal}
               onChange={(e) => handleFieldChange(field.key, e.target.value)}
               className="w-full px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white border border-slate-300 focus:border-[#0B1F3A] outline-hidden cursor-pointer"
             >
               <option value="">{tr('Select...', 'منتخب کریں...', 'Muntakhib karein...')}</option>
-              {hasCustomVal && <option value={val}>{val}</option>}
               {field.selectOptions!.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {isUrdu ? opt.urdu : isRoman ? (opt.roman || opt.label) : opt.label}
@@ -678,7 +960,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      setFormValues({ ...(activeRecord.values || {}) });
+                      setFormValues(normalizeLoadedValues(activeRecord.values));
                       setMeasurementNotes(activeRecord.notes || '');
                       setIsEditMode(false);
                     }}
