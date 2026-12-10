@@ -381,17 +381,40 @@ export const loadStoredAccounts = (): UserAccount[] => {
       const parsed = JSON.parse(saved);
       if (Array.isArray(parsed) && parsed.length > 0) {
         const deletedSet = getDeletedBusinessKeys();
-        const cleaned = parsed.filter(a => {
-          const email = a.email?.toLowerCase();
-          const phone = a.profile?.mobile?.replace(/\D/g, '');
-          const core = phone ? getPakistaniCoreNumber(phone) : '';
-          const bid = a.profile?.businessId;
-          return !(
-            (email && deletedSet.has(email)) ||
-            (phone && (deletedSet.has(phone) || (core && deletedSet.has(core)))) ||
-            (bid && deletedSet.has(bid))
-          );
-        });
+        const cleaned = parsed
+          .filter(a => {
+            if (a.role === 'staff' || (a.profile as any)?.staffId || (a.profile as any)?.currentStaffId) return false;
+            const email = a.email?.toLowerCase();
+            const phone = a.profile?.mobile?.replace(/\D/g, '');
+            const core = phone ? getPakistaniCoreNumber(phone) : '';
+            const bid = a.profile?.businessId;
+            return !(
+              (email && deletedSet.has(email)) ||
+              (phone && (deletedSet.has(phone) || (core && deletedSet.has(core)))) ||
+              (bid && deletedSet.has(bid))
+            );
+          })
+          .map(a => {
+            // Repair main Habib Fabrics owner profile if an earlier staff login overwrote ownerName/mobile
+            if (a.profile?.businessId === 'biz_habib_fabrics') {
+              const mobCore = getPakistaniCoreNumber(a.profile?.mobile || '');
+              if (mobCore && mobCore !== '3410004294' && mobCore !== '3022000685') {
+                return {
+                  ...a,
+                  email: DEFAULT_WORKSHOP.email || 'contact@habibfabrics.pk',
+                  profile: {
+                    ...a.profile,
+                    ownerName: DEFAULT_WORKSHOP.ownerName,
+                    mobile: DEFAULT_WORKSHOP.mobile,
+                    phone: DEFAULT_WORKSHOP.phone,
+                    whatsapp: DEFAULT_WORKSHOP.whatsapp,
+                    email: DEFAULT_WORKSHOP.email,
+                  },
+                };
+              }
+            }
+            return a;
+          });
         if (cleaned.length > 0) return cleaned;
       }
     }
@@ -455,6 +478,10 @@ export const setStoredTailorPin = (identifiers: (string | null | undefined)[], p
 
 export const saveUserAccount = (account: UserAccount): void => {
   try {
+    // Staff / Worker accounts must NEVER overwrite Owner accounts or workshop profiles
+    if (account.role === 'staff' || (account.profile as any)?.staffId || (account.profile as any)?.currentStaffId) {
+      return;
+    }
     const accounts = loadStoredAccounts();
     const accEmail = (account.email || '').toLowerCase().trim();
     const accPhone = account.profile?.mobile || (account as any).phone || '';
@@ -545,15 +572,18 @@ export const clearCurrentUserEmail = (): void => {
 export const loadStoredWorkshop = (): WorkshopProfile => {
   try {
     const currentEmail = getCurrentUserEmail();
-    if (currentEmail) {
+    if (currentEmail && !currentEmail.toLowerCase().endsWith('@darzzy.app')) {
       const emailKey = `${STORAGE_KEY}_${currentEmail.toLowerCase().trim()}`;
       const emailSaved = localStorage.getItem(emailKey);
       if (emailSaved) {
-        return { ...DEFAULT_WORKSHOP, ...JSON.parse(emailSaved), isDemoAccount: false };
+        const parsed = JSON.parse(emailSaved);
+        if (!parsed?.staffId && !parsed?.currentStaffId) {
+          return { ...DEFAULT_WORKSHOP, ...parsed, isDemoAccount: false };
+        }
       }
       const accounts = loadStoredAccounts();
       const matched = accounts.find((a) => a.email.toLowerCase() === currentEmail.toLowerCase());
-      if (matched) {
+      if (matched && !(matched.profile as any)?.staffId) {
         return matched.profile;
       }
     }
@@ -565,8 +595,12 @@ export const loadStoredWorkshop = (): WorkshopProfile => {
 
 export const saveStoredWorkshop = (profile: WorkshopProfile): void => {
   try {
+    // Never overwrite main workshop profile with a Worker session profile
+    if ((profile as any)?.staffId || (profile as any)?.currentStaffId) {
+      return;
+    }
     const currentEmail = getCurrentUserEmail() || profile.email;
-    if (currentEmail) {
+    if (currentEmail && !currentEmail.toLowerCase().endsWith('@darzzy.app')) {
       const emailKey = `${STORAGE_KEY}_${currentEmail.toLowerCase().trim()}`;
       localStorage.setItem(emailKey, JSON.stringify(profile));
       saveUserAccount({

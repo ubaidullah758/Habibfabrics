@@ -275,12 +275,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       const doneAssign = assignments.find((a) => a.orderId === order.id && a.status === 'Completed');
       if (!doneAssign) return null;
       const workerObj = staff.find((s) => s.id === doneAssign.staffId);
+      const suits = order.items?.length ? order.items.reduce((s, i) => s + (Number(i.qty) || 1), 0) : 1;
+      const payType = workerObj?.payType || 'Monthly Salary';
+      const payRate = Number(workerObj?.payRate || 0);
+      const payText =
+        payType === 'Monthly Salary'
+          ? `ماہانہ تنخواہ: Rs. ${payRate.toLocaleString()}`
+          : `فی سوٹ: Rs. ${payRate.toLocaleString()} × ${suits} = Rs. ${(payRate * suits).toLocaleString()}`;
       return {
         order,
         workerName: workerObj?.name || doneAssign.staffName || 'Worker',
+        payText,
       };
     })
-    .filter(Boolean) as { order: TailoringOrder; workerName: string }[];
+    .filter(Boolean) as { order: TailoringOrder; workerName: string; payText: string }[];
 
   const todaysActivities = [
     ...orders.filter(o => o.status === 'Pending').slice(0, 3).map(o => ({ time: o.dueDate || tr('Upcoming', 'آنے والا', 'Aane Wala'), title: `${o.customerName} — ${translateGarmentList(o.garment, tr)}`, icon: FileText, iconBg: 'bg-amber-50 text-amber-700' })),
@@ -425,16 +433,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           </div>
           <div className="flex flex-wrap gap-2">
-            {workerCompletedItems.map(({ order, workerName }) => (
+            {workerCompletedItems.map(({ order, workerName, payText }) => (
               <div
                 key={order.id}
-                className="inline-flex items-center gap-2 bg-white border border-emerald-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs"
+                className="inline-flex flex-wrap items-center gap-2 bg-white border border-emerald-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs"
               >
                 <span className="font-mono font-bold text-[#0B1F3A]">
                   {order.orderNumber ? `HF-${String(order.orderNumber).padStart(3, '0')}` : 'Order'}
                 </span>
                 <span className="font-semibold text-slate-700">{order.customerName}</span>
                 <span className="text-emerald-700 font-bold">✓ {workerName}</span>
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-[#0B1F3A] border border-amber-200">
+                  {payText}
+                </span>
                 {onConfirmOrderComplete && (
                   <button
                     type="button"

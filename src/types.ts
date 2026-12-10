@@ -348,6 +348,7 @@ export type ActiveTab =
   | 'measurements' 
   | 'payments' 
   | 'reports' 
+  | 'workers'
   | 'find-tailors'
   | 'settings'
   | 'admin';

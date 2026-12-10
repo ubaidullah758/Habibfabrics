@@ -11,6 +11,7 @@ interface Props {
   workshop: WorkshopProfile; 
   subscription?: { plan_id: string; customer_limit: number | null; monthly_order_limit: number | null; can_track_order?: boolean; can_print_slip?: boolean; can_advanced_reports?: boolean; can_manage_staff?: boolean; can_customer_email_details?: boolean; }; 
   initialSection?: string;
+  teamOnly?: boolean;
   autoOpenUpgradePlan?: 'professional' | 'business' | null;
   onClearAutoOpenUpgrade?: () => void;
   onUpdateWorkshop:(updated:WorkshopProfile)=>void; 
@@ -58,7 +59,7 @@ const Toggle:React.FC<{checked:boolean;onChange:(v:boolean)=>void}>=({checked,on
 );
 const SectionTitle:React.FC<{icon:React.ElementType;title:string;text:string}>=({icon:Icon,title,text})=><div className="pb-4 border-b border-slate-100"><div className="flex items-center gap-2 text-slate-900"><Icon className="w-4 h-4 text-[#0B1F3A]"/><h2 className="text-base font-semibold">{title}</h2></div><p className="text-xs text-slate-500 mt-1">{text}</p></div>;
 
-export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection,autoOpenUpgradePlan,onClearAutoOpenUpgrade,onUpdateWorkshop,customers=[],orders=[],payments=[],staff,assignments,staffPayments,categories=[],units=[],inventory=[],inventoryLogs=[],posSales=[],expenses=[],onAddStaff,canManageStaff: canManageStaffProp,canUseDigitalShop: canUseDigitalShopProp,onUpdateStaff,onDeleteStaff,onUpdateAssignment,onHandover,onAddStaffPayment,onConfirmOrderComplete,onRestoreBackup})=>{
+export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection,teamOnly=false,autoOpenUpgradePlan,onClearAutoOpenUpgrade,onUpdateWorkshop,customers=[],orders=[],payments=[],staff,assignments,staffPayments,categories=[],units=[],inventory=[],inventoryLogs=[],posSales=[],expenses=[],onAddStaff,canManageStaff: canManageStaffProp,canUseDigitalShop: canUseDigitalShopProp,onUpdateStaff,onDeleteStaff,onUpdateAssignment,onHandover,onAddStaffPayment,onConfirmOrderComplete,onRestoreBackup})=>{
   const currentPlan = (subscription?.plan_id || workshop.subscription_plan || 'starter').toLowerCase();
   const canManageStaff = canManageStaffProp ?? (currentPlan === 'business' || Boolean(subscription?.can_manage_staff) || Boolean(workshop?.isSuperAdmin));
   const canUseDigitalShop = canUseDigitalShopProp ?? true;
@@ -71,10 +72,9 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
    ['tailoring', t('settings.tailoringPref', 'Tailoring Preferences'), Ruler],
    ['backup', t('settings.backupData', 'Data & Backup'), Database],
    ['notifications', t('settings.notifications', 'Notifications'), Bell],
-   ['team', tr('Workers', 'ورکرز (اکاؤنٹس)', 'Workers'), Users],
    ['language', t('settings.languageDisplay', 'Language & Display'), MessageSquare]
  ] as const;
- const [open,setOpen]=useState(initialSection || 'business'); const [saved,setSaved]=useState(false); const [error,setError]=useState('');
+ const [open,setOpen]=useState(teamOnly ? 'team' : (initialSection || 'business')); const [saved,setSaved]=useState(false); const [error,setError]=useState('');
  const [shopName,setShopName]=useState(workshop.shopName||''),[tagline,setTagline]=useState(workshop.tagline||'Tailoring Ka Smart Saathi'),[ownerName,setOwnerName]=useState(workshop.ownerName||''),[mobile,setMobile]=useState(workshop.mobile||''),[email,setEmail]=useState(workshop.email||''),[city,setCity]=useState(workshop.city||''),[area,setArea]=useState(workshop.area||''),[address,setAddress]=useState(workshop.address||'');
  const [logoUrl,setLogoUrl]=useState(workshop.logoUrl||''),[digitalShopLogoUrl,setDigitalShopLogoUrl]=useState(workshop.digitalShopLogoUrl||''),[coverUrl,setCoverUrl]=useState(workshop.coverUrl||''),[whatsapp,setWhatsapp]=useState(workshop.whatsapp||workshop.mobile||''),[priceRange,setPriceRange]=useState(workshop.priceRange||''),[servicesText,setServicesText]=useState((workshop.services||[]).join(', ')),[specialtiesText,setSpecialtiesText]=useState((workshop.specialties||[]).join(', ')),[description,setDescription]=useState(workshop.description||''),[workingHours,setWorkingHours]=useState(workshop.openingHours||'10:00 AM - 10:00 PM (Mon - Sat)'),[defaultUnit,setDefaultUnit]=useState<'Inches'|'CM'>(workshop.defaultUnit||'Inches'),[publicShop,setPublicShop]=useState(workshop.isPublicOnMarketplace!==false);
  const [pinModalOpen, setPinModalOpen] = useState(false);
@@ -96,6 +96,11 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
  const [permManageStock, setPermManageStock] = useState(true);
  const [permRecordExpenses, setPermRecordExpenses] = useState(true);
  const [teamFilter,setTeamFilter]=useState<'all'|'tailors'|'inventory'>('tailors');
+ const [teamPeriod, setTeamPeriod] = useState<'monthly' | 'annual' | 'all'>('monthly');
+ const [teamMonth, setTeamMonth] = useState(new Date().getMonth());
+ const [teamYear, setTeamYear] = useState(new Date().getFullYear());
+ const [backendPassword, setBackendPassword] = useState('');
+ const [showBackendPassword, setShowBackendPassword] = useState(false);
  const [handoverId,setHandoverId]=useState<string|null>(null),[handoverStaff,setHandoverStaff]=useState(''),[handoverNote,setHandoverNote]=useState(''); const [paymentStaff,setPaymentStaff]=useState<StaffMember|null>(null),[paymentAmount,setPaymentAmount]=useState(''),[paymentType,setPaymentType]=useState<StaffPayment['paymentType']>('Salary'),[paymentNote,setPaymentNote]=useState('');
  const logoRef=useRef<HTMLInputElement>(null),coverRef=useRef<HTMLInputElement>(null),digitalRef=useRef<HTMLInputElement>(null),backupRef=useRef<HTMLInputElement>(null);
 
@@ -126,10 +131,12 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
  };
 
  useEffect(() => {
-   if (initialSection) {
-     setOpen(initialSection);
+   if (teamOnly) {
+     setOpen('team');
+   } else if (initialSection) {
+     setOpen(initialSection === 'team' ? 'business' : initialSection);
    }
- }, [initialSection]);
+ }, [initialSection, teamOnly]);
 
  useEffect(() => {
    if (autoOpenUpgradePlan) {
@@ -286,10 +293,11 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
      setStoredTailorPin(identifiers, cleanNew);
 
      // Save user account
+     const targetAuthPassword = backendPassword.trim().length >= 6 ? backendPassword.trim() : `dz${cleanNew}00`;
      saveUserAccount({
        email: workshop.email || email || `${phone}@darzzy.app`,
        pin: cleanNew,
-       password: `dz${cleanNew}00`,
+       password: targetAuthPassword,
        profile: {
          ...workshop,
          pin: cleanNew,
@@ -302,10 +310,29 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
        if (sessRaw) {
          const sess = JSON.parse(sessRaw);
          sess.pin = cleanNew;
-         sess.ownerPassword = `dz${cleanNew}00`;
+         sess.ownerPassword = targetAuthPassword;
          localStorage.setItem('darzzy_active_session_v4', JSON.stringify(sess));
        }
      } catch {}
+
+     // Real Supabase Auth password update (re-authenticates silently if needed so password really changes in backend)
+     let backendAuthUpdated = false;
+     if (supabase) {
+       try {
+         const { data: userData } = await supabase.auth.getUser();
+         if (!userData?.user && email) {
+           const candidateOldPwds = [`dz${cleanOld}00`, cleanOld, `hf${cleanOld}00`];
+           for (const oldP of candidateOldPwds) {
+             try {
+               const res = await supabase.auth.signInWithPassword({ email, password: oldP });
+               if (res.data?.user) break;
+             } catch {}
+           }
+         }
+         const { error: updErr } = await supabase.auth.updateUser({ password: targetAuthPassword });
+         if (!updErr) backendAuthUpdated = true;
+       } catch {}
+     }
 
      // Update workshop profile state in parent app
      const updatedProfile: WorkshopProfile = {
@@ -313,22 +340,28 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
        pin: cleanNew,
      };
 
-     // Guaranteed Cloud Sync: Save new PIN to cloud registry
+     // Guaranteed Cloud Sync: Save new PIN & password to cloud registry
      await syncTailorPinToCloud(phone, cleanNew, {
        businessId: workshop.businessId,
        shopName: workshop.shopName,
        ownerName: workshop.ownerName,
        email: workshop.email || email,
+       password: targetAuthPassword,
      });
 
      onUpdateWorkshop(updatedProfile);
 
-     setPinSuccess('Security PIN changed successfully! You can now use your new PIN to log in.');
+     setPinSuccess(
+       backendAuthUpdated
+         ? tr('Security PIN & Supabase backend password updated successfully!', 'پن اور بیک اینڈ پاس ورڈ کامیابی سے تبدیل ہو گیا!', 'PIN aur backend password kamyabi se tabdeel ho gaya!')
+         : tr('Security PIN & cloud password updated successfully!', 'پن اور کلاؤڈ پاس ورڈ کامیابی سے تبدیل ہو گیا!', 'PIN aur cloud password kamyabi se tabdeel ho gaya!')
+     );
      setTimeout(() => {
        setPinModalOpen(false);
        setOldPin('');
        setNewPin('');
        setConfirmPin('');
+       setBackendPassword('');
        setPinSuccess('');
        setPinError('');
      }, 1500);
@@ -490,9 +523,81 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
   };
  const download=(name:string,data:any)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)};
  const backupAll=()=>download(`habib-fabrics-backup-${new Date().toISOString().slice(0,10)}.json`,{format:'HABIB_FABRICS_BACKUP_V1',version:'3.0',exportedAt:new Date().toISOString(),workshop,customers,orders,payments,staff,assignments,staffPayments,categories,units,inventory,inventoryLogs,posSales,expenses});
- const profileStats=(s:StaffMember)=>{const a=assignments.filter(x=>x.staffId===s.id);const completed=a.filter(x=>x.status==='Completed').length,pending=a.filter(x=>x.status!=='Completed').length;const completedWork=a.filter(x=>x.status==='Completed').length;const estimated=s.payType==='Monthly Salary'?s.payRate:completedWork*s.payRate;const paid=staffPayments.filter(p=>p.staffId===s.id).reduce((n,p)=>n+p.amount,0);return {a,completed,pending,estimated,paid,balance:Math.max(0,estimated-paid)}};
- return <div dir={isRTL ? 'rtl' : 'ltr'} className="max-w-6xl space-y-5 animate-in fade-in duration-200 font-sans"><div><div className="flex items-center gap-2 text-[#0B1F3A] mb-1"><Settings className="w-4 h-4 text-[#C89214]"/><span className="text-xs font-semibold uppercase tracking-wider">{tr('HABIB FABRICS Control Center', 'حبیب فیبرکس کنٹرول سینٹر', 'HABIB FABRICS Control Center')}</span></div><h1 className="text-xl font-semibold text-slate-900">{t('settings.title', 'Settings')}</h1><p className="text-sm text-slate-500 mt-1">{tr('Manage your shop profile, account PIN, tailoring preferences, staff and backups.', 'اپنی دکان کی پروفائل، اکاؤنٹ پن، سلائی کی ترجیحات، اسٹاف اور بیک اپ منظم کریں۔', 'Apni dukan ki profile, account PIN, silai ki tarjeehat, staff aur backup manage karein.')}</p></div>{saved&&<div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2"><CheckCircle2 className="w-4 h-4"/>{tr('Changes saved successfully.', 'تبدیلیاں کامیابی سے محفوظ ہو گئیں۔', 'Tabdeeliyan kamyabi se mehfooz ho gayin.')}</div>}{error&&<div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex justify-between"><span>{error}</span><button onClick={()=>setError('')}><X className="w-4 h-4"/></button></div>}
- <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-5 items-start"><aside className="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm lg:sticky lg:top-4">{groups.map(([id,label,I])=><button key={id} onClick={()=>setOpen(id)} className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-start text-xs font-semibold ${open===id?'bg-[#EEF3F9] text-[#0B1F3A] font-bold':'text-slate-600 hover:bg-slate-50'}`}><I className="w-4 h-4"/>{label}</button>)}</aside><div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+ const teamMonthNames = Array.from({ length: 12 }, (_, i) =>
+   new Intl.DateTimeFormat('en-PK', { month: 'long' }).format(new Date(2020, i, 1))
+ );
+ const inTeamPeriod = (value?: string) => {
+   if (teamPeriod === 'all') return true;
+   if (!value) return false;
+   const d = new Date(value);
+   if (Number.isNaN(d.getTime())) return false;
+   if (teamPeriod === 'annual') return d.getFullYear() === teamYear;
+   return d.getFullYear() === teamYear && d.getMonth() === teamMonth;
+ };
+ const profileStats = (s: StaffMember) => {
+   const allA = assignments.filter(x => x.staffId === s.id);
+   const assignedOrderIds = new Set(allA.map(a => a.orderId));
+   const synA: StaffAssignment[] = [];
+   orders.forEach(o => {
+     const oAssignedId = (o as any).assignedStaffId;
+     const oAssignedName = (o as any).assignedStaffName;
+     if (!assignedOrderIds.has(o.id) && (oAssignedId === s.id || (oAssignedName && oAssignedName.toLowerCase().trim() === s.name.toLowerCase().trim()))) {
+       synA.push({
+         id: `syn_${o.id}`,
+         orderId: o.id,
+         staffId: s.id,
+         staffName: s.name,
+         workType: (o as any).workType || 'Full Order',
+         status: o.status === 'Completed' ? 'Completed' : 'Pending',
+         assignedAt: o.date || new Date().toISOString(),
+         completedAt: o.status === 'Completed' ? (o.date || new Date().toISOString()) : undefined,
+       });
+     }
+   });
+   const combinedA = [...allA.filter(x => x.status !== 'Handed Over'), ...synA];
+   const periodA = combinedA.filter(x => inTeamPeriod(x.completedAt || x.assignedAt));
+   const isAssignDone = (x: StaffAssignment) => {
+     if (x.status === 'Completed') return true;
+     const ord = orders.find(o => o.id === x.orderId);
+     return ord?.status === 'Completed';
+   };
+   const completedList = periodA.filter(isAssignDone);
+   const pendingList = periodA.filter(x => !isAssignDone(x));
+   const getSuitQty = (orderId: string) => {
+     const ord = orders.find(o => o.id === orderId);
+     if (ord?.items && ord.items.length > 0) return ord.items.reduce((sum, i) => sum + (Number(i.qty) || 1), 0);
+     return 1;
+   };
+   const suitsCompleted = completedList.reduce((sum, x) => sum + getSuitQty(x.orderId), 0);
+   const pendingSuits = pendingList.reduce((sum, x) => sum + getSuitQty(x.orderId), 0);
+   const periodPays = staffPayments.filter(p => p.staffId === s.id && inTeamPeriod(p.paymentDate));
+   const paid = periodPays.reduce((n, p) => n + (Number(p.amount) || 0), 0);
+   const rate = Number(s.payRate || 0);
+   const payType = s.payType || 'Monthly Salary';
+   let estimated = 0;
+   if (payType === 'Monthly Salary') {
+     if (teamPeriod === 'monthly') estimated = rate;
+     else {
+       const monthsSet = new Set<string>();
+       completedList.forEach(x => { const d = new Date(x.completedAt || x.assignedAt || ''); if (!Number.isNaN(d.getTime())) monthsSet.add(`${d.getFullYear()}-${d.getMonth()}`); });
+       periodPays.forEach(p => { const d = new Date(p.paymentDate || ''); if (!Number.isNaN(d.getTime())) monthsSet.add(`${d.getFullYear()}-${d.getMonth()}`); });
+       estimated = monthsSet.size * rate;
+     }
+   } else {
+     estimated = suitsCompleted * rate;
+   }
+   return { a: periodA, completed: completedList.length, pending: pendingList.length, suitsCompleted, pendingSuits, rate, payType, estimated, paid, balance: Math.max(0, estimated - paid), getSuitQty, isAssignDone };
+ };
+ return <div dir={isRTL ? 'rtl' : 'ltr'} className="max-w-6xl space-y-5 animate-in fade-in duration-200 font-sans">
+ {!teamOnly && (
+   <div><div className="flex items-center gap-2 text-[#0B1F3A] mb-1"><Settings className="w-4 h-4 text-[#C89214]"/><span className="text-xs font-semibold uppercase tracking-wider">{tr('HABIB FABRICS Control Center', 'حبیب فیبرکس کنٹرول سینٹر', 'HABIB FABRICS Control Center')}</span></div><h1 className="text-xl font-semibold text-slate-900">{t('settings.title', 'Settings')}</h1><p className="text-sm text-slate-500 mt-1">{tr('Manage your shop profile, account PIN, tailoring preferences and backups.', 'اپنی دکان کی پروفائل، پاس ورڈ/پن، سلائی کی ترجیحات اور بیک اپ منظم کریں۔', 'Apni dukan ki profile, PIN/password, silai ki tarjeehat aur backup manage karein.')}</p></div>
+ )}
+ {saved&&<div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2"><CheckCircle2 className="w-4 h-4"/>{tr('Changes saved successfully.', 'تبدیلیاں کامیابی سے محفوظ ہو گئیں۔', 'Tabdeeliyan kamyabi se mehfooz ho gayin.')}</div>}{error&&<div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex justify-between"><span>{error}</span><button onClick={()=>setError('')}><X className="w-4 h-4"/></button></div>}
+ <div className={teamOnly ? 'space-y-5' : 'grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-5 items-start'}>
+ {!teamOnly && (
+   <aside className="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm lg:sticky lg:top-4 flex lg:flex-col gap-1 overflow-x-auto no-scrollbar">{groups.map(([id,label,I])=><button key={id} onClick={()=>setOpen(id)} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-start text-xs font-semibold shrink-0 lg:w-full ${open===id?'bg-[#EEF3F9] text-[#0B1F3A] font-bold':'text-slate-600 hover:bg-slate-50'}`}><I className="w-4 h-4 shrink-0"/><span>{label}</span></button>)}</aside>
+ )}
+ <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm">
  {open==='business'&&<><SectionTitle icon={Building2} title={t('settings.businessProfile', 'Business Profile')} text={tr('Your private business and owner identity.', 'آپ کی دکان اور مالک کی تفصیلات۔', 'Aapki dukan aur malik ki tafseelat.')}/><div className="grid sm:grid-cols-2 gap-4 mt-5"><Field label={tr('Owner Name', 'مالک کا نام', 'Malik Ka Naam')} value={ownerName} onChange={setOwnerName}/><Field label={tr('Business Phone', 'دکان کا فون نمبر', 'Dukan Ka Phone')} value={mobile} onChange={setMobile}/><Field label={tr('Email', 'ای میل', 'Email')} value={email} onChange={setEmail}/><Field label={tr('Business Logo / Profile Picture', 'دکان کا لوگو / تصویر', 'Dukan Ka Logo / Tasveer')} value={logoUrl} onChange={setLogoUrl}/></div><input ref={logoRef} type="file" accept="image/*" onChange={imageUpload(setLogoUrl,'profile',700)} className="hidden"/><button onClick={()=>logoRef.current?.click()} className="mt-4 px-3 py-2 rounded-xl border text-xs font-semibold"><Upload className="w-3.5 h-3.5 inline mr-1"/>{tr('Upload Logo (auto-compressed to WebP ≤ 500 KB)', 'لوگو اپلوڈ کریں', 'Logo Upload Karein')}</button></>}
  {open==='plan'&&(() => {
     const planId = subscription?.plan_id || 'starter';
@@ -817,15 +922,17 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
               setOldPin('');
               setNewPin('');
               setConfirmPin('');
+              setBackendPassword('');
               setShowOldPin(false);
               setShowNewPin(false);
               setShowConfirmPin(false);
+              setShowBackendPassword(false);
               setPinModalOpen(true);
             }}
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] text-white text-xs font-bold shadow-xs transition shrink-0 active:scale-95 cursor-pointer"
           >
             <KeyRound className="w-4 h-4" />
-            {tr('Change Security PIN', 'سیکیورٹی پن تبدیل کریں', 'Security PIN Badlein')}
+            {tr('Change Password & PIN', 'پاس ورڈ اور پن تبدیل کریں', 'Password aur PIN Badlein')}
           </button>
         </div>
       </div>
@@ -1159,28 +1266,44 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
 
     return (
       <>
-        <SectionTitle icon={Users} title={tr('Workers & Team Accounts', 'ورکرز کے اکاؤنٹس', 'Workers Accounts')} text={tr('Create Worker accounts with mobile number & PIN. Workers log in to see assigned orders and mark them Complete.', 'موبائل نمبر اور پن کوڈ سے ورکر اکاؤنٹ بنائیں۔ ورکر لاگ ان کر کے اپنے آرڈرز دیکھ سکتا ہے اور مکمل کر سکتا ہے۔', 'Mobile number aur PIN code se worker account banayein. Worker login kar ke apne orders dekh sakta hai aur complete kar sakta hai.')}/>
+        <SectionTitle icon={Users} title="ورکرز اکاؤنٹس اور حساب" text="موبائل نمبر اور پن کوڈ سے ورکر اکاؤنٹ بنائیں اور ان کے کام، سوٹ اور پیمنٹ کا حساب دیکھیں۔"/>
         
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setTeamFilter('tailors')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${teamFilter === 'tailors' ? 'bg-white text-[#0B1F3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-            >
-              ✂️ {tr('Workers', 'ورکرز', 'Workers')} ({tailoringStaff.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTeamFilter('all')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${teamFilter === 'all' ? 'bg-white text-[#0B1F3A] shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-            >
-              {t('payments.all', 'All')} ({staff.length})
-            </button>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mt-4 pb-3 border-b border-slate-100">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl bg-slate-100 p-1">
+              {(['monthly', 'annual', 'all'] as const).map(mode => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setTeamPeriod(mode)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${teamPeriod === mode ? 'bg-[#0B1F3A] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
+                >
+                  {mode === 'monthly' ? 'ماہانہ' : mode === 'annual' ? 'سالانہ' : 'مکمل'}
+                </button>
+              ))}
+            </div>
+            {teamPeriod === 'monthly' && (
+              <select
+                value={teamMonth}
+                onChange={e => setTeamMonth(Number(e.target.value))}
+                className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-[#0B1F3A] cursor-pointer"
+              >
+                {teamMonthNames.map((m, idx) => <option key={m} value={idx}>{m}</option>)}
+              </select>
+            )}
+            {teamPeriod !== 'all' && (
+              <select
+                value={teamYear}
+                onChange={e => setTeamYear(Number(e.target.value))}
+                className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-[#0B1F3A] cursor-pointer"
+              >
+                {[new Date().getFullYear(), new Date().getFullYear() - 1].map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            )}
           </div>
 
           <button onClick={openAddStaff} className="px-4 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold cursor-pointer shrink-0">
-            <Plus className="w-4 h-4 inline mr-1"/>{tr('Add Worker', 'نیا ورکر شامل کریں', 'Naya Worker Add Karein')}
+            <Plus className="w-4 h-4 inline mr-1"/>نیا ورکر شامل کریں
           </button>
         </div>
 
@@ -1189,47 +1312,42 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
             const st = profileStats(s);
             const isTailor = isTailorMember(s);
             return (
-              <button key={s.id} onClick={() => { setShowSelectedStaffPin(false); setSelectedStaff(s); }} className="text-left p-4 rounded-2xl border border-slate-200 hover:border-[#0B1F3A]/40 hover:shadow-sm transition cursor-pointer">
-                <div className="flex items-start justify-between">
+              <button key={s.id} onClick={() => { setShowSelectedStaffPin(false); setSelectedStaff(s); }} className="text-start p-4 rounded-2xl border border-slate-200 hover:border-[#0B1F3A]/40 hover:shadow-sm transition cursor-pointer bg-white">
+                <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <div className={`w-10 h-10 rounded-xl ${isTailor ? 'bg-[#FDF9EE] text-[#0B1F3A]' : 'bg-amber-50 text-amber-800 border border-amber-200'} flex items-center justify-center font-bold`}>
                       {isTailor ? <UserRound className="w-5 h-5"/> : <BriefcaseBusiness className="w-5 h-5"/>}
                     </div>
                     <div>
                       <p className="text-sm font-bold text-slate-900">{s.name}</p>
-                      <p className="text-[11px] text-slate-500 font-mono">{s.role} {s.phone ? `· ${s.phone}` : ''}</p>
+                      <p className="text-[11px] text-slate-500 font-mono">{s.phone || s.role}</p>
+                      <p className="text-[10px] font-semibold text-[#0B1F3A]/80 mt-0.5">
+                        {st.payType === 'Monthly Salary' ? 'ماہانہ تنخواہ' : st.payType === 'Per Piece' ? 'فی پیس' : 'فی سوٹ'}: Rs. {st.rate.toLocaleString()}
+                      </p>
                     </div>
                   </div>
                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${s.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
-                    {s.active ? 'Active' : 'Inactive'}
+                    {s.active ? 'فعال' : 'معطل'}
                   </span>
                 </div>
 
-                {s.pin && (
-                  <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50/70 border border-emerald-200 text-[10px] font-semibold text-[#0B1F3A]">
-                    <KeyRound className="w-3 h-3 text-[#075B3A]" />
-                    <span>Login PIN Set</span>
-                  </div>
-                )}
+                <div className="grid grid-cols-3 gap-1.5 mt-3 text-center">
+                  <div className="bg-slate-50 rounded-lg p-2"><b className="text-sm font-mono text-[#0B1F3A]">{st.suitsCompleted}</b><p className="text-[10px] text-slate-600">مکمل سوٹ</p></div>
+                  <div className="bg-amber-50/70 rounded-lg p-2"><b className="text-sm font-mono text-amber-700">{st.pending}</b><p className="text-[10px] text-slate-600">جاری آرڈر</p></div>
+                  <div className="bg-emerald-50/70 rounded-lg p-2"><b className="text-sm font-mono text-emerald-700">{st.completed}</b><p className="text-[10px] text-slate-600">مکمل آرڈر</p></div>
+                </div>
 
-                {isTailor ? (
-                  <div className="grid grid-cols-3 gap-2 mt-3 text-center">
-                    <div className="bg-slate-50 rounded-lg p-2"><b className="text-sm">{st.a.length}</b><p className="text-[9px] text-slate-500">Orders</p></div>
-                    <div className="bg-slate-50 rounded-lg p-2"><b className="text-sm">{st.pending}</b><p className="text-[9px] text-slate-500">Pending</p></div>
-                    <div className="bg-slate-50 rounded-lg p-2"><b className="text-sm">{st.completed}</b><p className="text-[9px] text-slate-500">Complete</p></div>
-                  </div>
-                ) : (
-                  <div className="mt-3 p-2 bg-slate-50 rounded-lg border border-slate-100 text-center">
-                    <p className="text-[11px] font-bold text-slate-700">📦 Inventory &amp; POS User</p>
-                    <p className="text-[10px] text-slate-500">{s.directInventoryPos !== false ? 'Direct POS & Inventory Screen' : 'Full Access'}</p>
-                  </div>
-                )}
+                <div className="grid grid-cols-3 gap-1.5 mt-2 text-center border-t border-slate-100 pt-2">
+                  <div><p className="text-[10px] text-slate-500">بنی رقم</p><b className="text-xs font-mono text-[#0B1F3A]">Rs. {st.estimated.toLocaleString()}</b></div>
+                  <div><p className="text-[10px] text-slate-500">وصول</p><b className="text-xs font-mono text-emerald-700">Rs. {st.paid.toLocaleString()}</b></div>
+                  <div><p className="text-[10px] text-slate-500">باقی</p><b className="text-xs font-mono text-rose-600">Rs. {st.balance.toLocaleString()}</b></div>
+                </div>
               </button>
             );
           })}
           {!currentList.length && (
             <div className="sm:col-span-2 xl:col-span-3 p-10 text-center border border-dashed rounded-xl text-xs text-slate-500">
-              {teamFilter === 'tailors' ? 'No tailoring staff added yet.' : teamFilter === 'inventory' ? 'No inventory or cashier users added yet.' : 'No staff added.'}
+              ابھی کوئی ورکر شامل نہیں کیا گیا۔
             </div>
           )}
         </div>
@@ -1288,17 +1406,15 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
      </div>
    </div>
  </div>}
- <div className="pt-5 mt-5 border-t flex justify-end"><button onClick={save} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold"><Save className="w-4 h-4"/>{tr('Save Settings', 'سیٹنگز محفوظ کریں', 'Settings Mehfooz Karein')}</button></div></div></div>
+ {!teamOnly && <div className="pt-5 mt-5 border-t flex justify-end"><button onClick={save} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold"><Save className="w-4 h-4"/>{tr('Save Settings', 'سیٹنگز محفوظ کریں', 'Settings Mehfooz Karein')}</button></div>}</div></div>
   {staffModal && (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl w-full max-w-2xl p-4 sm:p-6 shadow-2xl max-h-[calc(100vh-2rem)] overflow-y-auto">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div dir="rtl" className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
-            <span className="text-lg">{staffCategory === 'tailor' ? '✂️' : '📦'}</span>
+            <span className="text-lg">✂️</span>
             <h2 className="text-base font-bold text-slate-900">
-              {selectedStaff 
-                ? (staffCategory === 'tailor' ? 'Edit Worker Account' : 'Edit Inventory & POS User') 
-                : (staffCategory === 'tailor' ? 'Create Worker Account' : 'Add Inventory & POS User')}
+              {selectedStaff ? 'ورکر کی معلومات تبدیل کریں' : 'نیا ورکر شامل کریں'}
             </h2>
           </div>
           <button onClick={() => setStaffModal(false)} className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition cursor-pointer">
@@ -1306,20 +1422,19 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           </button>
         </div>
 
-        {/* Tailoring Worker Form */}
+        {/* Simple Urdu Worker Form */}
         {staffCategory === 'tailor' && (
-          <div className="space-y-4 mt-4">
-            {/* Primary Login & Identity Credentials */}
+          <div dir="rtl" className="space-y-4 mt-4">
             <div className="p-3.5 bg-emerald-50/60 border border-emerald-200/80 rounded-xl space-y-3">
               <div>
-                <p className="text-xs font-bold text-[#0B1F3A]">Worker Login Credentials (Mobile &amp; PIN)</p>
-                <p className="text-[11px] text-slate-600">Worker will log in with this Mobile Number &amp; 4–6 digit PIN to see assigned orders and mark them Complete.</p>
+                <p className="text-xs font-bold text-[#0B1F3A]">لاگ ان کی تفصیلات (موبائل نمبر اور پن کوڈ)</p>
+                <p className="text-[11px] text-slate-600">ورکر اس موبائل نمبر اور 4 سے 6 ہندسوں کے پن کوڈ سے اپنا اکاؤنٹ لاگ ان کر سکے گا۔</p>
               </div>
               <div className="grid sm:grid-cols-3 gap-2.5">
-                <Field label="Worker Name *" value={staffName} onChange={setStaffName} placeholder="e.g. Ubaid / Master Aslam" />
-                <Field label="Mobile Number (Login ID) *" value={staffPhone} onChange={setStaffPhone} placeholder="03001234567" />
+                <Field label="ورکر کا نام *" value={staffName} onChange={setStaffName} placeholder="مثلاً: استاد اسلم" />
+                <Field label="موبائل نمبر (لاگ ان) *" value={staffPhone} onChange={setStaffPhone} placeholder="03001234567" />
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Security PIN (4-6 Digits) *</label>
+                  <label className="text-xs font-semibold text-slate-700">پن کوڈ (4 سے 6 ہندسے) *</label>
                   <div className="relative mt-1.5">
                     <input
                       type={showStaffPin ? 'text' : 'password'}
@@ -1327,14 +1442,14 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                       maxLength={6}
                       value={staffPin}
                       onChange={e => setStaffPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="e.g. 1234"
+                      placeholder="مثلاً 1234"
                       className="w-full px-3.5 py-2.5 pr-9 bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowStaffPin(!showStaffPin)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                      title={showStaffPin ? 'Hide PIN' : 'Show PIN'}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      title={showStaffPin ? 'چھپائیں' : 'دیکھیں'}
                     >
                       {showStaffPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -1345,40 +1460,35 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
 
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 mb-1.5 block">Worker Role / Designation</label>
+                <label className="text-xs font-bold text-slate-700 mb-1.5 block">ورکر کا کام / عہدہ</label>
                 <select 
                   value={staffRole} 
                   onChange={e => setStaffRole(e.target.value)} 
                   className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
                 >
-                  <option value="Worker">Worker / Karigar</option>
-                  <option value="Master Tailor">Master Tailor</option>
-                  <option value="Master Cutter">Master Cutter</option>
-                  <option value="Stitching Specialist">Stitching Specialist</option>
-                  <option value="Presser & Finisher">Presser &amp; Finisher</option>
-                  <option value="Embroidery Specialist">Embroidery Specialist</option>
-                  <option value="Alteration Master">Alteration Master</option>
+                  <option value="Worker">ورکر / کاریگر</option>
+                  <option value="Master Tailor">ماسٹر درزی</option>
+                  <option value="Master Cutter">ماسٹر کٹر</option>
+                  <option value="Stitching Specialist">سلائی کاریگر</option>
+                  <option value="Presser & Finisher">پریس اور فنشنگ</option>
                 </select>
               </div>
-
-              <Field label="Skills (optional)" value={staffSkills} onChange={setStaffSkills} placeholder="e.g. Shalwar, Kameez, Coat" />
 
               <div>
-                <label className="text-xs font-bold text-slate-700 mb-1.5 block">Payment Type</label>
+                <label className="text-xs font-bold text-slate-700 mb-1.5 block">تنخواہ / اجرت کا طریقہ</label>
                 <select value={payType} onChange={e => setPayType(e.target.value as any)} className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold">
-                  <option>Monthly Salary</option>
-                  <option>Per Suit</option>
-                  <option>Per Piece</option>
-                  <option>Custom</option>
+                  <option value="Monthly Salary">ماہانہ تنخواہ</option>
+                  <option value="Per Suit">فی سوٹ</option>
+                  <option value="Per Piece">فی پیس</option>
                 </select>
               </div>
 
-              <Field label={payType === 'Monthly Salary' ? 'Monthly Salary (Rs.)' : 'Rate Per Suit / Piece (Rs.)'} value={payRate} onChange={setPayRate} type="number" placeholder="Optional e.g. 25000 or 600" />
-              <Field label="Joining Date" value={joiningDate} onChange={setJoiningDate} type="date" />
+              <Field label={payType === 'Monthly Salary' ? 'ماہانہ تنخواہ (روپے)' : 'فی سوٹ ریٹ (روپے)'} value={payRate} onChange={setPayRate} type="number" placeholder="مثلاً 25000 یا 600" />
+              <Field label="شمولیت کی تاریخ" value={joiningDate} onChange={setJoiningDate} type="date" />
 
               <div className="sm:col-span-2">
-                <label className="text-xs font-bold text-slate-700 mb-1 block">Notes (Optional)</label>
-                <textarea value={staffNotes} onChange={e => setStaffNotes(e.target.value)} placeholder="Experience, specialty notes..." className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" rows={2} />
+                <label className="text-xs font-bold text-slate-700 mb-1 block">دیگر تفصیل / نوٹ (اختیاری)</label>
+                <textarea value={staffNotes} onChange={e => setStaffNotes(e.target.value)} placeholder="کام سے متعلق کوئی نوٹ لکھیں..." className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" rows={2} />
               </div>
             </div>
           </div>
@@ -1426,20 +1536,20 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
         )}
 
         {/* Modal Actions */}
-        <div className="flex items-center justify-between mt-5 pt-3 border-t border-slate-100">
+        <div dir="rtl" className="flex items-center justify-between mt-5 pt-3 border-t border-slate-100">
           <div>
             {selectedStaff && (
               <button 
                 type="button" 
                 onClick={async () => {
-                  if (confirm(`Delete ${selectedStaff.name}?`)) {
+                  if (confirm(`کیا آپ ${selectedStaff.name} کو حذف کرنا چاہتے ہیں؟`)) {
                     await onDeleteStaff(selectedStaff.id);
                     setStaffModal(false);
                   }
                 }} 
                 className="px-3.5 py-2 rounded-xl text-red-600 bg-red-50 hover:bg-red-100 text-xs font-bold transition cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5 inline mr-1"/>Delete
+                <Trash2 className="w-3.5 h-3.5 inline ml-1"/>حذف کریں
               </button>
             )}
           </div>
@@ -1449,7 +1559,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
               onClick={() => setStaffModal(false)} 
               className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
             >
-              Cancel
+              منسوخ کریں
             </button>
             <button 
               type="button" 
@@ -1460,10 +1570,10 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
               {isSubmittingStaff ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
-                  <span>Saving...</span>
+                  <span>محفوظ ہو رہا ہے...</span>
                 </>
               ) : (
-                <span>{selectedStaff ? 'Save Changes' : staffCategory === 'tailor' ? 'Create Worker' : 'Add Inventory User'}</span>
+                <span>{selectedStaff ? 'تبدیلیاں محفوظ کریں' : staffCategory === 'tailor' ? 'ورکر محفوظ کریں' : 'صارف شامل کریں'}</span>
               )}
             </button>
           </div>
@@ -1471,37 +1581,43 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
       </div>
     </div>
   )}
- {selectedStaff&&<div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+ {(() => { const activeStaff = selectedStaff ? (staff.find(x => x.id === selectedStaff.id) || selectedStaff) : null; if (!activeStaff) return null; const st = profileStats(activeStaff); return <div dir="rtl" className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
   <div className="bg-white rounded-2xl w-full max-w-4xl p-4 sm:p-6 shadow-2xl max-h-[calc(100vh-2rem)] overflow-y-auto">
    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
     <div>
-      <h2 className="text-xl font-bold">{selectedStaff.name}</h2>
-      <p className="text-xs text-slate-500">{selectedStaff.role} · {selectedStaff.phone || 'No mobile'} · {selectedStaff.payType} · Rs. {selectedStaff.payRate.toLocaleString()}</p>
+      <h2 className="text-xl font-bold text-[#0B1F3A]">{activeStaff.name}</h2>
+      <p className="text-xs text-slate-500">{activeStaff.phone || 'موبائل نمبر درج نہیں'} · {st.payType === 'Monthly Salary' ? 'ماہانہ تنخواہ' : st.payType === 'Per Piece' ? 'فی پیس' : 'فی سوٹ'} · Rs. {st.rate.toLocaleString()}</p>
       <div className="flex items-center gap-2 mt-2 flex-wrap">
-        <span className={`inline-flex text-[10px] font-bold px-2 py-1 rounded-full ${selectedStaff.active?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'}`}>{selectedStaff.active?'Active':'Suspended'}</span>
-        {selectedStaff.pin && (
+        <span className={`inline-flex text-[10px] font-bold px-2 py-1 rounded-full ${activeStaff.active?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'}`}>{activeStaff.active?'فعال':'معطل'}</span>
+        {activeStaff.pin && (
           <button type="button" onClick={() => setShowSelectedStaffPin(!showSelectedStaffPin)} className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#EEF3F9] text-[#0B1F3A] border border-[#0B1F3A]/15 cursor-pointer">
             <KeyRound className="w-3 h-3" />
-            <span>PIN: {showSelectedStaffPin ? selectedStaff.pin : '••••'}</span>
+            <span>پن کوڈ: {showSelectedStaffPin ? activeStaff.pin : '••••'}</span>
             {showSelectedStaffPin ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
           </button>
         )}
       </div>
     </div>
-    <div className="flex items-center gap-2"><button type="button" onClick={toggleSelectedStaff} className={`px-3 py-2 rounded-lg text-xs font-semibold ${selectedStaff.active?'bg-amber-50 text-amber-700':'bg-emerald-50 text-emerald-700'}`}>{selectedStaff.active?'Suspend':'Activate'}</button><button type="button" onClick={deleteSelectedStaff} className="px-3 py-2 rounded-lg bg-red-50 text-red-600 text-xs font-semibold"><Trash2 className="w-3.5 h-3.5 inline mr-1"/>Delete</button><button type="button" onClick={()=>setSelectedStaff(null)} className="shrink-0 p-2 rounded-lg hover:bg-slate-100 active:scale-[0.96]"><X className="w-5 h-5"/></button></div>
+    <div className="flex items-center gap-2"><button type="button" onClick={()=>{setSelectedStaff(null);openEditStaff(activeStaff)}} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-800 text-xs font-semibold cursor-pointer">ترمیم / پن</button><button type="button" onClick={toggleSelectedStaff} className={`px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${activeStaff.active?'bg-amber-50 text-amber-700':'bg-emerald-50 text-emerald-700'}`}>{activeStaff.active?'معطل کریں':'فعال کریں'}</button><button type="button" onClick={deleteSelectedStaff} className="px-3 py-2 rounded-lg bg-red-50 text-red-600 text-xs font-semibold cursor-pointer"><Trash2 className="w-3.5 h-3.5 inline ml-1"/>حذف</button><button type="button" onClick={()=>setSelectedStaff(null)} className="shrink-0 p-2 rounded-lg hover:bg-slate-100 active:scale-[0.96] cursor-pointer"><X className="w-5 h-5"/></button></div>
    </div>
-   {(() => { const st=profileStats(selectedStaff); return <>
-    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-5">
-     {[['Total',st.a.length],['Pending',st.pending],['Completed',st.completed],['Estimated',`Rs. ${st.estimated.toLocaleString()}`],['Balance',`Rs. ${st.balance.toLocaleString()}`]].map(([a,b])=><div className="p-3 rounded-xl bg-slate-50 border text-center" key={String(a)}><b className="text-base">{b}</b><p className="text-[10px] text-slate-500">{a}</p></div>)}
+   <>
+    <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 mt-5">
+     {[
+       ['مکمل سوٹ', st.suitsCompleted, `${st.pendingSuits} جاری`],
+       ['جاری آرڈر', st.pending, ''],
+       ['مکمل آرڈر', st.completed, ''],
+       ['بنی ہوئی رقم', `Rs. ${st.estimated.toLocaleString()}`, st.payType === 'Monthly Salary' ? 'ماہانہ تنخواہ' : `${st.suitsCompleted} × Rs. ${st.rate.toLocaleString()}`],
+       ['وصول شدہ', `Rs. ${st.paid.toLocaleString()}`, ''],
+       ['باقی رقم', `Rs. ${st.balance.toLocaleString()}`, ''],
+     ].map(([a,b,sub])=><div className="p-3 rounded-xl bg-slate-50 border text-center" key={String(a)}><b className="text-sm sm:text-base font-mono text-[#0B1F3A]">{b}</b><p className="text-[11px] text-slate-600 mt-0.5">{a}</p>{sub && <p className="text-[10px] text-slate-400 font-mono mt-0.5">{sub}</p>}</div>)}
     </div>
-    <div className="mt-5 p-4 rounded-xl border bg-slate-50"><h3 className="text-sm font-semibold">Work by Type</h3><div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">{(['Cutting','Stitching','Finishing','Pressing','Embroidery','Alteration','Full Order','Other'] as StaffWorkType[]).map(w=><div key={w} className="p-2 rounded-lg bg-white border text-center"><b className="text-sm">{st.a.filter(x=>x.workType===w).length}</b><p className="text-[9px] text-slate-500">{w}</p></div>)}</div></div>
-    <div className="mt-6"><div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3"><h3 className="text-sm font-semibold">Work History & Assignments</h3><button type="button" onClick={()=>{setSelectedStaff(null);openEditStaff(selectedStaff)}} className="text-xs font-semibold px-3 py-2 bg-slate-100 rounded-lg active:scale-[0.98]">Edit Staff</button></div>
-     <div className="space-y-2">{st.a.map(a=>{const o=orders.find(x=>x.id===a.orderId);return <div key={a.id} className="p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center gap-3"><div className="flex-1"><b className="text-xs">{o?.orderNumber?`Order #${String(o.orderNumber).padStart(3,'0')}`:'Order'}</b><p className="text-[11px] text-slate-500">{o?.customerName||''} · {a.workType} · {a.status}</p></div>{a.status!=='Completed'&&<button type="button" onClick={()=>onUpdateAssignment(a.id,{status:'Completed',completedAt:new Date().toISOString()})} className="px-3 py-2 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-semibold active:scale-[0.98] transition">Mark Done</button>}{a.status==='Completed'&&o?.status!=='Completed'&&<button type="button" onClick={()=>confirmAssignmentOrder(a.orderId)} className="px-3 py-2 bg-[#0B1F3A] text-white rounded-lg text-xs font-semibold active:scale-[0.98] transition">Confirm Order Complete</button>}<button type="button" onClick={()=>{setHandoverId(a.id);setHandoverStaff('');setHandoverNote('')}} className="px-3 py-2 bg-slate-100 rounded-lg text-xs font-semibold active:scale-[0.98] transition"><ArrowRightLeft className="w-3.5 h-3.5 inline mr-1"/>Handover</button></div>})}{!st.a.length&&<div className="p-8 text-center text-xs text-slate-500 border border-dashed rounded-xl">No assigned work yet.</div>}</div>
+    <div className="mt-6"><div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3"><h3 className="text-sm font-bold text-[#0B1F3A]">آرڈرز اور کام کی تفصیل</h3></div>
+     <div className="space-y-2">{st.a.map(a=>{const o=orders.find(x=>x.id===a.orderId);const done=st.isAssignDone(a);const qty=st.getSuitQty(a.orderId);const ordAmt=st.payType==='Monthly Salary'?0:(qty*st.rate);const dateLabel=(a.completedAt||a.assignedAt)?new Date(a.completedAt||a.assignedAt).toLocaleDateString('en-GB'):'';return <div key={a.id} className="p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white"><div className="flex-1 min-w-0"><div className="flex flex-wrap items-center gap-2"><b className="text-xs font-mono text-[#0B1F3A]">{o?.orderNumber?`HF-${String(o.orderNumber).padStart(3,'0')}`:'آرڈر'}</b><span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${done?'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-700'}`}>{done?'مکمل':'جاری'}</span><span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">{qty} سوٹ</span>{dateLabel&&<span className="text-[10px] text-slate-400 font-mono">{dateLabel}</span>}</div><p className="text-[11px] text-slate-600 mt-1">{o?.customerName||''} · {o?.garment || a.workType}{o?.fabric ? ` · ${o.fabric}` : ''}</p></div><div className="flex items-center gap-2.5 shrink-0">{st.payType !== 'Monthly Salary' ? <div className="text-end"><p className={`text-xs font-bold font-mono ${done ? 'text-emerald-700' : 'text-amber-700'}`}>{done ? `Rs. ${ordAmt.toLocaleString()}` : `متوقع: Rs. ${ordAmt.toLocaleString()}`}</p><p className="text-[10px] text-slate-400 font-mono">{qty} × Rs. {st.rate.toLocaleString()}</p></div> : <span className="text-[11px] text-slate-500">ماہانہ تنخواہ</span>}{!done&&<button type="button" onClick={()=>onUpdateAssignment(a.id,{status:'Completed',completedAt:new Date().toISOString()})} className="px-3 py-2 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-semibold cursor-pointer">مکمل کریں</button>}{done&&o?.status!=='Completed'&&<button type="button" onClick={()=>confirmAssignmentOrder(a.orderId)} className="px-3 py-2 bg-[#0B1F3A] text-white rounded-lg text-xs font-semibold cursor-pointer">مکمل کنفرم کریں</button>}</div></div>})}{!st.a.length&&<div className="p-8 text-center text-xs text-slate-500 border border-dashed rounded-xl">اس مدت میں کوئی آرڈر موجود نہیں۔</div>}</div>
     </div>
-    <div className="mt-6 p-4 rounded-xl border"><div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div><h3 className="text-sm font-semibold">Salary / Work Payments</h3><p className="text-[11px] text-slate-500">Paid Rs. {st.paid.toLocaleString()} · Remaining Rs. {st.balance.toLocaleString()}</p></div><button type="button" onClick={()=>{setPaymentStaff(selectedStaff);setPaymentAmount('');setPaymentNote('')}} className="px-3 py-2 bg-[#0B1F3A] text-white rounded-lg text-xs font-semibold active:scale-[0.98] transition"><Banknote className="w-3.5 h-3.5 inline mr-1"/>Record Payment</button></div><div className="mt-3 space-y-2">{staffPayments.filter(p=>p.staffId===selectedStaff.id).slice(0,10).map(p=><div key={p.id} className="flex justify-between text-xs p-2 rounded-lg bg-slate-50"><span>{p.paymentType} · {new Date(p.paymentDate).toLocaleDateString()}</span><b>Rs. {p.amount.toLocaleString()}</b></div>)}</div></div>
-   </> })()}
+    <div className="mt-6 p-4 rounded-xl border"><div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div><h3 className="text-sm font-bold text-[#0B1F3A]">تنخواہ / ادائیگیوں کا ریکارڈ</h3><p className="text-[11px] text-slate-600">بنی ہوئی رقم: Rs. {st.estimated.toLocaleString()} · وصول شدہ: Rs. {st.paid.toLocaleString()} · باقی: Rs. {st.balance.toLocaleString()}</p></div><button type="button" onClick={()=>{setPaymentStaff(activeStaff);setPaymentAmount('');setPaymentNote('')}} className="px-3.5 py-2 bg-[#0B1F3A] text-white rounded-lg text-xs font-semibold cursor-pointer"><Banknote className="w-3.5 h-3.5 inline ml-1"/>ادائیگی درج کریں</button></div><div className="mt-3 space-y-2">{staffPayments.filter(p=>p.staffId===activeStaff.id).slice(0,10).map(p=><div key={p.id} className="flex justify-between text-xs p-2.5 rounded-lg bg-slate-50"><span>{p.paymentType} · {new Date(p.paymentDate).toLocaleDateString('en-GB')}</span><b className="font-mono text-emerald-700">Rs. {p.amount.toLocaleString()}</b></div>)}</div></div>
+   </>
   </div>
- </div> }
+ </div>; })()}
  {handoverId&&<div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"><div className="bg-white rounded-2xl w-full max-w-md p-4 sm:p-6 max-h-[calc(100vh-2rem)] overflow-y-auto"><h2 className="font-semibold">Handover Work</h2><p className="text-xs text-slate-500 mt-1">Choose another active staff member for this work.</p><select value={handoverStaff} onChange={e=>setHandoverStaff(e.target.value)} className="w-full mt-4 px-3 py-2.5 border rounded-xl text-sm"><option value="">Select staff member</option>{staff.filter(s=>s.active&&s.id!==selectedStaff?.id).map(s=><option key={s.id} value={s.id}>{s.name} · {s.role}</option>)}</select><Field label="Handover Note" value={handoverNote} onChange={setHandoverNote} placeholder="Optional reason / note"/><div className="flex justify-end gap-2 mt-5"><button onClick={()=>setHandoverId(null)} className="px-4 py-2 bg-slate-100 rounded-xl text-xs">Cancel</button><button disabled={!handoverStaff} onClick={async()=>{try{const a=assignments.find(x=>x.id===handoverId);if(a&&selectedStaff)await onHandover(handoverId,handoverStaff,a.workType,handoverNote);setHandoverId(null)}catch(e:any){setError(e.message||'Handover failed')}}} className="px-4 py-2 bg-[#0B1F3A] text-white rounded-xl text-xs disabled:opacity-50">Confirm Handover</button></div></div></div>}
  {paymentStaff&&<div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"><div className="bg-white rounded-2xl w-full max-w-md p-4 sm:p-6 max-h-[calc(100vh-2rem)] overflow-y-auto"><h2 className="font-semibold">Record Payment — {paymentStaff.name}</h2><div className="space-y-3 mt-5"><Field label="Amount (Rs.)" value={paymentAmount} onChange={setPaymentAmount} type="number"/><div><label className="text-xs font-semibold">Payment Type</label><select value={paymentType} onChange={e=>setPaymentType(e.target.value as any)} className="w-full mt-1 px-3 py-2.5 border rounded-xl text-sm"><option>Salary</option><option>Work Payment</option><option>Advance</option><option>Adjustment</option></select></div><Field label="Note" value={paymentNote} onChange={setPaymentNote}/></div><div className="flex justify-end gap-2 mt-5"><button onClick={()=>setPaymentStaff(null)} className="px-4 py-2 bg-slate-100 rounded-xl text-xs">Cancel</button><button onClick={async()=>{try{await onAddStaffPayment(paymentStaff.id,Number(paymentAmount)||0,paymentType,paymentNote);setPaymentStaff(null)}catch(e:any){setError(e.message||'Payment failed')}}} className="px-4 py-2 bg-[#0B1F3A] text-white rounded-xl text-xs">Save Payment</button></div></div></div>}
    {/* UPGRADE PLAN & EASYPAISA PAYMENT MODAL */}
@@ -1815,8 +1931,8 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
               <KeyRound className="w-5 h-5 text-emerald-300" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white">Change Security PIN</h3>
-              <p className="text-xs text-emerald-100/80">Enter current PIN to set a new login PIN</p>
+              <h3 className="text-base font-bold text-white">{tr('Change Password & PIN', 'پاس ورڈ اور پن تبدیل کریں', 'Password aur PIN Badlein')}</h3>
+              <p className="text-xs text-emerald-100/80">{tr('Updates login PIN & Supabase backend password', 'لاگ ان پن اور سپابیس بیک اینڈ پاس ورڈ اپڈیٹ کریں', 'Login PIN aur Supabase backend password update karein')}</p>
             </div>
           </div>
           <button
@@ -1847,7 +1963,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           {/* Old PIN */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Current / Old PIN *
+              {tr('Current / Old PIN *', 'موجودہ پن کوڈ *', 'Maujooda PIN *')}
             </label>
             <div className="relative">
               <input
@@ -1856,7 +1972,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 maxLength={8}
                 value={oldPin}
                 onChange={e => setOldPin(e.target.value)}
-                placeholder="Enter current PIN (e.g. 786786)"
+                placeholder="موجودہ پن لکھیں"
                 className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/20"
               />
               <button
@@ -1872,7 +1988,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
           {/* New PIN */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              New PIN (4 to 6 Digits) *
+              {tr('New PIN (4 to 6 Digits) *', 'نیا پن کوڈ (4 سے 6 ہندسے) *', 'Naya PIN (4-6 digits) *')}
             </label>
             <div className="relative">
               <input
@@ -1881,7 +1997,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 maxLength={6}
                 value={newPin}
                 onChange={e => setNewPin(e.target.value.replace(/\D/g, ''))}
-                placeholder="Enter 4 to 6 digit new PIN"
+                placeholder="نیا پن لکھیں"
                 className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/20"
               />
               <button
@@ -1892,13 +2008,12 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 {showNewPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-            <p className="text-[10px] text-slate-400 mt-1">Only numbers allowed (0-9)</p>
           </div>
 
           {/* Confirm New PIN */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Confirm New PIN *
+              {tr('Confirm New PIN *', 'نئے پن کی تصدیق *', 'Confirm New PIN *')}
             </label>
             <div className="relative">
               <input
@@ -1907,7 +2022,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 maxLength={6}
                 value={confirmPin}
                 onChange={e => setConfirmPin(e.target.value.replace(/\D/g, ''))}
-                placeholder="Re-enter new PIN"
+                placeholder="دوبارہ نیا پن لکھیں"
                 className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/20"
               />
               <button
@@ -1916,6 +2031,29 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
               >
                 {showConfirmPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Optional Custom Supabase Backend Password */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              {tr('Supabase Account Password (Optional)', 'سپابیس بیک اینڈ پاس ورڈ (اختیاری)', 'Supabase Password (Optional)')}
+            </label>
+            <div className="relative">
+              <input
+                type={showBackendPassword ? 'text' : 'password'}
+                value={backendPassword}
+                onChange={e => setBackendPassword(e.target.value)}
+                placeholder={tr('Leave blank to sync automatically with PIN', 'خالی چھوڑنے پر پن کے مطابق اپڈیٹ ہوگا', 'Khali chhorne par PIN se sync hoga')}
+                className="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/20"
+              />
+              <button
+                type="button"
+                onClick={() => setShowBackendPassword(!showBackendPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+              >
+                {showBackendPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
           </div>

@@ -20,13 +20,24 @@ export function openWhatsAppLink(phone: string, text: string) {
   window.open(url, '_blank');
 }
 
-export function getTrackOrderUrl(trackingNum?: string | number, shop?: Partial<WorkshopProfile>): string {
+export function getTrackOrderUrl(
+  trackingNum?: string | number,
+  shop?: Partial<WorkshopProfile>,
+  orderId?: string
+): string {
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
 
   const rawOrder = trackingNum ? String(trackingNum).replace(/^(HF|DZ)-/i, '').trim() : '';
-  const orderParam = rawOrder ? `order=${encodeURIComponent(rawOrder)}` : '';
+  const params: string[] = ['tab=track-order'];
+  if (rawOrder) params.push(`order=${encodeURIComponent(rawOrder)}`);
+  if (orderId && String(orderId).trim() !== rawOrder) {
+    params.push(`oid=${encodeURIComponent(String(orderId).trim())}`);
+  }
+  if (shop?.businessId) {
+    params.push(`shop=${encodeURIComponent(String(shop.businessId))}`);
+  }
 
-  return `${baseUrl}/?tab=track-order${orderParam ? `&${orderParam}` : ''}`;
+  return `${baseUrl}/?${params.join('&')}`;
 }
 
 /**
@@ -113,7 +124,7 @@ export function generateSlipWhatsAppMessage(
   const paid = Number(order?.paidAmount || 0);
   const balance = Math.max(0, total - paid);
   const name = customer?.name || order?.customerName || 'Valued Customer';
-  const trackingNum = order?.orderNumber ? String(order.orderNumber) : '';
+  const trackingNum = order?.orderNumber ? String(order.orderNumber) : (order?.id ? String(order.id) : '');
 
   return `*Assalam-o-Alaikum ${name}!* 👋\n\n` +
     `*${shopName}* ki taraf se aapki digital order slip:\n\n` +
@@ -129,7 +140,7 @@ export function generateSlipWhatsAppMessage(
     `• Advance Paid: *Rs. ${paid.toLocaleString()}*\n` +
     `• Balance Due: *Rs. ${balance.toLocaleString()}*\n\n` +
     `🔍 *Track Order Online:*\n` +
-    `${getTrackOrderUrl(trackingNum || orderNo, shop)}\n\n` +
+    `${getTrackOrderUrl(trackingNum || orderNo, shop, order?.id)}\n\n` +
     `Shukriya!\n` +
     `*${shopName}*\n` +
     `${shop?.mobile || shop?.phone ? `📞 Contact: ${shop.mobile || shop.phone}\n` : ''}` +

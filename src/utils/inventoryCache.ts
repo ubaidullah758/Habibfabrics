@@ -247,6 +247,12 @@ export interface StaffAccountCache {
   directInventoryPos: boolean;
   businessId?: string;
   workshopEmail?: string;
+  payType?: import('../types').StaffMember['payType'];
+  payRate?: number;
+  joiningDate?: string;
+  skills?: string[];
+  notes?: string;
+  active?: boolean;
 }
 
 export const DEFAULT_STAFF_ACCOUNTS: StaffAccountCache[] = [];
@@ -302,19 +308,24 @@ export function saveStaffAccount(account: StaffAccountCache) {
       !a.name?.toLowerCase().includes('zahid (cashier)')
     );
     
-    // Deduplicate by ID, email, or exact name
+    // Deduplicate by ID, email, phone, or exact name
     const accId = (account.id || '').toLowerCase().trim();
     const accEmail = (account.email || '').toLowerCase().trim();
     const accName = (account.name || '').toLowerCase().trim();
+    const accPhoneDigits = (account.phone || '').replace(/\D/g, '');
+    const accPhoneCore = accPhoneDigits.length >= 10 ? accPhoneDigits.slice(-10) : accPhoneDigits;
     
     existing = existing.filter((a) => {
       const aId = (a.id || '').toLowerCase().trim();
       const aEmail = (a.email || '').toLowerCase().trim();
       const aName = (a.name || '').toLowerCase().trim();
+      const aPhoneDigits = (a.phone || '').replace(/\D/g, '');
+      const aPhoneCore = aPhoneDigits.length >= 10 ? aPhoneDigits.slice(-10) : aPhoneDigits;
       
       if (accId && aId === accId) return false;
       if (accEmail && aEmail === accEmail) return false;
       if (accName && aName === accName) return false;
+      if (accPhoneCore && aPhoneCore && accPhoneCore === aPhoneCore) return false;
       return true;
     });
     
@@ -332,6 +343,12 @@ export function saveStaffAccount(account: StaffAccountCache) {
       }
       if (account.email) {
         localStorage.setItem(`darzzy_pin_email_${account.email.toLowerCase().trim()}`, pinClean);
+      }
+      if (accPhoneDigits) {
+        localStorage.setItem(`darzzy_pin_phone_${accPhoneDigits}`, pinClean);
+      }
+      if (accPhoneCore) {
+        localStorage.setItem(`darzzy_pin_phone_${accPhoneCore}`, pinClean);
       }
     }
 
@@ -389,12 +406,12 @@ export function loadCachedStaffMembers(workshopEmail?: string): import('../types
       directInventoryPos: a.directInventoryPos !== false,
       loginEmail: a.email,
       pin: pinToUse,
-      skills: ['POS & Billing', 'Stock Management'],
-      joiningDate: new Date().toISOString().slice(0, 10),
-      payType: 'Monthly Salary' as const,
-      payRate: 0,
-      active: true,
-      notes: `Direct Access: ${a.directInventoryPos !== false ? 'Inventory & POS Only' : 'Full Access'} | PIN:${pinToUse}`,
+      skills: a.skills || (a.roleType === 'tailor' ? [] : ['POS & Billing', 'Stock Management']),
+      joiningDate: a.joiningDate || new Date().toISOString().slice(0, 10),
+      payType: (a.payType || 'Monthly Salary') as import('../types').StaffMember['payType'],
+      payRate: Number(a.payRate || 0),
+      active: a.active !== false,
+      notes: a.notes || (a.roleType === 'tailor' ? '' : `Direct Access: ${a.directInventoryPos !== false ? 'Inventory & POS Only' : 'Full Access'} | PIN:${pinToUse}`),
     } as import('../types').StaffMember;
   });
 }
@@ -502,8 +519,9 @@ export function loadCachedCustomers(businessId?: string | null): import('../type
       }
     }
 
-    // Fallback: search all customer cache keys in localStorage
+    // Fallback: search all customer cache keys in localStorage (single-shop recovery)
     if (typeof localStorage !== 'undefined') {
+      let bestList: import('../types').Customer[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const storageKey = localStorage.key(i);
         if (storageKey && storageKey.startsWith('darzzy_customers_cache_')) {
@@ -513,14 +531,14 @@ export function loadCachedCustomers(businessId?: string | null): import('../type
               const list = JSON.parse(raw);
               if (Array.isArray(list) && list.length > 0) {
                 const hasMatch = allKeys.some(k => k.length >= 3 && storageKey.toLowerCase().includes(k));
-                if (hasMatch) {
-                  return list;
-                }
+                if (hasMatch) return list;
+                if (list.length > bestList.length) bestList = list;
               }
             } catch {}
           }
         }
       }
+      if (bestList.length > 0) return bestList;
     }
 
     return [];
@@ -570,8 +588,9 @@ export function loadCachedOrders(businessId?: string | null): import('../types')
       }
     }
 
-    // Fallback: search all order cache keys in localStorage
+    // Fallback: search all order cache keys in localStorage (single-shop recovery)
     if (typeof localStorage !== 'undefined') {
+      let bestList: import('../types').TailoringOrder[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const storageKey = localStorage.key(i);
         if (storageKey && storageKey.startsWith('darzzy_orders_cache_')) {
@@ -581,14 +600,14 @@ export function loadCachedOrders(businessId?: string | null): import('../types')
               const list = JSON.parse(raw);
               if (Array.isArray(list) && list.length > 0) {
                 const hasMatch = allKeys.some(k => k.length >= 3 && storageKey.toLowerCase().includes(k));
-                if (hasMatch) {
-                  return list;
-                }
+                if (hasMatch) return list;
+                if (list.length > bestList.length) bestList = list;
               }
             } catch {}
           }
         }
       }
+      if (bestList.length > 0) return bestList;
     }
 
     return [];
@@ -632,6 +651,19 @@ export function loadCachedPayments(businessId?: string | null): import('../types
           return list;
         }
       }
+    }
+    if (typeof localStorage !== 'undefined') {
+      let bestList: import('../types').PaymentRecord[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const storageKey = localStorage.key(i);
+        if (storageKey && storageKey.startsWith('darzzy_payments_cache_')) {
+          try {
+            const list = JSON.parse(localStorage.getItem(storageKey) || '[]');
+            if (Array.isArray(list) && list.length > bestList.length) bestList = list;
+          } catch {}
+        }
+      }
+      if (bestList.length > 0) return bestList;
     }
     return [];
   } catch {

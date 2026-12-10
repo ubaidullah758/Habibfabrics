@@ -247,14 +247,28 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           <div className="flex flex-wrap gap-2">
             {workerCompletedOrders.map((ord) => {
               const wInfo = getWorkerInfoForOrder(ord.id);
+              const assign = assignments.find(a => a.orderId === ord.id && a.status === 'Completed');
+              const wObj = staff.find(s => s.id === assign?.staffId);
+              const suits = ord.items?.length ? ord.items.reduce((s, i) => s + (Number(i.qty) || 1), 0) : 1;
+              const rate = Number(wObj?.payRate || 0);
+              const paySummary = wObj
+                ? wObj.payType === 'Monthly Salary'
+                  ? `ماہانہ: Rs. ${rate.toLocaleString()}`
+                  : `فی سوٹ: Rs. ${rate.toLocaleString()} × ${suits} = Rs. ${(rate * suits).toLocaleString()}`
+                : '';
               return (
                 <div
                   key={ord.id}
-                  className="inline-flex items-center gap-2 bg-white border border-emerald-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs"
+                  className="inline-flex flex-wrap items-center gap-2 bg-white border border-emerald-200 rounded-xl px-3 py-1.5 text-xs shadow-2xs"
                 >
                   <span className="font-mono font-bold text-[#0B1F3A]">{formatOrderCode(ord.orderNumber || ord.id)}</span>
                   <span className="font-semibold text-slate-700">{ord.customerName}</span>
                   <span className="text-emerald-700 font-bold">✓ {wInfo?.workerName}</span>
+                  {paySummary && (
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-[#0B1F3A] border border-amber-200">
+                      {paySummary}
+                    </span>
+                  )}
                   {onConfirmOrderComplete && (
                     <button
                       type="button"

@@ -319,9 +319,6 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0B1F3A]/10 text-[#0B1F3A] border border-[#0B1F3A]/20 font-mono font-bold text-xs sm:text-sm">
                   <Phone className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0" />
                   <span dir="ltr">{customer.mobile || tr('No Mobile', 'موبائل نہیں', 'Mobile Nahi')}</span>
-                  <span className="text-[9px] bg-[#0B1F3A] text-white uppercase px-1 py-0.5 rounded font-sans font-semibold ml-1">
-                    {tr('Primary', 'بنیادی', 'Primary')}
-                  </span>
                 </div>
 
                 <button
@@ -519,7 +516,7 @@ export const CustomerProfileView: React.FC<CustomerProfileViewProps> = ({
                       {tr(`Self (${customer.name})`, `خود (${customer.name})`, `Khud (${customer.name})`)}
                     </p>
                     <p className="text-[11px] text-emerald-700 font-medium">
-                      {tr('Primary Account', 'بنیادی اکاؤنٹ', 'Primary Account')}
+                      {tr('Self', 'ذاتی پیمائش', 'Zaati Naap')}
                     </p>
                   </div>
                 </div>

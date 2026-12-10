@@ -71,10 +71,10 @@ export const CUFF_SIZE_OPTIONS: SelectOptionDef[] = [
 ];
 
 export const SADA_AASTEEN_OPTIONS: SelectOptionDef[] = [
-  { value: 'Sada Aasteen', label: 'Simple Sleeve', urdu: 'سادہ آستین', roman: 'Sada Aasteen' },
-  { value: 'Gol Aasteen', label: 'Round Sleeve', urdu: 'گول آستین', roman: 'Gol Aasteen' },
   { value: 'Cuff Fit', label: 'Cuff Fit', urdu: 'کف فٹ', roman: 'Cuff Fit' },
   { value: 'Cuff Dabota', label: 'Cuff Dabota', urdu: 'کف ڈبوٹا', roman: 'Cuff Dabota' },
+  { value: 'Gol Bazo', label: 'Gol Bazo', urdu: 'گول بازو', roman: 'Gol Bazo' },
+  { value: 'Kuni Bazo Gol', label: 'Kuni Bazo Gol', urdu: 'کنی بازو گول', roman: 'Kuni Bazo Gol' },
 ];
 
 export const SHALWAR_GHERA_OPTIONS: SelectOptionDef[] = [
@@ -238,7 +238,6 @@ const KAMEEZ_STYLE_CHECKBOXES: StyleCheckboxDef[] = [
   { key: 'chkSidePocket1', label: 'Side Pocket 1', urdu: 'سائیڈ پاکٹ 1', roman: 'Side Pocket 1', columnGroup: 'inner' },
   { key: 'chkSidePocket2', label: 'Side Pocket 2', urdu: 'سائیڈ پاکٹ 2', roman: 'Side Pocket 2', columnGroup: 'inner' },
   { key: 'chkShalwarPocket', label: 'Shalwar Pocket', urdu: 'شلوار پاکٹ', roman: 'Shalwar Pocket', columnGroup: 'outer' },
-  { key: 'chkWithoutPleat', label: 'Without Pleat', urdu: 'بغیر پلیٹ', roman: 'Baghair Plate', columnGroup: 'outer' },
   { key: 'chkDownShoulder', label: 'Down Shoulder', urdu: 'ڈون شولڈر', roman: 'Down Shoulder', columnGroup: 'outer' },
   { key: 'chkFullShoulder', label: 'Full Shoulder', urdu: 'فل شولڈر', roman: 'Full Shoulder', columnGroup: 'outer' },
   { key: 'chkStraightDaman', label: 'Choras Daman', urdu: 'دامن چورس', roman: 'Daman Choras', columnGroup: 'outer' },

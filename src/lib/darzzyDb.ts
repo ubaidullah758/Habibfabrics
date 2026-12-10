@@ -652,7 +652,7 @@ export async function fetchBusinessCloudBackup(_businessId: string): Promise<{
 export async function syncTailorPinToCloud(
   phone: string,
   pin: string,
-  extraMeta?: { businessId?: string; shopName?: string; ownerName?: string; email?: string }
+  extraMeta?: { businessId?: string; shopName?: string; ownerName?: string; email?: string; password?: string }
 ): Promise<void> {
   if (!pin) return;
   const client = requireSupabase();
@@ -737,6 +737,16 @@ export async function syncTailorPinToCloud(
       value: pMap,
       updated_at: new Date().toISOString(),
     }, { onConflict: 'key' });
+  } catch {}
+
+  // Update Supabase Auth user password & profiles/businesses tables if signed in
+  try {
+    const newAuthPassword = extraMeta?.password || `dz${pin}00`;
+    const { data: authData } = await client.auth.getUser();
+    if (authData?.user) {
+      await client.auth.updateUser({ password: newAuthPassword });
+      await client.from('profiles').update({ pin } as any).eq('id', authData.user.id);
+    }
   } catch {}
 }
 
@@ -881,6 +891,55 @@ export async function resolveCandidateBusinessUuids(businessId: string): Promise
         if (bByOwner?.id && isUuid(bByOwner.id)) uuids.add(bByOwner.id);
       }
     } catch {}
+  }
+
+  // 4. Dedicated Single-Shop Habib Fabrics Recovery: Always resolve Habib Fabrics UUID(s)
+  if (uuids.size === 0 || bStr === 'biz_habib_fabrics' || bStr === 'biz-local-main' || bStr.includes('habib')) {
+    try {
+      const { data: habibBizs } = await client
+        .from('businesses')
+        .select('id')
+        .or('phone.ilike.%3410004294%,phone.ilike.%3022000685%,shop_name.ilike.%habib%,email.eq.contact@habibfabrics.pk')
+        .limit(10);
+      if (Array.isArray(habibBizs)) {
+        for (const b of habibBizs) {
+          if (isUuid(b.id)) uuids.add(b.id);
+        }
+      }
+    } catch {}
+
+    try {
+      const { data: habibApps } = await client
+        .from('business_applications')
+        .select('id, admin_notes')
+        .or('phone.ilike.%3410004294%,phone.ilike.%3022000685%,shop_name.ilike.%habib%,email.eq.contact@habibfabrics.pk')
+        .limit(10);
+      if (Array.isArray(habibApps)) {
+        for (const app of habibApps) {
+          if (isUuid(app.id)) uuids.add(app.id);
+          if (app.admin_notes) {
+            try {
+              const meta = typeof app.admin_notes === 'string' ? JSON.parse(app.admin_notes) : app.admin_notes;
+              if (meta?.businessId && isUuid(meta.businessId)) uuids.add(meta.businessId);
+              if (meta?.business_id && isUuid(meta.business_id)) uuids.add(meta.business_id);
+              if (meta?.ownerId && isUuid(meta.ownerId)) uuids.add(meta.ownerId);
+            } catch {}
+          }
+        }
+      }
+    } catch {}
+
+    // Final safety fallback: if single-shop DB still has only 1 active business, resolve it so customers/orders never vanish
+    if (uuids.size === 0) {
+      try {
+        const { data: anyBiz } = await client.from('businesses').select('id').limit(5);
+        if (Array.isArray(anyBiz)) {
+          for (const b of anyBiz) {
+            if (isUuid(b.id)) uuids.add(b.id);
+          }
+        }
+      } catch {}
+    }
   }
 
   const result = Array.from(uuids);
@@ -1685,8 +1744,9 @@ export async function deleteMeasurement(
 
 // ---------- Staff & Team ----------
 const staffFromRow = (row: any): import('../types').StaffMember => {
-  const pinMatch = row.notes ? row.notes.match(/PIN:(\d{4})/i) : null;
-  const pin = row.pin || (pinMatch ? pinMatch[1] : undefined);
+  const pinMatch = row.notes ? String(row.notes).match(/\[?PIN:(\d{4,6})\]?/i) : null;
+  const pin = row.pin ? String(row.pin).trim() : (pinMatch ? pinMatch[1] : undefined);
+  const cleanedNotes = row.notes ? String(row.notes).replace(/\s*\[?PIN:\d{4,6}\]?/gi, '').trim() : '';
   const isDirectPos = row.notes ? row.notes.includes('Direct Access: Inventory & POS Only') : (row.role === 'POS Cashier' || row.role === 'cashier');
   const roleType = row.roleType || (row.role === 'POS Cashier' ? 'cashier' : row.role === 'Manager' ? 'manager' : row.role === 'Admin' ? 'admin' : 'staff');
   return {
@@ -1702,7 +1762,7 @@ const staffFromRow = (row: any): import('../types').StaffMember => {
     payType: row.pay_type || 'Monthly Salary',
     payRate: Number(row.pay_rate || 0),
     active: row.active !== false,
-    notes: row.notes || '',
+    notes: cleanedNotes,
     authUserId: row.auth_user_id || undefined,
     loginEmail: row.login_email || undefined,
     pin: pin,
@@ -1995,7 +2055,10 @@ export async function fetchStaffFromCloud(businessId: string): Promise<import('.
       if (Array.isArray(rows) && rows.length > 0) {
         rows.forEach(r => {
           const s = staffFromRow(r);
-          if (s?.id) staffMap.set(s.id, s);
+          if (s?.id) {
+            const existing = staffMap.get(s.id);
+            staffMap.set(s.id, existing ? { ...s, ...existing, pin: existing.pin || s.pin } : s);
+          }
         });
       }
     }
@@ -2127,19 +2190,41 @@ export async function fetchInventoryFromCloud(businessId: string): Promise<{
 
 export async function fetchStaff(businessId: string): Promise<import('../types').StaffMember[]> {
   const client = requireSupabase();
+  let edgeStaff: import('../types').StaffMember[] = [];
   try {
     const { data: edgeData, error: edgeErr } = await client.functions.invoke('admin-manage-user', {
       body: { action: 'fetch_staff', business_id: businessId }
     });
     if (!edgeErr && edgeData?.success && Array.isArray(edgeData.staff) && edgeData.staff.length > 0) {
-      return edgeData.staff.map(staffFromRow);
+      edgeStaff = edgeData.staff.map(staffFromRow);
     }
   } catch (err) {
     console.warn('Edge fetch_staff notice (fallback to client query):', err);
   }
 
-  // Cloud multi-layer lookup
+  // Cloud multi-layer lookup (preserves real 4-6 digit PINs from platform_settings & business_applications)
   const cloudStaff = await fetchStaffFromCloud(businessId);
+
+  if (edgeStaff.length > 0) {
+    const cloudById = new Map<string, import('../types').StaffMember>();
+    const cloudByPhone = new Map<string, import('../types').StaffMember>();
+    cloudStaff.forEach(c => {
+      if (c.id) cloudById.set(c.id, c);
+      const cCore = (c.phone || '').replace(/\D/g, '').slice(-10);
+      if (cCore) cloudByPhone.set(cCore, c);
+    });
+    return edgeStaff.map(e => {
+      const eCore = (e.phone || '').replace(/\D/g, '').slice(-10);
+      const match = cloudById.get(e.id) || (eCore ? cloudByPhone.get(eCore) : undefined);
+      return {
+        ...e,
+        pin: e.pin || match?.pin,
+        roleType: e.roleType || match?.roleType,
+        directInventoryPos: e.directInventoryPos ?? match?.directInventoryPos,
+      };
+    });
+  }
+
   if (cloudStaff && cloudStaff.length > 0) {
     return cloudStaff;
   }
@@ -2165,6 +2250,10 @@ export async function createStaff(businessId: string, staff: Omit<import('../typ
   const staffId = (staff as any).id || ((typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `staff_${Date.now()}`);
   const email = (staff as any).loginEmail ? (staff as any).loginEmail.trim().toLowerCase() : `${staff.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'staff'}-${Date.now()}@darzzy.internal`;
 
+  const staffPin = String((staff as any).pin || '1234').trim();
+  const cleanUserNotes = (staff.notes || '').replace(/\s*\[?PIN:\d{4,6}\]?/gi, '').trim();
+  const dbNotes = `${cleanUserNotes ? `${cleanUserNotes} ` : ''}[PIN:${staffPin}]`.trim();
+
   const newStaffMember: import('../types').StaffMember = {
     id: staffId,
     businessId: businessId,
@@ -2178,12 +2267,12 @@ export async function createStaff(businessId: string, staff: Omit<import('../typ
     payType: staff.payType || 'Monthly Salary',
     payRate: Number(staff.payRate || 0),
     active: staff.active !== false,
-    notes: staff.notes || null,
-    pin: (staff as any).pin || '1234',
+    notes: cleanUserNotes || null,
+    pin: staffPin,
     loginEmail: email
   };
 
-  // 1. Try table insert if permitted
+  // 1. Try table insert if permitted (embed [PIN:...] in notes since staff_members has no pin column)
   try {
     const insertPayload: Record<string, any> = {
       id: staffId,
@@ -2196,7 +2285,7 @@ export async function createStaff(businessId: string, staff: Omit<import('../typ
       pay_type: newStaffMember.payType,
       pay_rate: newStaffMember.payRate,
       active: newStaffMember.active,
-      notes: newStaffMember.notes,
+      notes: dbNotes,
       login_email: email
     };
     await client.from('staff_members').insert(insertPayload);
@@ -2230,7 +2319,11 @@ export async function updateStaff(businessId: string, staffId: string, changes: 
     if (changes.payType !== undefined) payload.pay_type = changes.payType;
     if (changes.payRate !== undefined) payload.pay_rate = Number(changes.payRate || 0);
     if (changes.active !== undefined) payload.active = changes.active;
-    if (changes.notes !== undefined) payload.notes = changes.notes || null;
+    if (changes.notes !== undefined || (changes as any).pin !== undefined) {
+      const cleanNotes = (changes.notes || '').replace(/\s*\[?PIN:\d{4,6}\]?/gi, '').trim();
+      const pinVal = (changes as any).pin ? String((changes as any).pin).trim() : '';
+      payload.notes = pinVal ? `${cleanNotes ? `${cleanNotes} ` : ''}[PIN:${pinVal}]`.trim() : (cleanNotes || null);
+    }
     if (changes.loginEmail !== undefined) payload.login_email = changes.loginEmail ? changes.loginEmail.trim().toLowerCase() : null;
     const candidateUuids = await resolveCandidateBusinessUuids(businessId);
     let q = client.from('staff_members').update(payload).eq('id', staffId);

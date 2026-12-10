@@ -427,11 +427,11 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
 
     if (field.fieldType === 'stud-inline') {
       return (
-        <div key={field.key} className="flex items-center justify-between gap-2 min-w-0 py-0.5">
-          <span className="text-[15px] sm:text-base font-bold text-[#0B1F3A] leading-snug shrink-0">
+        <div key={field.key} className="flex items-center justify-between gap-1 min-w-0 py-0.5">
+          <span className="text-[14px] sm:text-[15px] font-bold text-[#0B1F3A] leading-snug shrink-0">
             {fieldLabel}
           </span>
-          <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-0">
+          <div className="flex flex-nowrap items-center justify-end gap-0.5 sm:gap-1 flex-1 min-w-0">
             {STUD_CHECKBOX_OPTIONS.map((opt) => {
               const checked = formValues[opt.key] === 'Y';
               const optLabel = isUrdu ? opt.urdu : isRoman ? opt.roman : opt.label;
@@ -441,7 +441,7 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                   id={`style-chk-${opt.key}`}
                   type="button"
                   onClick={() => toggleStyleCheckbox(opt.key)}
-                  className={`px-2 py-1.5 rounded-lg text-[13px] sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition border ${
+                  className={`px-1 sm:px-1.5 py-1 rounded-lg text-[10.5px] sm:text-[11.5px] font-bold flex items-center justify-center gap-0.5 sm:gap-1 cursor-pointer transition border whitespace-nowrap ${
                     checked
                       ? 'bg-white text-[#0B1F3A] border-[#C89214] shadow-2xs ring-1 ring-[#C89214]/40'
                       : 'bg-slate-50 text-slate-800 border-slate-300 hover:bg-white'
@@ -449,11 +449,11 @@ export const MeasurementsSection: React.FC<MeasurementsSectionProps> = ({
                 >
                   <span className="leading-snug whitespace-nowrap">{optLabel}</span>
                   <span
-                    className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                    className={`w-3 h-3 rounded flex items-center justify-center shrink-0 border ${
                       checked ? 'bg-[#E4B334] border-[#C89214] text-[#071529]' : 'bg-white border-slate-400 text-transparent'
                     }`}
                   >
-                    <Check className="w-3 h-3 stroke-[3]" />
+                    <Check className="w-2.5 h-2.5 stroke-[3]" />
                   </span>
                 </button>
               );

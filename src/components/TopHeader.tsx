@@ -14,7 +14,8 @@ import {
   ArrowLeft,
   Maximize2,
   Minimize2,
-  Crown
+  Crown,
+  Settings
 } from 'lucide-react';
 import { Customer, WorkshopProfile, TailoringOrder, PaymentRecord, ActiveTab } from '../types';
 import { matchCustomer } from '../utils/pakistanPhone';
@@ -344,10 +345,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => setIsSearchFocused(true)}
-              placeholder={t('header.searchPlaceholder', 'Search customers or orders')}
-              className="w-full pl-10 pr-20 py-2.5 bg-[#F7F6F2] hover:bg-slate-100/80 focus:bg-white border border-slate-200/90 focus:border-[#0B1F3A] rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/15 transition-all font-sans"
+              placeholder={t('header.searchPlaceholder', 'Enter customer name or mobile number...')}
+              className="w-full pl-10 pr-10 py-2.5 bg-[#F7F6F2] hover:bg-slate-100/80 focus:bg-white border border-slate-200/90 focus:border-[#0B1F3A] rounded-xl text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/15 transition-all font-sans"
             />
-            {searchQuery ? (
+            {searchQuery && (
               <button
                 type="button"
                 onClick={() => {
@@ -358,12 +359,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               >
                 <X className="w-4 h-4" />
               </button>
-            ) : (
-              <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-                <kbd className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-white border border-slate-200 text-slate-400 shadow-2xs">
-                  Ctrl + K
-                </kbd>
-              </div>
             )}
           </div>
 
@@ -392,7 +387,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </div>
         </div>
 
-        {/* Right Section (Desktop): Fullscreen + User Profile (No Top Language Clutter) */}
+        {/* Right Section (Desktop): Fullscreen + User Profile */}
         <div className="hidden lg:flex items-center gap-2.5" ref={profileRef}>
           {/* Fullscreen Toggle Button */}
           <button
@@ -460,7 +455,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('cust.searchPlaceholder', 'Search name or mobile 03xx...')}
+              placeholder={t('header.searchPlaceholder', 'Enter customer name or mobile number...')}
               className="w-full pl-9 pr-9 py-2.5 bg-[#F7F6F2] rounded-xl text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0B1F3A] transition"
             />
             {searchQuery && (
@@ -552,17 +547,17 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </div>
         </div>
 
-        <div className="py-1">
+        <div className="py-1 space-y-0.5">
           {!isRestrictedPosOnly && onOpenSettings && (
             <button
               onClick={() => {
                 setProfileOpen(false);
                 onOpenSettings();
               }}
-              className="w-full px-3 py-2 text-left text-xs hover:bg-slate-50 rounded-lg flex items-center gap-2 font-semibold text-[#0B1F3A] cursor-pointer"
+              className="w-full px-3 py-2 text-start text-xs hover:bg-slate-50 rounded-lg flex items-center gap-2 font-semibold text-[#0B1F3A] cursor-pointer"
             >
-              <User className="w-3.5 h-3.5 text-[#0B1F3A]" />
-              <span>{t('header.viewProfile', 'Workshop & Profile Settings')}</span>
+              <Settings className="w-3.5 h-3.5 text-[#0B1F3A]" />
+              <span>{tr('Settings & Workshop Profile', 'سیٹنگز اور پروفائل', 'Settings aur Profile')}</span>
             </button>
           )}
         </div>

@@ -28,7 +28,7 @@ export const translations: Record<string, { en: string; ur: string; roman: strin
   'nav.superAdmin': { en: 'Super Admin', ur: 'سپر ایڈمن پینل', roman: 'Super Admin Panel' },
 
   // Top Header & Global Search
-  'header.searchPlaceholder': { en: 'Search customer name or 03XX mobile number... (Ctrl + K)', ur: 'کسٹمر کا نام یا 03XX موبائل نمبر تلاش کریں... (Ctrl + K)', roman: 'Customer ka naam ya 03XX mobile number talash karein... (Ctrl + K)' },
+  'header.searchPlaceholder': { en: 'Enter customer name or mobile number...', ur: 'کسٹمر کا نام یا موبائل نمبر لکھیں...', roman: 'Customer ka naam ya mobile number likhein...' },
   'header.quickOrder': { en: '+ Quick Order', ur: '+ فوری آرڈر', roman: '+ Fauri Order' },
   'header.addCustomer': { en: '+ Add Customer', ur: '+ نیا کسٹمر', roman: '+ Naya Customer' },
   'header.notifications': { en: 'Notifications', ur: 'اطلاعات و نوٹیفیکیشنز', roman: 'Notifications' },

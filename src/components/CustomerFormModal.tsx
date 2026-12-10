@@ -163,8 +163,8 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
               </h2>
               <p className="text-xs text-slate-500">
                 {existingCustomer
-                  ? tr('Update tailoring patron profile and contact info', 'کسٹمر کا پروفائل اور رابطہ معلومات اپڈیٹ کریں', 'Customer ka profile aur rabta maloomat update karein')
-                  : tr('Mobile number acts as the primary unique customer ID', 'موبائل نمبر کسٹمر کی بنیادی شناخت کے طور پر استعمال ہوگا', 'Mobile number customer ki bunyadi shanakht ke taur par istemal hoga')}
+                  ? tr('Update customer details', 'کسٹمر کی معلومات تبدیل کریں', 'Customer ki maloomat update karein')
+                  : tr('Enter customer name and mobile number', 'کسٹمر کا نام اور موبائل نمبر درج کریں', 'Customer ka naam aur mobile number darj karein')}
               </p>
             </div>
           </div>
@@ -217,14 +217,9 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Mobile Field (Primary Identifier) */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-[#0B1F3A]" />
-                  <span>{t('cust.mobileNumber', 'Mobile Number')} *</span>
-                </span>
-                <span className="text-[11px] font-semibold text-[#0B1F3A] bg-[#EEF3F9] px-2 py-0.5 rounded border border-[#0B1F3A]/20">
-                  {tr('Unique ID', 'بنیادی نمبر', 'Unique ID')}
-                </span>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 text-[#0B1F3A]" />
+                <span>{t('cust.mobileNumber', 'Mobile Number')} *</span>
               </label>
               <input
                 id="customer-mobile-input"

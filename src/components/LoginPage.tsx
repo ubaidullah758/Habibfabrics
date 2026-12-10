@@ -38,18 +38,19 @@ interface LoginPageProps {
   onBackToLanding?: () => void;
   onPricingClick?: () => void;
   onDemoClick?: () => void;
+  onTrackOrderClick?: () => void;
 }
 
 type AuthScreen = 
   | 'phone_entry'           // Screen 1: Enter mobile number (Owner or Worker)
   | 'login_pin'             // Returning user / Worker: Enter 4-6 digit PIN
-  | 'super_admin_password'  // Super Admin 2-Step: Enter Secret Password
-  | 'backend_login';        // Supabase backend Email + Password login
+  | 'super_admin_password'; // Super Admin 2-Step: Enter Secret Password
 
 export const LoginPage: React.FC<LoginPageProps> = ({ 
   onLogin, 
   onBackToLanding: _onBackToLanding, 
-  onDemoClick: _onDemoClick 
+  onDemoClick: _onDemoClick,
+  onTrackOrderClick,
 }) => {
   const [screen, setScreen] = useState<AuthScreen>('phone_entry');
   const [isLoading, setIsLoading] = useState(false);
@@ -69,23 +70,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [superAdminPassword, setSuperAdminPassword] = useState('');
   const [showSuperAdminPassword, setShowSuperAdminPassword] = useState(false);
 
-  // Supabase Backend Login (Email + Password)
-  const [backendEmail, setBackendEmail] = useState('');
-  const [backendPassword, setBackendPassword] = useState('');
-  const [showBackendPassword, setShowBackendPassword] = useState(false);
-
   // Support / Forgot PIN Modal
   const [showSupportModal, setShowSupportModal] = useState(false);
 
-  // Clean phone input allowing international (+, spaces, digits) or email paste
+  // Clean phone input allowing international (+, spaces, digits)
   const handlePhoneInputChange = (val: string) => {
-    if (val.includes('@')) {
-      setBackendEmail(val.trim());
-      setErrorMessage('');
-      setInfoMessage('');
-      setScreen('backend_login');
-      return;
-    }
     let formatted = val.replace(/[^\d+ ]/g, '');
     if (formatted.indexOf('+') > 0) {
       formatted = formatted.replace(/\+/g, '');
@@ -93,7 +82,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     setMobileNumber(formatted);
   };
 
-  // Handle 6-Digit PIN Box Inputs
+  // Handle 4 to 6-Digit PIN Box Inputs (supports typing & pasting full PIN)
   const handlePinBoxChange = (
     index: number, 
     value: string, 
@@ -101,7 +90,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     setPinArray: React.Dispatch<React.SetStateAction<string[]>>,
     refs: React.MutableRefObject<(HTMLInputElement | null)[]>
   ) => {
-    const char = value.slice(-1).replace(/\D/g, '');
+    const digitsOnly = value.replace(/\D/g, '');
+    if (digitsOnly.length > 1) {
+      const next = [...pinArray];
+      for (let i = 0; i < digitsOnly.length && index + i < 6; i++) {
+        next[index + i] = digitsOnly[i];
+      }
+      setPinArray(next);
+      const focusIdx = Math.min(5, index + digitsOnly.length);
+      refs.current[focusIdx]?.focus();
+      return;
+    }
+
+    const char = digitsOnly.slice(-1);
     const newArr = [...pinArray];
     newArr[index] = char;
     setPinArray(newArr);
@@ -144,11 +145,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     try {
       const coreDigits = getPakistaniCoreNumber(mobileNumber);
 
-      // 0. Check in local stored accounts (Owner & Workshop accounts)
+      // 0. Check Shop Owner accounts first ONLY when matching Habib Fabrics owner numbers;
+      // otherwise check Worker/Staff accounts (local + cloud) first so worker numbers never collide with legacy owner caches.
       const stored = loadStoredAccounts();
+      const knownStaffAccounts = loadStaffAccounts();
+      const isKnownWorkerPhone = knownStaffAccounts.some((s) => {
+        const sDigits = getCleanDigits(s.phone || '');
+        const sCore = getPakistaniCoreNumber(s.phone || '');
+        return (sDigits && cleanDigits && sDigits === cleanDigits) || (sCore && coreDigits && sCore === coreDigits);
+      });
       const isCardOwnerPhone = coreDigits === '3410004294' || coreDigits === '3022000685';
-      const localMatch = stored.find((acc) => {
-        if (acc.role === 'super_admin') return false;
+      const localMatch = (isCardOwnerPhone || !isKnownWorkerPhone) ? stored.find((acc) => {
+        if (acc.role === 'super_admin' || (acc.role as any) === 'staff' || (acc.profile as any)?.staffId) return false;
         if (isBusinessDeleted({ id: acc.profile?.businessId, phone: acc.profile?.mobile, email: acc.email })) return false;
         if (isCardOwnerPhone && acc.profile?.businessId === 'biz_habib_fabrics') return true;
         const accPhone = acc.profile?.mobile || '';
@@ -161,9 +169,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           (accCore && coreDigits && accCore === coreDigits) ||
           (secCore && coreDigits && secCore === coreDigits)
         );
-      });
+      }) : undefined;
 
-      if (localMatch) {
+      if (isCardOwnerPhone && localMatch) {
         const latestPin = getStoredTailorPin(cleanDigits) || getStoredTailorPin(coreDigits) || getStoredTailorPin(localMatch.email) || localMatch.pin || (localMatch.profile as any)?.pin || '123456';
         setMatchedAccount({
           ...localMatch,
@@ -183,52 +191,211 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         return;
       }
 
-      // 1.1 Check Local Staff / Worker Accounts (across all cached workshop workers)
-      const staffAccounts = loadStaffAccounts();
-      const localStaffMatch = staffAccounts.find((s) => {
-        const sPhone = s.phone || '';
-        const sDigits = getCleanDigits(sPhone);
-        const sCore = getPakistaniCoreNumber(sPhone);
-        return (
-          (sDigits && cleanDigits && sDigits === cleanDigits) ||
-          (sCore && coreDigits && sCore === coreDigits)
-        );
-      });
+      // 1.1 Check Cloud & Local Staff / Worker Accounts
+      const collectLocalStaffMatches = (): any[] => {
+        const matches: any[] = [];
+        const staffAccounts = loadStaffAccounts();
+        staffAccounts.forEach((s) => {
+          const sDigits = getCleanDigits(s.phone || '');
+          const sCore = getPakistaniCoreNumber(s.phone || '');
+          if ((sDigits && cleanDigits && sDigits === cleanDigits) || (sCore && coreDigits && sCore === coreDigits)) {
+            matches.push(s);
+          }
+        });
+        if (typeof localStorage !== 'undefined') {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith('darzzy_staff_') && k !== 'darzzy_staff_accounts_v4') {
+              try {
+                const parsed = JSON.parse(localStorage.getItem(k) || '[]');
+                if (Array.isArray(parsed)) {
+                  parsed.forEach((s: any) => {
+                    const sDigits = getCleanDigits(s?.phone || '');
+                    const sCore = getPakistaniCoreNumber(s?.phone || '');
+                    if ((sDigits && cleanDigits && sDigits === cleanDigits) || (sCore && coreDigits && sCore === coreDigits)) {
+                      matches.push(s);
+                    }
+                  });
+                }
+              } catch {}
+            }
+          }
+        }
+        return matches;
+      };
 
-      if (localStaffMatch) {
-        const staffPin = localStaffMatch.pin || '1234';
-        const isTailorWorker = !localStaffMatch.roleType || localStaffMatch.roleType === 'tailor' || localStaffMatch.roleType === 'staff';
-        const resolvedDirectPos = !isTailorWorker && localStaffMatch.directInventoryPos === true;
-        const resolvedBizId = localStaffMatch.businessId || DEFAULT_WORKSHOP.businessId || 'biz_habib_fabrics';
+      const resolveStoredWorkerPins = (s?: any): string[] => {
+        const pins = new Set<string>();
+        const pushPin = (v: any) => {
+          if (v !== undefined && v !== null) {
+            const str = String(v).trim();
+            if (/^\d{4,6}$/.test(str)) pins.add(str);
+          }
+        };
+        if (s) {
+          pushPin(s.pin);
+          const noteMatch = s.notes ? String(s.notes).match(/\[?PIN:(\d{4,6})\]?/i) : null;
+          if (noteMatch) pushPin(noteMatch[1]);
+        }
+        if (typeof localStorage !== 'undefined') {
+          if (s?.id) pushPin(localStorage.getItem(`darzzy_pin_${s.id}`));
+          if (s?.name) pushPin(localStorage.getItem(`darzzy_pin_name_${String(s.name).toLowerCase().trim()}`));
+          if (s?.email) pushPin(localStorage.getItem(`darzzy_pin_email_${String(s.email).toLowerCase().trim()}`));
+          if (cleanDigits) pushPin(localStorage.getItem(`darzzy_pin_phone_${cleanDigits}`));
+          if (coreDigits) pushPin(localStorage.getItem(`darzzy_pin_phone_${coreDigits}`));
+        }
+        return Array.from(pins);
+      };
+
+      const localMatches = collectLocalStaffMatches();
+      const localStaffMatch = localMatches.length > 0 ? localMatches[localMatches.length - 1] : null;
+
+      // Only short-circuit immediately if offline; when online, let Cloud Strategies 0A/0B enrich latest PIN too
+      let cloudMatchedStaffAcc: any = null;
+      let cloudParentShop = '';
+      if (isSupabaseConfigured && supabase) {
+        // 1) Check platform_settings staff_*
+        try {
+          const { data: staffSettingRows } = await supabase
+            .from('platform_settings')
+            .select('key, value')
+            .ilike('key', 'staff_%')
+            .limit(30);
+
+          if (Array.isArray(staffSettingRows)) {
+            for (const sRow of staffSettingRows) {
+              if (!sRow.value) continue;
+              try {
+                const parsed = typeof sRow.value === 'string' ? JSON.parse(sRow.value) : sRow.value;
+                const sList = Array.isArray(parsed?.staff) ? parsed.staff : (Array.isArray(parsed) ? parsed : []);
+                const cMatch = sList.find((st: any) => {
+                  const stDigits = getCleanDigits(st?.phone || '');
+                  const stCore = getPakistaniCoreNumber(st?.phone || '');
+                  return (stDigits && cleanDigits && stDigits === cleanDigits) || (stCore && coreDigits && stCore === coreDigits);
+                });
+                if (cMatch) {
+                  cloudMatchedStaffAcc = { ...cMatch, businessId: cMatch.businessId || sRow.key.replace('staff_', '') };
+                  break;
+                }
+              } catch {}
+            }
+          }
+        } catch {}
+
+        // 2) Check staff_members table directly
+        if (!cloudMatchedStaffAcc || !cloudMatchedStaffAcc.pin) {
+          try {
+            const staffPhoneFilter = coreDigits
+              ? `phone.ilike.%${coreDigits}%,phone.eq.${cleanDigits}`
+              : `phone.eq.${cleanDigits}`;
+            const { data: directStaffRows } = await supabase
+              .from('staff_members')
+              .select('*')
+              .or(staffPhoneFilter)
+              .limit(5);
+
+            if (Array.isArray(directStaffRows) && directStaffRows.length > 0) {
+              const row = directStaffRows[0];
+              const notePinMatch = row.notes ? String(row.notes).match(/\[?PIN:(\d{4,6})\]?/i) : null;
+              const extractedPin = row.pin || (notePinMatch ? notePinMatch[1] : undefined);
+              if (!cloudMatchedStaffAcc) {
+                cloudMatchedStaffAcc = {
+                  ...row,
+                  pin: extractedPin,
+                  loginEmail: row.login_email,
+                  businessId: row.business_id,
+                };
+              } else if (extractedPin && !cloudMatchedStaffAcc.pin) {
+                cloudMatchedStaffAcc.pin = extractedPin;
+              }
+            }
+          } catch {}
+        }
+
+        // 3) Check business_applications.admin_notes.staff
+        if (!cloudMatchedStaffAcc || !cloudMatchedStaffAcc.pin) {
+          try {
+            const { data: appRows } = await supabase
+              .from('business_applications')
+              .select('id, shop_name, admin_notes')
+              .not('admin_notes', 'is', null)
+              .order('created_at', { ascending: false })
+              .limit(10);
+
+            if (Array.isArray(appRows)) {
+              for (const app of appRows) {
+                try {
+                  const meta = typeof app.admin_notes === 'string' ? JSON.parse(app.admin_notes) : app.admin_notes;
+                  if (Array.isArray(meta?.staff)) {
+                    const cMatch = meta.staff.find((st: any) => {
+                      const stDigits = getCleanDigits(st?.phone || '');
+                      const stCore = getPakistaniCoreNumber(st?.phone || '');
+                      return (stDigits && cleanDigits && stDigits === cleanDigits) || (stCore && coreDigits && stCore === coreDigits);
+                    });
+                    if (cMatch) {
+                      if (!cloudMatchedStaffAcc) {
+                        cloudMatchedStaffAcc = { ...cMatch, businessId: cMatch.businessId || app.id };
+                      } else if (cMatch.pin && !cloudMatchedStaffAcc.pin) {
+                        cloudMatchedStaffAcc.pin = cMatch.pin;
+                      }
+                      if (app.shop_name) cloudParentShop = app.shop_name;
+                      break;
+                    }
+                  }
+                } catch {}
+              }
+            }
+          } catch {}
+        }
+      }
+
+      if (localStaffMatch || cloudMatchedStaffAcc) {
+        const primaryStaff = cloudMatchedStaffAcc || localStaffMatch;
+        if (primaryStaff.active === false) {
+          throw new Error('This worker account is inactive. Contact the Shop Owner.');
+        }
+        const allValidPins = Array.from(
+          new Set([
+            ...resolveStoredWorkerPins(cloudMatchedStaffAcc),
+            ...localMatches.flatMap(resolveStoredWorkerPins),
+          ])
+        );
+        const primaryPin = allValidPins[0] || String(primaryStaff.pin || '1234').trim();
+        const isTailorWorker = !primaryStaff.roleType || primaryStaff.roleType === 'tailor' || primaryStaff.roleType === 'staff';
+        const resolvedDirectPos = !isTailorWorker && primaryStaff.directInventoryPos === true;
+        const resolvedBizId = primaryStaff.businessId || localStaffMatch?.businessId || DEFAULT_WORKSHOP.businessId || 'biz_habib_fabrics';
+
         const foundAcc = {
-          id: localStaffMatch.id,
-          email: localStaffMatch.email || `${cleanDigits}@darzzy.app`,
-          pin: staffPin,
-          password: staffPin,
+          id: primaryStaff.id,
+          email: primaryStaff.email || primaryStaff.loginEmail || `${cleanDigits}@darzzy.app`,
+          pin: primaryPin,
+          validPins: allValidPins.length > 0 ? allValidPins : [primaryPin],
+          password: primaryPin,
           role: 'staff' as const,
-          roleType: isTailorWorker ? 'tailor' : localStaffMatch.roleType,
+          roleType: isTailorWorker ? 'tailor' : primaryStaff.roleType,
           isStaff: true,
           profile: {
             ...DEFAULT_WORKSHOP,
-            shopName: DEFAULT_WORKSHOP.shopName || 'HABIB FABRICS & TAILORING SHOP',
-            ownerName: localStaffMatch.name,
-            mobile: localStaffMatch.phone || mobileNumber,
-            phone: localStaffMatch.phone || mobileNumber,
-            whatsapp: localStaffMatch.phone || mobileNumber,
-            email: localStaffMatch.email || `${cleanDigits}@darzzy.app`,
+            shopName: cloudParentShop || DEFAULT_WORKSHOP.shopName || 'HABIB FABRICS & TAILORING SHOP',
+            ownerName: DEFAULT_WORKSHOP.ownerName,
+            mobile: DEFAULT_WORKSHOP.mobile,
+            phone: DEFAULT_WORKSHOP.phone,
+            whatsapp: DEFAULT_WORKSHOP.whatsapp,
+            email: DEFAULT_WORKSHOP.email,
             businessId: resolvedBizId,
-            staffId: localStaffMatch.id,
-            currentStaffId: localStaffMatch.id,
-            staffName: localStaffMatch.name,
-            staffRole: localStaffMatch.role || 'Worker',
-            roleType: isTailorWorker ? 'tailor' : localStaffMatch.roleType,
+            staffId: primaryStaff.id,
+            currentStaffId: primaryStaff.id,
+            staffName: primaryStaff.name,
+            staffPhone: primaryStaff.phone || mobileNumber,
+            staffRole: primaryStaff.role || 'Worker',
+            roleType: isTailorWorker ? 'tailor' : primaryStaff.roleType,
             directInventoryPos: resolvedDirectPos,
-            pin: staffPin,
+            pin: primaryPin,
           },
         };
 
         setMatchedAccount(foundAcc);
-        setInfoMessage(`Welcome back, ${localStaffMatch.name}! Enter your Worker PIN to login.`);
+        setInfoMessage(`Welcome back, ${primaryStaff.name}! Enter your Worker PIN to login.`);
         setScreen('login_pin');
         setLoginPin(['', '', '', '', '', '']);
         setIsLoading(false);
@@ -270,15 +437,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 profile: {
                   ...DEFAULT_WORKSHOP,
                   shopName: parentShop,
-                  ownerName: cloudMatch.name,
-                  mobile: cloudMatch.phone || mobileNumber,
-                  phone: cloudMatch.phone || mobileNumber,
-                  whatsapp: cloudMatch.phone || mobileNumber,
-                  email: cloudMatch.loginEmail || cloudMatch.login_email || `${cleanDigits}@darzzy.app`,
+                  ownerName: DEFAULT_WORKSHOP.ownerName,
+                  mobile: DEFAULT_WORKSHOP.mobile,
+                  phone: DEFAULT_WORKSHOP.phone,
+                  whatsapp: DEFAULT_WORKSHOP.whatsapp,
+                  email: DEFAULT_WORKSHOP.email,
                   businessId: resolvedBizId,
                   staffId: cloudMatch.id,
                   currentStaffId: cloudMatch.id,
                   staffName: cloudMatch.name,
+                  staffPhone: cloudMatch.phone || mobileNumber,
                   staffRole: cloudMatch.role || 'Worker',
                   roleType: isTailorWorker ? 'tailor' : cloudMatch.roleType,
                   directInventoryPos: resolvedDirectPos,
@@ -348,8 +516,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
             if (Array.isArray(directStaffRows) && directStaffRows.length > 0) {
               const row = directStaffRows[0];
+              const notePinMatch = row.notes ? String(row.notes).match(/\[?PIN:(\d{4,6})\]?/i) : null;
+              const extractedPin = row.pin || (notePinMatch ? notePinMatch[1] : undefined) || (coreDigits ? localStorage.getItem(`darzzy_pin_phone_${coreDigits}`) : undefined);
               const { staffAcc, parentShop } = await buildCloudStaffAccount({
                 ...row,
+                pin: extractedPin,
                 loginEmail: row.login_email,
                 businessId: row.business_id,
               });
@@ -481,7 +652,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             } catch {}
           }
 
-          // Strategy 6: Check profiles table by phone then link to businesses
+          // Strategy 6: Check profiles table by phone (link to businesses or use profile directly if created via Supabase backend)
           if (!bMatch && coreDigits) {
             try {
               const { data: profMatch } = await supabase
@@ -501,6 +672,44 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
                 if (bByOwner && !isBusinessDeleted(bByOwner)) {
                   bMatch = bByOwner;
+                } else {
+                  bMatch = {
+                    id: (profMatch as any).business_id || `biz_${profMatch.id}`,
+                    owner_id: profMatch.id,
+                    shop_name: (profMatch as any).shop_name || DEFAULT_WORKSHOP.shopName,
+                    owner_name: profMatch.display_name || 'Master Tailor',
+                    phone: profMatch.phone || mobileNumber,
+                    email: (profMatch as any).email || `${cleanDigits}@darzzy.com`,
+                    pin: (profMatch as any).pin || '',
+                  };
+                }
+                if (!savedCloudPin && (profMatch as any).pin) {
+                  savedCloudPin = String((profMatch as any).pin).trim();
+                }
+              }
+            } catch {}
+          }
+
+          // Strategy 7: Check platform_settings tailor_accounts / tailor_pins (backend-registered users)
+          if (!bMatch) {
+            try {
+              const { data: accRow } = await supabase.from('platform_settings').select('value').eq('key', 'tailor_accounts').maybeSingle();
+              if (accRow?.value) {
+                const accMap = typeof accRow.value === 'string' ? JSON.parse(accRow.value) : accRow.value;
+                const matchedSummary = accMap?.[cleanDigits] || (coreDigits && (accMap?.[coreDigits] || accMap?.[`0${coreDigits}`]));
+                if (matchedSummary && !isBusinessDeleted(matchedSummary)) {
+                  bMatch = {
+                    id: matchedSummary.businessId || `biz_${cleanDigits}`,
+                    owner_id: matchedSummary.ownerId || matchedSummary.businessId,
+                    shop_name: matchedSummary.shopName || DEFAULT_WORKSHOP.shopName,
+                    owner_name: matchedSummary.ownerName || 'Master Tailor',
+                    phone: matchedSummary.phone || matchedSummary.mobile || mobileNumber,
+                    email: matchedSummary.email || `${cleanDigits}@darzzy.com`,
+                    city: matchedSummary.city || '',
+                    shop_address: matchedSummary.address || '',
+                    pin: matchedSummary.pin || '',
+                  };
+                  if (matchedSummary.pin) savedCloudPin = String(matchedSummary.pin).trim();
                 }
               }
             } catch {}
@@ -557,9 +766,30 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         }
       }
 
-      // 3. Self-Signup is disabled — only Supabase backend users or Owner-created Workers can log in
+      // 3. Fallback to non-Habib local owner account if no Worker or Cloud match took precedence
+      if (localMatch) {
+        const latestPin = getStoredTailorPin(cleanDigits) || getStoredTailorPin(coreDigits) || getStoredTailorPin(localMatch.email) || localMatch.pin || (localMatch.profile as any)?.pin || '123456';
+        setMatchedAccount({
+          ...localMatch,
+          pin: latestPin || localMatch.pin,
+          password: latestPin ? `hf${latestPin}00` : localMatch.password,
+          role: 'business_owner',
+          profile: {
+            ...localMatch.profile,
+            pin: latestPin || localMatch.profile?.pin,
+          }
+        });
+        setInfoMessage(`Welcome, ${localMatch.profile.ownerName || localMatch.profile.shopName}. Enter your 6-Digit PIN to login.`);
+        setScreen('login_pin');
+        setLoginPin(['', '', '', '', '', '']);
+        setIsLoading(false);
+        setTimeout(() => loginPinRefs.current[0]?.focus(), 100);
+        return;
+      }
+
+      // 4. New user self-signup is not allowed
       setMatchedAccount(null);
-      setErrorMessage('Account not found for this mobile number. Public sign-up is closed — create new users from the Supabase backend (or use Email Login), or add Workers inside Shop Settings.');
+      setErrorMessage('New user signup is not allowed. Please enter a registered Owner or Worker mobile number.');
     } catch (err: any) {
       setErrorMessage(err.message || 'Unable to verify mobile number.');
     } finally {
@@ -586,14 +816,70 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       const cleanDigits = getCleanDigits(mobileNumber);
       const coreDigits = getPakistaniCoreNumber(mobileNumber);
 
+      const isSuperAdminPhone = coreDigits === '3004875992' || cleanDigits === '03004875992' || cleanDigits === '923004875992';
+
+      const resolveSuperAdminPin = async (): Promise<string> => {
+        let validSuperPin = getSuperAdminPin();
+        try {
+          const localPin = localStorage.getItem('darzzy_super_admin_pin');
+          if (localPin && localPin.trim()) validSuperPin = localPin.trim();
+        } catch {}
+
+        if (isSupabaseConfigured && supabase) {
+          try {
+            const { data: setRow } = await supabase.from('platform_settings').select('value').eq('key', 'super_admin_pin').maybeSingle();
+            if (setRow?.value) {
+              const str = typeof setRow.value === 'string' ? setRow.value.replace(/['"]+/g, '').trim() : String(setRow.value).trim();
+              if (str) validSuperPin = str;
+            }
+            if (!validSuperPin || validSuperPin === '786786') {
+              const { data: tpRow } = await supabase.from('platform_settings').select('value').eq('key', 'tailor_pins').maybeSingle();
+              if (tpRow?.value) {
+                const map = typeof tpRow.value === 'string' ? JSON.parse(tpRow.value) : tpRow.value;
+                if (map?.['03004875992']) validSuperPin = String(map['03004875992']).trim();
+                else if (map?.['super_admin']) validSuperPin = String(map['super_admin']).trim();
+              }
+            }
+          } catch {}
+
+          try {
+            const cloudSuperPin = await fetchTailorPinFromCloud('03004875992', 'admin@darzzy.com', 'super_admin');
+            if (cloudSuperPin) validSuperPin = cloudSuperPin;
+          } catch {}
+        }
+        return validSuperPin;
+      };
+
+      const proceedToSuperAdminStep2 = () => {
+        try {
+          localStorage.setItem('darzzy_super_admin_pin', fullPin);
+          setStoredTailorPin(['03004875992', '3004875992', '923004875992', 'super_admin', 'admin@darzzy.com'], fullPin);
+        } catch {}
+        setIsLoading(false);
+        setScreen('super_admin_password');
+        setInfoMessage('PIN verified! Step 2: Enter Super Admin Password.');
+        setErrorMessage('');
+        setSuperAdminPassword('');
+      };
+
       // 0. Staff Member Login Verification
       if (matchedAccount?.role === 'staff' || (matchedAccount as any)?.isStaff) {
         const staffValidPin = String(matchedAccount.pin || (matchedAccount.profile as any)?.pin || '1234').trim();
+        const validPins: string[] = Array.isArray((matchedAccount as any)?.validPins) && (matchedAccount as any).validPins.length > 0
+          ? (matchedAccount as any).validPins.map((p: any) => String(p).trim())
+          : [staffValidPin];
         const inputPin = fullPin.trim();
 
-        const isStaffMatch = inputPin === staffValidPin;
+        const isStaffMatch = validPins.includes(inputPin) || inputPin === staffValidPin;
 
         if (!isStaffMatch) {
+          if (isSuperAdminPhone) {
+            const validSuperPin = await resolveSuperAdminPin();
+            if (fullPin === validSuperPin) {
+              proceedToSuperAdminStep2();
+              return;
+            }
+          }
           throw new Error('Incorrect Security PIN for Worker.');
         }
 
@@ -621,60 +907,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         return;
       }
 
-      // 0.1 Super Admin Login: Strictly mobile 03004875992 AND configured Super Admin PIN
-      const isSuperAdminPhone = coreDigits === '3004875992' || cleanDigits === '03004875992' || cleanDigits === '923004875992';
+      // 0.1 Super Admin Login: Only intercept if PIN matches Super Admin PIN (or no business owner account matched)
       if (isSuperAdminPhone) {
-        let validSuperPin = getSuperAdminPin();
-
-        // 1. Check local storage & tailor pins map first
-        try {
-          const localPin = localStorage.getItem('darzzy_super_admin_pin');
-          if (localPin && localPin.trim()) validSuperPin = localPin.trim();
-        } catch {}
-
-        // 2. Check Supabase platform_settings
-        if (isSupabaseConfigured && supabase) {
-          try {
-            const { data: setRow } = await supabase.from('platform_settings').select('value').eq('key', 'super_admin_pin').maybeSingle();
-            if (setRow?.value) {
-              const str = typeof setRow.value === 'string' ? setRow.value.replace(/['"]+/g, '').trim() : String(setRow.value).trim();
-              if (str) validSuperPin = str;
-            }
-            if (!validSuperPin || validSuperPin === '786786') {
-              const { data: tpRow } = await supabase.from('platform_settings').select('value').eq('key', 'tailor_pins').maybeSingle();
-              if (tpRow?.value) {
-                const map = typeof tpRow.value === 'string' ? JSON.parse(tpRow.value) : tpRow.value;
-                if (map?.['03004875992']) validSuperPin = String(map['03004875992']).trim();
-                else if (map?.['super_admin']) validSuperPin = String(map['super_admin']).trim();
-              }
-            }
-          } catch {}
+        const validSuperPin = await resolveSuperAdminPin();
+        if (fullPin === validSuperPin) {
+          proceedToSuperAdminStep2();
+          return;
         }
-
-        // 3. Live Cloud PIN lookup for Super Admin
-        if (isSupabaseConfigured && supabase) {
-          try {
-            const cloudSuperPin = await fetchTailorPinFromCloud('03004875992', 'admin@darzzy.com', 'super_admin');
-            if (cloudSuperPin) validSuperPin = cloudSuperPin;
-          } catch {}
-        }
-
-        if (fullPin !== validSuperPin) {
+        if (!matchedAccount || matchedAccount.role === 'super_admin') {
           throw new Error('Incorrect Security PIN for Super Admin.');
         }
-
-        try {
-          localStorage.setItem('darzzy_super_admin_pin', fullPin);
-          setStoredTailorPin(['03004875992', '3004875992', '923004875992', 'super_admin', 'admin@darzzy.com'], fullPin);
-        } catch {}
-
-        // Proceed to Step 2: Super Admin Secret Password
-        setIsLoading(false);
-        setScreen('super_admin_password');
-        setInfoMessage('PIN verified! Step 2: Enter Super Admin Password.');
-        setErrorMessage('');
-        setSuperAdminPassword('');
-        return;
       }
 
       // 1. Regular Tailor PIN Verification
@@ -963,144 +1205,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     }
   };
 
-  // ==========================================================
-  // 3. SUPABASE BACKEND USER LOGIN (EMAIL + PASSWORD)
-  // ==========================================================
-  const handleBackendEmailLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMessage('');
-    setInfoMessage('');
-
-    const cleanEmail = backendEmail.trim().toLowerCase();
-    const pwd = backendPassword.trim();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      setErrorMessage('Please enter a valid Supabase user email address.');
-      return;
-    }
-    if (!pwd) {
-      setErrorMessage('Please enter your password.');
-      return;
-    }
-    if (!isSupabaseConfigured || !supabase) {
-      setErrorMessage('Supabase backend is not configured.');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      const { data: authRes, error: authErr } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password: pwd,
-      });
-
-      if (authErr || !authRes?.user) {
-        throw new Error(authErr?.message || 'Invalid email or password.');
-      }
-
-      const authUser = authRes.user;
-      const meta = (authUser.user_metadata || {}) as Record<string, any>;
-
-      const [profRes, bizRes, staffRes] = await Promise.all([
-        supabase.from('profiles').select('*').eq('id', authUser.id).maybeSingle(),
-        supabase.from('businesses').select('*').eq('owner_id', authUser.id).maybeSingle(),
-        supabase.from('staff_members').select('*').or(`auth_user_id.eq.${authUser.id},login_email.eq.${cleanEmail}`).limit(1).maybeSingle(),
-      ]);
-
-      const prof = profRes.data;
-      const biz = bizRes.data;
-      const staffRow = staffRes.data;
-
-      if (prof?.account_status === 'blocked' || prof?.account_status === 'suspended') {
-        await supabase.auth.signOut();
-        throw new Error('This account has been suspended. Please contact administrator.');
-      }
-
-      // If staff member created in Supabase backend
-      if (prof?.role === 'staff' || staffRow) {
-        if (staffRow && staffRow.active === false) {
-          await supabase.auth.signOut();
-          throw new Error('This worker account is inactive.');
-        }
-        const staffBizId = staffRow?.business_id || meta.business_id || DEFAULT_WORKSHOP.businessId || 'biz_habib_fabrics';
-        const { data: parentBiz } = await supabase.from('businesses').select('*').eq('id', staffBizId).maybeSingle();
-        const staffIdToUse = staffRow?.id || meta.staff_id || authUser.id;
-        const staffNameToUse = staffRow?.name || prof?.display_name || meta.display_name || cleanEmail.split('@')[0];
-        const staffRoleType = staffRow?.role === 'POS Cashier' ? 'cashier' : staffRow?.role === 'Manager' ? 'manager' : 'tailor';
-
-        const staffProfile: WorkshopProfile = {
-          ...DEFAULT_WORKSHOP,
-          shopName: parentBiz?.shop_name || DEFAULT_WORKSHOP.shopName,
-          ownerName: staffNameToUse,
-          mobile: staffRow?.phone || prof?.phone || '',
-          phone: staffRow?.phone || prof?.phone || '',
-          email: cleanEmail,
-          businessId: staffBizId,
-          staffId: staffIdToUse,
-          currentStaffId: staffIdToUse,
-          staffName: staffNameToUse,
-          staffRole: staffRow?.role || 'Worker',
-          roleType: staffRoleType,
-        };
-
-        setIsLoading(false);
-        onLogin({
-          email: cleanEmail,
-          rememberMe: true,
-          customWorkshop: staffProfile,
-          role: 'staff',
-          businessId: staffBizId,
-        });
-        return;
-      }
-
-      // Business owner created in Supabase backend
-      const resolvedBizId = biz?.id || meta.business_id || `biz_${authUser.id}`;
-      const ownerName = biz?.owner_name || prof?.display_name || meta.owner_name || meta.display_name || cleanEmail.split('@')[0] || 'Master Tailor';
-      const ownerPhone = biz?.phone || prof?.phone || meta.phone || '';
-      const shopTitle = biz?.shop_name || meta.shop_name || DEFAULT_WORKSHOP.shopName;
-      const pinValue = String(meta.pin || (prof as any)?.pin || (biz as any)?.pin || '').trim();
-
-      const ownerProfile: WorkshopProfile = {
-        ...DEFAULT_WORKSHOP,
-        shopName: shopTitle,
-        ownerName,
-        mobile: ownerPhone || DEFAULT_WORKSHOP.mobile,
-        phone: biz?.phone || ownerPhone || DEFAULT_WORKSHOP.phone,
-        whatsapp: biz?.whatsapp || ownerPhone || DEFAULT_WORKSHOP.whatsapp,
-        email: cleanEmail,
-        city: biz?.city || meta.city || DEFAULT_WORKSHOP.city,
-        address: biz?.shop_address || meta.address || DEFAULT_WORKSHOP.address,
-        businessId: resolvedBizId,
-        pin: pinValue || undefined,
-        isDemoAccount: false,
-      };
-
-      saveUserAccount({
-        email: cleanEmail,
-        password: pwd,
-        pin: pinValue || '123456',
-        role: 'business_owner',
-        profile: ownerProfile,
-      });
-
-      if (ownerPhone || pinValue) {
-        setStoredTailorPin([ownerPhone, cleanEmail, resolvedBizId], pinValue || '123456');
-      }
-
-      setIsLoading(false);
-      onLogin({
-        email: cleanEmail,
-        rememberMe: true,
-        customWorkshop: ownerProfile,
-        role: 'business_owner',
-        businessId: resolvedBizId,
-      });
-    } catch (err: any) {
-      setErrorMessage(err?.message || 'Unable to sign in with Supabase account.');
-      setIsLoading(false);
-    }
-  };
-
   const whatsappSupportUrl = `https://wa.me/923410004294?text=${encodeURIComponent(
     `Assalam-o-Alaikum Shahid Khan,\n\nI need help resetting my 6-digit PIN for Mobile Number: ${mobileNumber || 'Habib Fabrics Account'}.`
   )}`;
@@ -1166,46 +1270,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             </div>
           )}
 
-          {/* Login Mode Switcher (Mobile + PIN OR Supabase Backend Email) */}
-          {(screen === 'phone_entry' || screen === 'backend_login') && (
-            <div className="mb-5 p-1 rounded-2xl bg-slate-100 border border-slate-200/80 grid grid-cols-2 gap-1 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => {
-                  setErrorMessage('');
-                  setInfoMessage('');
-                  setScreen('phone_entry');
-                }}
-                className={`py-2 px-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                  screen === 'phone_entry'
-                    ? 'bg-[#0B1F3A] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Phone className="w-3.5 h-3.5" />
-                <span>Mobile &amp; PIN</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setErrorMessage('');
-                  setInfoMessage('');
-                  setScreen('backend_login');
-                }}
-                className={`py-2 px-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 ${
-                  screen === 'backend_login'
-                    ? 'bg-[#0B1F3A] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Mail className="w-3.5 h-3.5" />
-                <span>Backend Email</span>
-              </button>
-            </div>
-          )}
-
           {/* ========================================================== */}
-          {/* SCREEN 1: PHONE NUMBER ENTRY (OWNER OR WORKER) */}
+          {/* SCREEN 1: PHONE NUMBER ENTRY */}
           {/* ========================================================== */}
           {screen === 'phone_entry' && (
             <form onSubmit={handlePhoneSubmit} className="space-y-4">
@@ -1214,10 +1280,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   <User className="w-5 h-5 stroke-[1.8]" />
                 </div>
                 <h2 className="text-xl font-extrabold text-[#0B1F3A] tracking-tight">
-                  Owner &amp; Worker Login
+                  Shop &amp; Staff Login
                 </h2>
                 <p className="text-xs text-slate-500 mt-1 font-medium">
-                  Enter Shop Owner or Worker mobile number to login
+                  Enter owner or staff mobile number to continue
                 </p>
               </div>
 
@@ -1227,7 +1293,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     <Phone className="w-4 h-4 text-[#0B1F3A]" />
                   </div>
                   <input
-                    type="text"
+                    type="tel"
                     required
                     autoFocus
                     value={mobileNumber}
@@ -1248,92 +1314,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 ) : (
                   <>
                     <span>Continue</span>
-                    <ArrowRight className="w-4 h-4 text-[#E4B334]" />
-                  </>
-                )}
-              </button>
-
-              <p className="text-[11px] text-center text-slate-500 pt-1">
-                New users are created only via Supabase backend or Settings &rarr; Workers.
-              </p>
-            </form>
-          )}
-
-          {/* ========================================================== */}
-          {/* SCREEN 1B: SUPABASE BACKEND LOGIN (EMAIL + PASSWORD) */}
-          {/* ========================================================== */}
-          {screen === 'backend_login' && (
-            <form onSubmit={handleBackendEmailLogin} className="space-y-4">
-              <div className="text-center">
-                <div className="w-12 h-12 rounded-full bg-slate-100 border border-slate-200/70 flex items-center justify-center mx-auto mb-3 text-[#0B1F3A]">
-                  <ShieldCheck className="w-5 h-5 stroke-[1.8]" />
-                </div>
-                <h2 className="text-xl font-extrabold text-[#0B1F3A] tracking-tight">
-                  Supabase Account Login
-                </h2>
-                <p className="text-xs text-slate-500 mt-1 font-medium">
-                  Sign in using credentials created in Supabase backend
-                </p>
-              </div>
-
-              <div className="space-y-3 pt-1">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-                    Email Address
-                  </label>
-                  <div className="relative flex items-center rounded-2xl bg-white border border-slate-300 focus-within:border-[#0B1F3A] focus-within:ring-3 focus-within:ring-[#0B1F3A]/10 transition-all">
-                    <div className="pl-3.5 pr-2.5 py-3 flex items-center pointer-events-none border-r border-slate-200">
-                      <Mail className="w-4 h-4 text-[#0B1F3A]" />
-                    </div>
-                    <input
-                      type="email"
-                      required
-                      autoFocus
-                      value={backendEmail}
-                      onChange={(e) => setBackendEmail(e.target.value)}
-                      placeholder="user@habibfabrics.pk"
-                      className="w-full px-3.5 py-3 bg-transparent text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-hidden"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-                    Password
-                  </label>
-                  <div className="relative flex items-center rounded-2xl bg-white border border-slate-300 focus-within:border-[#0B1F3A] focus-within:ring-3 focus-within:ring-[#0B1F3A]/10 transition-all">
-                    <div className="pl-3.5 pr-2.5 py-3 flex items-center pointer-events-none border-r border-slate-200">
-                      <Lock className="w-4 h-4 text-[#0B1F3A]" />
-                    </div>
-                    <input
-                      type={showBackendPassword ? 'text' : 'password'}
-                      required
-                      value={backendPassword}
-                      onChange={(e) => setBackendPassword(e.target.value)}
-                      placeholder="Enter Supabase user password"
-                      className="w-full px-3.5 py-3 bg-transparent text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowBackendPassword(!showBackendPassword)}
-                      className="pr-3.5 pl-2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                    >
-                      {showBackendPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full py-3.5 px-5 rounded-full bg-[#0B1F3A] hover:bg-[#102B4F] disabled:bg-slate-400 text-white font-bold text-sm shadow-[0_8px_20px_rgba(11,31,58,0.22)] transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {isLoading ? (
-                  <span>Signing in...</span>
-                ) : (
-                  <>
-                    <span>Sign In via Supabase</span>
                     <ArrowRight className="w-4 h-4 text-[#E4B334]" />
                   </>
                 )}

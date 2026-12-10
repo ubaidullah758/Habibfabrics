@@ -7,6 +7,7 @@ import {
   BarChart2, 
   Settings, 
   Ruler, 
+  BriefcaseBusiness,
   Menu, 
   X,
   MapPin,
@@ -54,7 +55,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'measurements' as ActiveTab, label: t('nav.measurements', 'Measurements'), icon: Ruler },
     { id: 'payments' as ActiveTab, label: t('nav.payments', 'Payments'), icon: CreditCard },
     { id: 'reports' as ActiveTab, label: t('nav.reports', 'Reports'), icon: BarChart2 },
-    { id: 'settings' as ActiveTab, label: t('nav.settings', 'Settings'), icon: Settings },
+    { id: 'workers' as ActiveTab, label: tr('Workers Accounts', 'ورکرز اکاؤنٹس', 'Workers Accounts'), icon: BriefcaseBusiness },
   ];
 
   const handleNavClick = (tabId: ActiveTab) => {

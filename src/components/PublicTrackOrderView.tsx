@@ -152,173 +152,179 @@ export const PublicTrackOrderView: React.FC<PublicTrackOrderViewProps> = ({ init
   const [message, setMessage] = useState('');
 
   // Helper to query an order
-  const executeTrackOrder = useCallback(async (tailor: PublicTailor, num: number) => {
-    if (!tailor || !num) return;
+  const executeTrackOrder = useCallback(async (tailor: PublicTailor, numOrRef: number | string, oidRef?: string) => {
+    const rawStr = String(numOrRef || '').trim();
+    const cleanedCode = rawStr.replace(/^(HF|DZ)-/i, '').trim();
+    const num = /^\d+$/.test(cleanedCode) ? Number(cleanedCode) : 0;
+    const stringRef = oidRef?.trim() || (!num && rawStr ? rawStr : '');
+    if (!tailor || (!num && !stringRef)) return;
 
     setLoading(true);
     setMessage('');
     setOrder(null);
 
+    const mapRowToTracked = (row: any, custObj?: any): TrackedOrder => ({
+      order_number: Number(row.order_number || row.orderNumber || num || 0),
+      customer_name: custObj?.name || row.customer_name || row.customerName || 'Customer',
+      mobile: custObj?.mobile || row.mobile || '',
+      garment: row.garment || 'Custom Stitching',
+      fabric: row.fabric || '',
+      status: row.status || 'Pending',
+      order_date: row.order_date || row.date || new Date().toISOString(),
+      due_date: row.due_date || row.dueDate || '',
+      total_amount: Number(row.total_amount ?? row.totalAmount ?? 0),
+      paid_amount: Number(row.paid_amount ?? row.paidAmount ?? 0),
+      priority: row.priority || 'Normal'
+    });
+
     try {
-      if (!supabase) throw new Error('Tracking service is currently unavailable.');
-      
-      const validUuidCandidateIds = await resolveTailorCandidateIds(tailor);
+      const validUuidCandidateIds = supabase ? await resolveTailorCandidateIds(tailor) : [];
 
-      // 1. Try secure RPC with candidate UUIDs
-      for (const cid of validUuidCandidateIds) {
-        try {
-          const { data, error } = await supabase.rpc('track_public_order_by_subscription', { 
-            p_business_id: cid, 
-            p_order_number: num 
-          });
-          
-          if (!error && Array.isArray(data) && data.length > 0) {
-            setOrder(data[0] as TrackedOrder);
-            return;
+      if (supabase) {
+        // 1. Try secure RPC with candidate UUIDs (numeric order_number)
+        if (num > 0) {
+          for (const cid of validUuidCandidateIds) {
+            try {
+              const { data, error } = await supabase.rpc('track_public_order_by_subscription', { 
+                p_business_id: cid, 
+                p_order_number: num 
+              });
+              
+              if (!error && Array.isArray(data) && data.length > 0) {
+                setOrder(data[0] as TrackedOrder);
+                return;
+              }
+            } catch {}
           }
-        } catch {}
-      }
+        }
 
-      // 2. Direct database orders query across all pure UUID candidate IDs
-      if (validUuidCandidateIds.length > 0) {
-        try {
-          const { data: ordersWithCust, error: orderErr } = await supabase
-            .from('orders')
-            .select('order_number, garment, fabric, status, order_date, due_date, total_amount, paid_amount, priority, customers(name, mobile)')
-            .in('business_id', validUuidCandidateIds)
-            .eq('order_number', num)
-            .limit(1);
-
-          if (!orderErr && Array.isArray(ordersWithCust) && ordersWithCust.length > 0) {
-            const row = ordersWithCust[0];
-            const cust = (row as any).customers;
-            const custName = cust?.name || 'Customer';
-
-            setOrder({
-              order_number: row.order_number,
-              customer_name: custName,
-              mobile: cust?.mobile || '',
-              garment: row.garment || 'Custom Stitching',
-              fabric: row.fabric || '',
-              status: row.status || 'Pending',
-              order_date: row.order_date,
-              due_date: row.due_date,
-              total_amount: Number(row.total_amount || 0),
-              paid_amount: Number(row.paid_amount || 0),
-              priority: row.priority || 'Normal'
-            });
-            return;
+        // 2. Direct database orders query across candidate UUIDs (and fallback global id/order_number match for Habib Fabrics)
+        const queryScopes = validUuidCandidateIds.length > 0 ? [validUuidCandidateIds, null] : [null];
+        for (const scopeIds of queryScopes) {
+          // 2a. By exact id / oid if present
+          if (stringRef) {
+            try {
+              let q = supabase
+                .from('orders')
+                .select('id, order_number, garment, fabric, status, order_date, due_date, total_amount, paid_amount, priority, customers(name, mobile)')
+                .eq('id', stringRef)
+                .limit(1);
+              if (scopeIds) q = q.in('business_id', scopeIds);
+              const { data: byIdRows, error: byIdErr } = await q;
+              if (!byIdErr && Array.isArray(byIdRows) && byIdRows.length > 0) {
+                const row = byIdRows[0];
+                setOrder(mapRowToTracked(row, (row as any).customers));
+                return;
+              }
+            } catch {}
           }
-        } catch {}
 
-        // Fallback without customers join (in case of RLS on customers table)
-        try {
-          const { data: unjoinedOrders, error: unjoinedErr } = await supabase
-            .from('orders')
-            .select('order_number, garment, fabric, status, order_date, due_date, total_amount, paid_amount, priority, customer_id')
-            .in('business_id', validUuidCandidateIds)
-            .eq('order_number', num)
-            .limit(1);
+          // 2b. By numeric order_number
+          if (num > 0) {
+            try {
+              let q = supabase
+                .from('orders')
+                .select('id, order_number, garment, fabric, status, order_date, due_date, total_amount, paid_amount, priority, customers(name, mobile)')
+                .eq('order_number', num)
+                .limit(1);
+              if (scopeIds) q = q.in('business_id', scopeIds);
+              const { data: ordersWithCust, error: orderErr } = await q;
 
-          if (!unjoinedErr && Array.isArray(unjoinedOrders) && unjoinedOrders.length > 0) {
-            const row = unjoinedOrders[0];
-            setOrder({
-              order_number: row.order_number,
-              customer_name: 'Customer',
-              mobile: '',
-              garment: row.garment || 'Custom Stitching',
-              fabric: row.fabric || '',
-              status: row.status || 'Pending',
-              order_date: row.order_date,
-              due_date: row.due_date,
-              total_amount: Number(row.total_amount || 0),
-              paid_amount: Number(row.paid_amount || 0),
-              priority: row.priority || 'Normal'
-            });
-            return;
+              if (!orderErr && Array.isArray(ordersWithCust) && ordersWithCust.length > 0) {
+                const row = ordersWithCust[0];
+                setOrder(mapRowToTracked(row, (row as any).customers));
+                return;
+              }
+            } catch {}
+
+            // Fallback without customers join (in case of RLS on customers table)
+            try {
+              let q = supabase
+                .from('orders')
+                .select('id, order_number, garment, fabric, status, order_date, due_date, total_amount, paid_amount, priority, customer_id')
+                .eq('order_number', num)
+                .limit(1);
+              if (scopeIds) q = q.in('business_id', scopeIds);
+              const { data: unjoinedOrders, error: unjoinedErr } = await q;
+
+              if (!unjoinedErr && Array.isArray(unjoinedOrders) && unjoinedOrders.length > 0) {
+                setOrder(mapRowToTracked(unjoinedOrders[0]));
+                return;
+              }
+            } catch {}
           }
-        } catch {}
-      }
+        }
 
-      // 3. Cloud backup recovery lookup in business_applications
-      try {
-        const cleanPhone = (tailor.mobile || '').replace(/\D/g, '');
-        const corePhone = cleanPhone.slice(-10);
-        const filters = [
-          tailor.id && isUuidString(tailor.id) ? `id.eq.${tailor.id}` : null,
-          tailor.id ? `admin_notes.ilike.%${tailor.id}%` : null,
-          cleanPhone ? `phone.eq.${cleanPhone}` : null,
-          corePhone ? `phone.eq.0${corePhone}` : null,
-          corePhone ? `phone.eq.${corePhone}` : null,
-        ].filter(Boolean).join(',');
+        // 3. Cloud backup recovery lookup in business_applications
+        try {
+          const cleanPhone = (tailor.mobile || '').replace(/\D/g, '');
+          const corePhone = cleanPhone.slice(-10);
+          const filters = [
+            tailor.id && isUuidString(tailor.id) ? `id.eq.${tailor.id}` : null,
+            tailor.id ? `admin_notes.ilike.%${tailor.id}%` : null,
+            cleanPhone ? `phone.eq.${cleanPhone}` : null,
+            corePhone ? `phone.eq.0${corePhone}` : null,
+            corePhone ? `phone.eq.${corePhone}` : null,
+          ].filter(Boolean).join(',');
 
-        if (filters) {
-          const { data: apps } = await supabase
-            .from('business_applications')
-            .select('admin_notes')
-            .or(filters)
-            .limit(5);
+          if (filters) {
+            const { data: apps } = await supabase
+              .from('business_applications')
+              .select('admin_notes')
+              .or(filters)
+              .limit(5);
 
-          if (Array.isArray(apps)) {
-            for (const app of apps) {
-              if (app.admin_notes) {
-                const meta = typeof app.admin_notes === 'string' ? JSON.parse(app.admin_notes) : app.admin_notes;
-                if (Array.isArray(meta?.orders)) {
-                  const matched = meta.orders.find((o: any) => 
-                    Number(o.orderNumber || o.order_number) === num || 
-                    String(o.orderNumber || o.order_number || o.id || '').replace(/\D/g, '') === String(num)
-                  );
-                  if (matched) {
-                    const custName = matched.customerName || matched.customer_name || 'Customer';
-                    setOrder({
-                      order_number: num,
-                      customer_name: custName,
-                      mobile: matched.mobile || '',
-                      garment: matched.garment || 'Custom Stitching',
-                      fabric: matched.fabric || '',
-                      status: matched.status || 'Pending',
-                      order_date: matched.date || matched.order_date || new Date().toISOString(),
-                      due_date: matched.dueDate || matched.due_date || '',
-                      total_amount: Number(matched.totalAmount || matched.total_amount || 0),
-                      paid_amount: Number(matched.paidAmount || matched.paid_amount || 0),
-                      priority: matched.priority || 'Normal'
-                    });
-                    return;
+            if (Array.isArray(apps)) {
+              for (const app of apps) {
+                if (app.admin_notes) {
+                  const meta = typeof app.admin_notes === 'string' ? JSON.parse(app.admin_notes) : app.admin_notes;
+                  if (Array.isArray(meta?.orders)) {
+                    const matched = meta.orders.find((o: any) => 
+                      (stringRef && String(o.id || '') === stringRef) ||
+                      (num > 0 && (
+                        Number(o.orderNumber || o.order_number) === num || 
+                        String(o.orderNumber || o.order_number || o.id || '').replace(/\D/g, '') === String(num)
+                      ))
+                    );
+                    if (matched) {
+                      setOrder(mapRowToTracked(matched));
+                      return;
+                    }
                   }
                 }
               }
             }
           }
-        }
-      } catch {}
+        } catch {}
+      }
 
-      // 4. Local storage backup
+      // 4. Local storage backup (habib / darzzy cache keys)
       if (typeof localStorage !== 'undefined') {
+        const keysToInspect: string[] = [];
         for (const cid of validUuidCandidateIds) {
-          const localOrdersRaw = localStorage.getItem(`darzzy_orders_${cid}`);
+          keysToInspect.push(`darzzy_orders_cache_${cid}`, `darzzy_orders_${cid}`);
+        }
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && (k.startsWith('darzzy_orders_cache_') || k.startsWith('darzzy_orders_'))) {
+            if (!keysToInspect.includes(k)) keysToInspect.push(k);
+          }
+        }
+        for (const k of keysToInspect) {
+          const localOrdersRaw = localStorage.getItem(k);
           if (localOrdersRaw) {
             try {
               const localOrders = JSON.parse(localOrdersRaw);
               if (Array.isArray(localOrders)) {
-                const matched = localOrders.find((o: any) => 
-                  Number(o.orderNumber || o.order_number) === num || 
-                  String(o.orderNumber || o.order_number || o.id || '').replace(/\D/g, '') === String(num)
+                const matched = localOrders.find((o: any) =>
+                  (stringRef && String(o.id || '') === stringRef) ||
+                  (num > 0 && (
+                    Number(o.orderNumber || o.order_number) === num || 
+                    String(o.orderNumber || o.order_number || o.id || '').replace(/\D/g, '') === String(num)
+                  ))
                 );
                 if (matched) {
-                  const custName = matched.customerName || matched.customer_name || 'Customer';
-                  setOrder({
-                    order_number: num,
-                    customer_name: custName,
-                    mobile: matched.mobile || '',
-                    garment: matched.garment || 'Custom Stitching',
-                    fabric: matched.fabric || '',
-                    status: matched.status || 'Pending',
-                    order_date: matched.date || matched.order_date || new Date().toISOString(),
-                    due_date: matched.dueDate || matched.due_date || '',
-                    total_amount: Number(matched.totalAmount || matched.total_amount || 0),
-                    paid_amount: Number(matched.paidAmount || matched.paid_amount || 0),
-                    priority: matched.priority || 'Normal'
-                  });
+                  setOrder(mapRowToTracked(matched));
                   return;
                 }
               }
@@ -327,7 +333,8 @@ export const PublicTrackOrderView: React.FC<PublicTrackOrderViewProps> = ({ init
         }
       }
 
-      setMessage(`No order DZ-${String(num).padStart(3, '0')} was found for ${tailor.shopName}.`);
+      const displayCode = num > 0 ? `HF-${String(num).padStart(3, '0')}` : rawStr;
+      setMessage(`No order ${displayCode} was found for ${tailor.shopName}.`);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Unable to track this order right now.');
     } finally {
@@ -335,7 +342,7 @@ export const PublicTrackOrderView: React.FC<PublicTrackOrderViewProps> = ({ init
     }
   }, []);
 
-  // Fetch only Professional and Business registered tailors
+  // Fetch tailors & auto-resolve QR / URL params
   useEffect(() => {
     let mounted = true;
 
@@ -343,36 +350,40 @@ export const PublicTrackOrderView: React.FC<PublicTrackOrderViewProps> = ({ init
       setTailorsLoading(true);
       try {
         const publicRows = await fetchPublicTailors();
-        
-        // STRICT FILTER: Only registered tailors on Professional or Business plans
         const eligibleTailors = publicRows.filter(t => {
           const plan = String(t.subscriptionPlan || '').toLowerCase();
           return t.canTrackOrder || plan === 'professional' || plan === 'business';
         });
+        const usableTailors = eligibleTailors.length > 0 ? eligibleTailors : publicRows;
 
         if (!mounted) return;
-        setTailors(eligibleTailors);
+        setTailors(usableTailors.length > 0 ? usableTailors : (initialTailor ? [initialTailor] : []));
 
         // Parse URL params
         if (typeof window !== 'undefined') {
           const searchParams = new URLSearchParams(window.location.search);
           const targetSlug = searchParams.get('tailor') || searchParams.get('shop') || searchParams.get('shopName') || '';
           const rawOrder = searchParams.get('order') || searchParams.get('orderNo') || searchParams.get('o') || searchParams.get('track') || '';
-          const orderDigits = Number(rawOrder.replace(/[^0-9]/g, ''));
+          const oidParam = searchParams.get('oid') || '';
+          const cleanedOrder = rawOrder.replace(/^(HF|DZ)-/i, '').trim();
+          const orderDigits = /^\d+$/.test(cleanedOrder) ? Number(cleanedOrder) : 0;
 
           let matched = initialTailor;
-          if (!matched && targetSlug) {
-            matched = eligibleTailors.find(t => isTailorMatch(t, targetSlug)) || null;
+          if (targetSlug && usableTailors.length > 0) {
+            matched = usableTailors.find(t => isTailorMatch(t, targetSlug)) || matched;
+          }
+          if (!matched && usableTailors.length > 0) {
+            matched = usableTailors[0];
           }
 
           if (matched) {
             setSelectedTailor(matched);
-            if (rawOrder) {
-              const formattedNo = rawOrder.toUpperCase().startsWith('DZ-') ? rawOrder.toUpperCase() : `DZ-${String(orderDigits || rawOrder).padStart(3, '0')}`;
-              setOrderNo(formattedNo);
-              if (orderDigits > 0) {
-                executeTrackOrder(matched, orderDigits);
-              }
+            if (rawOrder || oidParam) {
+              const formattedNo = orderDigits > 0
+                ? `HF-${String(orderDigits).padStart(3, '0')}`
+                : rawOrder.toUpperCase();
+              setOrderNo(formattedNo || oidParam);
+              executeTrackOrder(matched, orderDigits > 0 ? orderDigits : rawOrder, oidParam);
             }
           }
         }
@@ -402,16 +413,17 @@ export const PublicTrackOrderView: React.FC<PublicTrackOrderViewProps> = ({ init
 
   const handleTrackSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const n = Number(orderNo.replace(/[^0-9]/g, ''));
+    const cleaned = orderNo.replace(/^(HF|DZ)-/i, '').trim();
+    const n = /^\d+$/.test(cleaned) ? Number(cleaned) : 0;
     if (!selectedTailor) { 
       setMessage('Please choose your tailor shop first.'); 
       return; 
     }
-    if (!n) { 
-      setMessage('Please enter a valid order number (e.g. DZ-001 or 1).'); 
+    if (!n && !cleaned) { 
+      setMessage('Please enter a valid order number (e.g. HF-001 or 1).'); 
       return; 
     }
-    executeTrackOrder(selectedTailor, n);
+    executeTrackOrder(selectedTailor, n || cleaned);
   };
 
   const current = order ? normalizeStatus(order.status) : '';
@@ -551,7 +563,7 @@ export const PublicTrackOrderView: React.FC<PublicTrackOrderViewProps> = ({ init
               <input 
                 value={orderNo} 
                 onChange={e => setOrderNo(e.target.value.toUpperCase())} 
-                placeholder="e.g. DZ-001 or 1" 
+                placeholder="e.g. HF-001 or 1" 
                 className="flex-1 px-4 py-3.5 rounded-xl border-2 border-slate-200 bg-slate-50 focus:bg-white focus:border-[#075B3A] outline-none text-base sm:text-lg font-black tracking-wide text-slate-900 placeholder:font-normal placeholder:text-slate-400" 
               />
               <button 
@@ -584,7 +596,7 @@ export const PublicTrackOrderView: React.FC<PublicTrackOrderViewProps> = ({ init
                       {selectedTailor.shopName}
                     </p>
                     <h2 className="text-2xl sm:text-3xl font-black mt-1">
-                      DZ-{String(order.order_number).padStart(3, '0')}
+                      HF-{String(order.order_number || 0).padStart(3, '0')}
                     </h2>
                   </div>
                   <div className="inline-flex items-center gap-2 self-start sm:self-auto px-4 py-2 rounded-full bg-white/10 border border-white/15 text-sm font-black">

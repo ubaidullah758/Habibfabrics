@@ -18,13 +18,15 @@ export function getCleanDigits(phone: string): string {
  * Extracts the 10-digit core subscriber number (e.g. 3004875993)
  */
 export function getPakistaniCoreNumber(phone: string): string {
-  const digits = getCleanDigits(phone);
+  let digits = getCleanDigits(phone);
+  if (!digits) return '';
+  if (digits.startsWith('00')) {
+    digits = digits.replace(/^0+/, '');
+  }
   if (digits.startsWith('92') && digits.length >= 11) {
-    return digits.slice(2);
+    digits = digits.slice(2);
   }
-  if (digits.startsWith('0') && digits.length >= 10) {
-    return digits.slice(1);
-  }
+  digits = digits.replace(/^0+/, '');
   return digits;
 }
 

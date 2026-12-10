@@ -38,6 +38,7 @@ const FindTailorsView = React.lazy(() => import('./components/FindTailorsView').
 const DiscoverSeoPage = React.lazy(() => import('./components/DiscoverSeoPage').then(m => ({ default: m.DiscoverSeoPage })));
 const DemoDashboardView = React.lazy(() => import('./components/DemoDashboardView').then(m => ({ default: m.DemoDashboardView })));
 const SmartRegisterImport = React.lazy(() => import('./components/SmartRegisterImport').then(m => ({ default: m.SmartRegisterImport })));
+const PublicTrackOrderView = React.lazy(() => import('./components/PublicTrackOrderView').then(m => ({ default: m.PublicTrackOrderView })));
 import { 
   loadStoredWorkshop, 
   saveStoredWorkshop, 
@@ -117,6 +118,34 @@ const deduplicateOrderList = (list: TailoringOrder[]): { unique: TailoringOrder[
 };
 
 export default function App() {
+  // One-time clean cache reset so fresh start shows zero stale demo/test data
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    try {
+      const RESET_FLAG = 'habib_fresh_reset_2026_12_11';
+      if (!localStorage.getItem(RESET_FLAG)) {
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (
+            k &&
+            (k.startsWith('darzzy_customers_cache_') ||
+              k.startsWith('darzzy_orders_cache_') ||
+              k.startsWith('darzzy_payments_cache_') ||
+              k.startsWith('darzzy_staff') ||
+              k.startsWith('darzzy_assignments_') ||
+              k.startsWith('darzzy_pin_') ||
+              k.startsWith('darzzy_demo_') ||
+              k === 'darzzy_offline_queue_v1')
+          ) {
+            keysToRemove.push(k);
+          }
+        }
+        keysToRemove.forEach((k) => localStorage.removeItem(k));
+        localStorage.setItem(RESET_FLAG, 'done');
+      }
+    } catch {}
+  }
+
   const { tr } = useLanguage();
   // Synchronous session restore (Instant 0ms launch from local cache)
   const initialSession = React.useMemo(() => {
@@ -164,6 +193,17 @@ export default function App() {
   };
 
   const [showLoginPage, setShowLoginPage] = useState<boolean>(() => !initialSession?.email);
+  const [showPublicTrackOrder, setShowPublicTrackOrder] = useState<boolean>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tabParam = urlParams.get('tab');
+        const orderParam = urlParams.get('order') || urlParams.get('oid');
+        return Boolean(tabParam === 'track-order' || orderParam);
+      }
+    } catch {}
+    return false;
+  });
   const [landingInitialTab, setLandingInitialTab] = useState<'home' | 'pricing'>('home');
   const [showDemoMode, setShowDemoMode] = useState(false);
   const [currentBusinessId, setCurrentBusinessId] = useState<string | null>(() => {
@@ -221,12 +261,12 @@ export default function App() {
         if (orderParam && (!tabParam || tabParam === 'track-order')) {
           return 'track-order';
         }
-        if (tabParam && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'find-tailors', 'settings', 'admin'].includes(tabParam)) {
+        if (tabParam && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'workers', 'find-tailors', 'settings', 'admin'].includes(tabParam)) {
           return tabParam as ActiveTab;
         }
       }
       const saved = localStorage.getItem('darzzy_last_active_tab');
-      if (saved && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'find-tailors', 'settings', 'admin'].includes(saved)) {
+      if (saved && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'workers', 'find-tailors', 'settings', 'admin'].includes(saved)) {
         return saved as ActiveTab;
       }
     } catch {}
@@ -515,7 +555,9 @@ export default function App() {
           if (savedSession.customWorkshop) {
             const restoredProfile = { ...DEFAULT_WORKSHOP, ...savedSession.customWorkshop, isDemoAccount: false };
             setWorkshop(restoredProfile);
-            saveStoredWorkshop(restoredProfile);
+            if (savedSession.role !== 'staff' && !(restoredProfile as any)?.staffId) {
+              saveStoredWorkshop(restoredProfile);
+            }
           }
           const emailLower = (savedSession.email || '').toLowerCase();
           const isCashierSession = savedSession.role === 'cashier' || 
@@ -532,11 +574,11 @@ export default function App() {
             const orderParam = urlParams.get('order');
             if (orderParam) {
               setActiveTab('track-order');
-            } else if (tabParam && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'find-tailors', 'settings', 'admin'].includes(tabParam)) {
+            } else if (tabParam && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'workers', 'find-tailors', 'settings', 'admin'].includes(tabParam)) {
               setActiveTab(tabParam as ActiveTab);
             } else {
               const savedTab = localStorage.getItem('darzzy_last_active_tab') || savedSession.activeTab;
-              if (savedTab && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'find-tailors', 'settings', 'admin'].includes(savedTab)) {
+              if (savedTab && ['dashboard', 'customers', 'orders', 'measurements', 'track-order', 'payments', 'reports', 'workers', 'find-tailors', 'settings', 'admin'].includes(savedTab)) {
                 setActiveTab(savedTab as ActiveTab);
               }
             }
@@ -700,13 +742,13 @@ export default function App() {
 
   // Load real customers from Supabase after authentication/business restoration.
   useEffect(() => {
-    if (!authReady || !isAuthenticated || userRole === 'super_admin' || userRole === 'staff') return;
+    if (!authReady || !isAuthenticated || userRole === 'super_admin') return;
 
     let mounted = true;
     const loadCustomers = async () => {
       try {
         const activeEmail = (getCurrentUserEmail() || workshop.email || '').toLowerCase().trim();
-        const businessId = currentBusinessId || (activeEmail ? await getCurrentBusinessId(activeEmail) : null);
+        const businessId = currentBusinessId || (activeEmail ? await getCurrentBusinessId(activeEmail) : null) || 'biz_habib_fabrics';
         
         // 1. Immediately render local cached customers so refresh is instant & never blank
         const initialCached = loadCachedCustomers(businessId || currentBusinessId);
@@ -737,7 +779,7 @@ export default function App() {
         }
 
         if (mounted) {
-          if (fetchSuccess) {
+          if (fetchSuccess && rows.length > 0) {
             const { unique } = deduplicateCustomerList(rows);
             saveCachedCustomers(businessId, unique);
             setCustomers(unique);
@@ -814,7 +856,7 @@ export default function App() {
     const loadOrders = async () => {
       try {
         const activeEmail = (getCurrentUserEmail() || workshop.email || '').toLowerCase().trim();
-        const businessId = currentBusinessId || (activeEmail ? await getCurrentBusinessId(activeEmail) : null);
+        const businessId = currentBusinessId || (activeEmail ? await getCurrentBusinessId(activeEmail) : null) || 'biz_habib_fabrics';
         
         // 1. Immediately render local cached orders
         const initialCached = loadCachedOrders(businessId || currentBusinessId);
@@ -837,7 +879,7 @@ export default function App() {
         }
 
         if (mounted) {
-          if (fetchSuccess) {
+          if (fetchSuccess && rows.length > 0) {
             const { unique } = deduplicateOrderList(rows);
             saveCachedOrders(businessId, unique);
             setOrders(unique);
@@ -893,7 +935,7 @@ export default function App() {
     const loadPayments = async () => {
       try {
         const activeEmail = (getCurrentUserEmail() || workshop.email || '').toLowerCase().trim();
-        const businessId = currentBusinessId || (activeEmail ? await getCurrentBusinessId(activeEmail) : null);
+        const businessId = currentBusinessId || (activeEmail ? await getCurrentBusinessId(activeEmail) : null) || 'biz_habib_fabrics';
         
         // 1. Immediately render local cached payments
         const initialCached = loadCachedPayments(businessId || currentBusinessId);
@@ -915,7 +957,7 @@ export default function App() {
         }
 
         if (mounted) {
-          if (fetchSuccess) {
+          if (fetchSuccess && rows.length > 0) {
             saveCachedPayments(businessId, rows);
             setPayments(rows);
           } else if (initialCached.length > 0) {
@@ -965,8 +1007,20 @@ export default function App() {
     const handleStaffSync = () => {
       const fresh = loadCachedStaffMembers(workshop?.email);
       setStaff(prev => {
+        const prevMap = new Map(prev.map(p => [p.id, p]));
         const map = new Map<string, StaffMember>();
-        fresh.forEach(s => map.set(s.id, s));
+        fresh.forEach(s => {
+          const existing = prevMap.get(s.id);
+          map.set(s.id, existing ? {
+            ...existing,
+            ...s,
+            payType: Number(s.payRate) > 0 || (s.payType && s.payType !== 'Monthly Salary') ? s.payType : existing.payType,
+            payRate: Number(s.payRate) > 0 ? Number(s.payRate) : Number(existing.payRate || 0),
+            joiningDate: s.joiningDate || existing.joiningDate,
+            skills: s.skills && s.skills.length > 0 ? s.skills : existing.skills,
+            notes: s.notes || existing.notes,
+          } : s);
+        });
         prev.forEach(s => {
           if (!map.has(s.id)) map.set(s.id, s);
         });
@@ -1023,14 +1077,31 @@ export default function App() {
 
         if (mounted) {
           if (s.length > 0) {
-            setStaff(s);
-            // Sync all team members into local storage with their PINs for instant login & offline support
-            s.forEach((member) => {
+            const hydrated = s.map((member) => {
               let pin = member.pin;
               if (!pin && member.notes) {
                 const match = member.notes.match(/PIN:(\d{4,6})/i);
                 if (match) pin = match[1];
               }
+              if (!pin && typeof localStorage !== 'undefined') {
+                const mDigits = (member.phone || '').replace(/\D/g, '');
+                const mCore = mDigits.length >= 10 ? mDigits.slice(-10) : mDigits;
+                const localAcc = loadStaffAccounts().find(a =>
+                  a.id === member.id ||
+                  (mCore && (a.phone || '').replace(/\D/g, '').slice(-10) === mCore)
+                );
+                pin =
+                  localAcc?.pin ||
+                  localStorage.getItem(`darzzy_pin_${member.id}`) ||
+                  (mCore ? localStorage.getItem(`darzzy_pin_phone_${mCore}`) : null) ||
+                  undefined;
+              }
+              return { ...member, pin: pin || '1234' };
+            });
+
+            setStaff(hydrated);
+            // Sync all team members into local storage with their real PINs
+            hydrated.forEach((member) => {
               saveStaffAccount({
                 id: member.id,
                 businessId: member.businessId || businessId,
@@ -1041,8 +1112,14 @@ export default function App() {
                 email: member.loginEmail || `${member.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'staff'}-${Date.now()}@darzzy.internal`,
                 password: '',
                 directInventoryPos: member.roleType !== 'tailor' && member.directInventoryPos === true,
-                pin: pin || '1234',
+                pin: member.pin || '1234',
                 role: member.role,
+                payType: member.payType,
+                payRate: member.payRate,
+                joiningDate: member.joiningDate,
+                skills: member.skills,
+                notes: member.notes,
+                active: member.active,
               });
             });
           } else if (localStaff.length > 0) {
@@ -1194,14 +1271,16 @@ export default function App() {
     if (customWorkshop) {
       activeProfile = { ...DEFAULT_WORKSHOP, ...customWorkshop, isDemoAccount: false } as WorkshopProfile;
       setWorkshop(activeProfile);
-      saveStoredWorkshop(activeProfile);
+      if (role !== 'staff') {
+        saveStoredWorkshop(activeProfile);
+      }
     }
 
-    if (email) {
+    if (email && role !== 'staff') {
       setCurrentUserEmail(email.trim());
     }
 
-    const resolvedBusinessId = businessId || (customWorkshop as any)?.businessId || null;
+    const resolvedBusinessId = businessId || (customWorkshop as any)?.businessId || (role !== 'super_admin' ? 'biz_habib_fabrics' : null);
     if (resolvedBusinessId) {
       setCurrentBusinessId(resolvedBusinessId);
       setCustomers(loadCachedCustomers(resolvedBusinessId));
@@ -1280,21 +1359,39 @@ export default function App() {
               }
             } catch {}
 
+            try {
+              const rawPay = localStorage.getItem(`darzzy_staff_payments_${effBizId}`);
+              if (rawPay) {
+                const parsedPay = JSON.parse(rawPay);
+                if (Array.isArray(parsedPay) && parsedPay.length > 0) setStaffPayments(parsedPay);
+              }
+            } catch {}
+
             if (supabase) {
               try {
-                const [freshOrders, freshStaff, freshAssignments] = await Promise.all([
+                const [freshOrders, freshStaff, freshAssignments, freshStaffPayments, freshCustomers] = await Promise.all([
                   fetchOrders(effBizId),
                   fetchStaff(effBizId),
-                  fetchStaffAssignments(effBizId)
+                  fetchStaffAssignments(effBizId),
+                  fetchStaffPayments(effBizId).catch(() => []),
+                  fetchCustomers(effBizId).catch(() => []),
                 ]);
                 if (freshOrders.length > 0) {
                   setOrders(freshOrders);
                   saveCachedOrders(effBizId, freshOrders);
                 }
+                if (freshCustomers.length > 0) {
+                  setCustomers(freshCustomers);
+                  saveCachedCustomers(effBizId, freshCustomers);
+                }
                 if (freshStaff.length > 0) setStaff(freshStaff);
                 if (freshAssignments.length > 0) {
                   setAssignments(freshAssignments);
                   try { localStorage.setItem(`darzzy_assignments_${effBizId}`, JSON.stringify(freshAssignments)); } catch {}
+                }
+                if (freshStaffPayments.length > 0) {
+                  setStaffPayments(freshStaffPayments);
+                  try { localStorage.setItem(`darzzy_staff_payments_${effBizId}`, JSON.stringify(freshStaffPayments)); } catch {}
                 }
               } catch (loadErr) {
                 console.warn('Staff login cloud data notice:', loadErr);
@@ -1313,11 +1410,11 @@ export default function App() {
                   isPublicOnMarketplace: Boolean(biz.public_profile), rating: Number(biz.rating || 0), reviewCount: Number(biz.review_count || 0), isDemoAccount: false,
                   staffId: effStaffId,
                   currentStaffId: effStaffId,
-                  staffName: (customWorkshop as any)?.staffName || activeProfile.ownerName,
+                  staffName: (customWorkshop as any)?.staffName || activeProfile.staffName || 'Worker',
                   roleType: (customWorkshop as any)?.roleType || 'tailor',
                   businessId: effBizId,
                 };
-                setWorkshop(staffWorkshop); saveStoredWorkshop(staffWorkshop);
+                setWorkshop(staffWorkshop);
               }
             }
           }
@@ -2153,9 +2250,25 @@ export default function App() {
       roleType: roleTypeVal,
       directInventoryPos: directPosVal,
       workshopEmail: workshop?.email || 'contact@darzzy.com',
+      payType: saved.payType,
+      payRate: saved.payRate,
+      joiningDate: saved.joiningDate,
+      skills: saved.skills,
+      notes: saved.notes,
+      active: saved.active,
     });
 
-    const updatedStaff = [...staff.filter(s => s.id !== saved.id && s.name.toLowerCase().trim() !== saved.name.toLowerCase().trim()), saved];
+    const newDigits = (saved.phone || '').replace(/\D/g, '').slice(-10);
+    const updatedStaff = [
+      ...staff.filter((s) => {
+        if (s.id === saved.id) return false;
+        if (s.name.toLowerCase().trim() === saved.name.toLowerCase().trim()) return false;
+        const sDigits = (s.phone || '').replace(/\D/g, '').slice(-10);
+        if (newDigits && sDigits && sDigits === newDigits) return false;
+        return true;
+      }),
+      saved,
+    ];
     setStaff(updatedStaff);
     if (bizId) {
       try {
@@ -2205,6 +2318,12 @@ export default function App() {
       roleType: updatedRoleType,
       directInventoryPos: updatedDirectPos,
       workshopEmail: workshop?.email || 'contact@darzzy.com',
+      payType: saved.payType,
+      payRate: saved.payRate,
+      joiningDate: saved.joiningDate,
+      skills: saved.skills,
+      notes: saved.notes,
+      active: saved.active,
     });
 
     const updatedStaff = staff.map(s => s.id === id ? saved : s);
@@ -2335,6 +2454,11 @@ export default function App() {
   };
   const handleConfirmOrderComplete = async (orderId: string) => {
     const bizId = currentBusinessId || (workshop as any)?.businessId || 'biz_habib_fabrics';
+    const targetOrder = orders.find(o => o.id === orderId);
+    const matchedAssign = assignments.find(a => a.orderId === orderId && a.status !== 'Handed Over');
+    const worker = staff.find(s => s.id === matchedAssign?.staffId);
+    const suitCount = targetOrder?.items?.length ? targetOrder.items.reduce((s, i) => s + (Number(i.qty) || 1), 0) : 1;
+
     setOrders(prev => {
       const next = prev.map(o => o.id === orderId ? { ...o, status: 'Completed' as OrderStatus } : o);
       saveCachedOrders(bizId, next);
@@ -2346,7 +2470,19 @@ export default function App() {
       if (supabase) { void syncAssignmentsToCloud(bizId, next); }
       return next;
     });
-    addToast('Order marked Completed');
+
+    if (worker) {
+      const rate = Number(worker.payRate || 0);
+      if (worker.payType === 'Monthly Salary') {
+        addToast(`Order confirmed! ${worker.name} — ماہانہ تنخواہ: Rs. ${rate.toLocaleString()}/ماہ`);
+      } else {
+        const earnedForOrder = rate * suitCount;
+        addToast(`Order confirmed! ${worker.name} — فی سوٹ: Rs. ${rate.toLocaleString()} × ${suitCount} = Rs. ${earnedForOrder.toLocaleString()}`);
+      }
+    } else {
+      addToast('Order marked Completed');
+    }
+
     if (bizId && supabase) {
       try {
         await updateOrder(bizId, orderId, { status: 'Completed' });
@@ -2380,20 +2516,30 @@ export default function App() {
   };
   const handleAddStaffPayment = async (staffId: string, amount: number, type: StaffPayment['paymentType'], note: string) => {
     if (amount <= 0) throw new Error('Enter a valid payment amount.');
-    if (currentBusinessId && supabase) {
-      const saved = await createStaffPayment(currentBusinessId, staffId, amount, type, note);
-      setStaffPayments(prev => [saved, ...prev]);
-    } else {
-      const localSaved: StaffPayment = {
+    const bizId = currentBusinessId || 'biz_habib_fabrics';
+    let savedRecord: StaffPayment | null = null;
+    if (bizId && supabase) {
+      try {
+        savedRecord = await createStaffPayment(bizId, staffId, amount, type, note);
+      } catch (err) {
+        console.warn('Supabase staff payment fallback to local cache:', err);
+      }
+    }
+    if (!savedRecord) {
+      savedRecord = {
         id: `spay_${Date.now()}`,
         staffId,
         amount,
         paymentType: type,
-        date: new Date().toISOString(),
+        paymentDate: new Date().toISOString(),
         note,
       };
-      setStaffPayments(prev => [localSaved, ...prev]);
     }
+    setStaffPayments(prev => {
+      const next = [savedRecord!, ...prev];
+      try { localStorage.setItem(`darzzy_staff_payments_${bizId}`, JSON.stringify(next)); } catch {}
+      return next;
+    });
     addToast('Staff payment recorded');
   };
 
@@ -2408,11 +2554,16 @@ export default function App() {
       return next;
     });
 
-    setAssignments(prev => prev.map(a => a.orderId === orderId ? { 
-      ...a, 
-      status: status === 'Completed' ? 'Completed' : (status === 'In Progress' ? 'In Progress' : 'Pending'), 
-      completedAt: status === 'Completed' ? new Date().toISOString() : undefined 
-    } : a));
+    setAssignments(prev => {
+      const next = prev.map(a => a.orderId === orderId ? {
+        ...a,
+        status: status === 'Completed' ? 'Completed' as const : (status === 'In Progress' ? 'In Progress' as const : 'Pending' as const),
+        completedAt: status === 'Completed' ? (a.completedAt || new Date().toISOString()) : undefined
+      } : a);
+      try { localStorage.setItem(`darzzy_assignments_${bizId}`, JSON.stringify(next)); } catch {}
+      if (supabase && bizId) { void syncAssignmentsToCloud(bizId, next); }
+      return next;
+    });
 
     const displayId = targetOrder?.orderNumber;
     const statusLabel = translateOrderStatus(status, tr);
@@ -2997,7 +3148,48 @@ export default function App() {
     return <div className="premium-loading min-h-screen bg-[#F8F7F2] flex items-center justify-center text-[#0B1F3A] font-semibold">Loading HABIB FABRICS…</div>;
   }
 
-  // 2. Authentication Login Page (Single-Shop Dedicated Mode)
+  // 2. Public QR / Link Order Tracking (when not logged in) OR Authentication Login Page
+  if ((!isAuthenticated || showLoginPage) && showPublicTrackOrder) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#EFF9F3] flex items-center justify-center text-[#075B3A] font-semibold">Loading Order Tracker…</div>}>
+        <PublicTrackOrderView
+          initialTailor={{
+            id: currentBusinessId || workshop.businessId || 'biz_habib_fabrics',
+            shopName: workshop.shopName || 'HABIB FABRICS & TAILORING SHOP',
+            ownerName: workshop.ownerName || 'Shahid Khan',
+            city: workshop.city || 'Rawalpindi',
+            area: 'Naseerabad',
+            lat: 33.6,
+            lng: 73.0,
+            mobile: workshop.mobile || '0341-0004294',
+            whatsapp: workshop.whatsapp || '0341-0004294',
+            openingHours: '10:00 AM - 10:00 PM',
+            services: ['Shalwar Kameez', 'Kurta', 'Waistcoat', 'Coat / Suit'],
+            specialties: ['Bespoke Gents Tailoring'],
+            portfolio: [],
+            description: workshop.tagline || 'GENTS SPECIALIST • BESPOKE TAILORING & FABRICS',
+            rating: 5,
+            reviewCount: 0,
+            address: workshop.address || 'St # 16, Al-Noor Plaza, Main Bazar, Naseerabad, Rawalpindi',
+            subscriptionPlan: 'business',
+            canTrackOrder: true,
+          }}
+          onBack={() => {
+            setShowPublicTrackOrder(false);
+            if (typeof window !== 'undefined') {
+              const url = new URL(window.location.href);
+              url.searchParams.delete('tab');
+              url.searchParams.delete('order');
+              url.searchParams.delete('oid');
+              window.history.replaceState({}, '', url.pathname + url.search);
+            }
+          }}
+        />
+        <ToastContainer toasts={toasts} onDismiss={removeToast} />
+      </Suspense>
+    );
+  }
+
   if (!isAuthenticated || showLoginPage) {
     return (
       <div className="premium-login-shell min-h-screen bg-[#F4F6FA] font-sans selection:bg-[#0B1F3A]/20">
@@ -3040,6 +3232,7 @@ export default function App() {
         <StaffDashboardView
           staff={staff}
           assignments={assignments}
+          staffPayments={staffPayments}
           orders={orders}
           customers={customers}
           currentStaffId={currentStaffId || ''}
@@ -3064,7 +3257,7 @@ export default function App() {
 
   return (
     <AppErrorBoundary key="main-app">
-    <div className="premium-app-shell min-h-screen bg-[#F5F4EF] text-[#0B1F3A] flex flex-col lg:flex-row font-sans selection:bg-[#0B1F3A]/20 selection:text-[#0B1F3A] pb-20 lg:pb-0" style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}>
+    <div className="premium-app-shell min-h-screen overflow-x-hidden bg-[#F5F4EF] text-[#0B1F3A] flex flex-col lg:flex-row font-sans selection:bg-[#0B1F3A]/20 selection:text-[#0B1F3A] pb-20 lg:pb-0" style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}>
       <Navbar
         activeTab={activeTab}
         workshop={workshop}
@@ -3164,57 +3357,25 @@ export default function App() {
           )}
 
           {activeTab === 'track-order' && (
-            canUseFeature('track') ? (
-              <TrackOrderView orders={orders} />
-            ) : (
-              <div className="min-h-[55vh] flex items-center justify-center p-4">
-                <div className="max-w-md w-full text-center bg-white border border-[#C89214]/40 rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
-                  <div className="w-14 h-14 mx-auto rounded-2xl bg-[#0B1F3A] text-[#E4B334] flex items-center justify-center mb-3.5 shadow-inner">
-                    <Crown className="w-7 h-7 text-[#E4B334]" />
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FDF9EE] border border-[#C89214]/40 text-[#0B1F3A] text-xs font-bold uppercase tracking-wider mb-2.5">
-                    Professional Feature
-                  </span>
-                  <h2 className="text-xl font-bold text-[#0B1F3A]">Live Order Tracking</h2>
-                  <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                    Online customer tracking is available on the Professional and Business plans. Upgrade your plan to send live status links and WhatsApp updates to your clients.
-                  </p>
-
-                  <div className="mt-5 p-3.5 rounded-2xl bg-[#F7F6F2] border border-slate-200 text-left space-y-1.5 text-xs text-slate-700">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[#B8860B] font-bold">✓</span>
-                      <span>100 Monthly Orders &amp; 100 Saved Customers</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[#B8860B] font-bold">✓</span>
-                      <span>Live Customer Portal &amp; QR Code Tracking</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-6 flex flex-col gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSettingsInitialSection('plan');
-                        setSettingsAutoUpgradePlan('professional');
-                        setActiveTab('settings');
-                      }}
-                      className="w-full py-3 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] text-white font-bold text-xs shadow-md border border-[#C89214]/40 transition cursor-pointer flex items-center justify-center gap-1.5"
-                    >
-                      <span>Upgrade to Professional (Rs. 499 / mo)</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('dashboard')}
-                      className="w-full py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
-                    >
-                      Back to Dashboard
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )
+            <TrackOrderView
+              orders={orders}
+              onOpenSlip={(ord) => {
+                const matchedCustomer =
+                  customers.find((c) => c.id === ord.customerId || c.mobile === ord.mobile || c.name === ord.customerName) ||
+                  ({
+                    id: ord.customerId || ord.id,
+                    name: ord.customerName,
+                    mobile: ord.mobile || '',
+                    tag: 'Regular',
+                    orderCount: 1,
+                    lastVisitDate: ord.date || '',
+                    createdAt: ord.date || new Date().toISOString(),
+                    notes: [],
+                    measurements: [],
+                  } as Customer);
+                setNewOrderSlip({ order: ord, customer: matchedCustomer });
+              }}
+            />
           )}
 
           {activeTab === 'orders' && (
@@ -3281,11 +3442,13 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'settings' && (
+          {(activeTab === 'settings' || activeTab === 'workers') && (
             <SettingsView
+              key={activeTab}
               workshop={workshop}
               subscription={subscription}
-              initialSection={settingsInitialSection}
+              initialSection={activeTab === 'workers' ? 'team' : settingsInitialSection}
+              teamOnly={activeTab === 'workers'}
               autoOpenUpgradePlan={settingsAutoUpgradePlan}
               onClearAutoOpenUpgrade={() => setSettingsAutoUpgradePlan(null)}
               customers={customers}
