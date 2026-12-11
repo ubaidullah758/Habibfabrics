@@ -122,7 +122,7 @@ export const POSThermalSlipModal: React.FC<POSThermalSlipModalProps> = ({
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  {fmt.title.split(' ')[0]} {fmt.id === 'a4' ? 'A4 Size' : 'POS'}
+                  {fmt.title.split(' ')[0]} {fmt.id === 'a5' ? 'A5 Size' : 'POS'}
                 </button>
               ))}
             </div>

@@ -1007,7 +1007,7 @@ export default function App() {
     const handleStaffSync = () => {
       const fresh = loadCachedStaffMembers(workshop?.email);
       setStaff(prev => {
-        const prevMap = new Map(prev.map(p => [p.id, p]));
+        const prevMap = new Map<string, StaffMember>(prev.map((p): [string, StaffMember] => [p.id, p]));
         const map = new Map<string, StaffMember>();
         fresh.forEach(s => {
           const existing = prevMap.get(s.id);
