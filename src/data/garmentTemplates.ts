@@ -141,6 +141,7 @@ export const CUFF_WIDTH_OPTIONS: SelectOptionDef[] = [
 
 export const PATTI_STYLE_OPTIONS: SelectOptionDef[] = [
   { value: 'Sada Patti', label: 'Simple Patti', urdu: 'سادہ پٹی', roman: 'Sada Patti' },
+  { value: 'Double Patti', label: 'Double Patti', urdu: 'ڈبل پٹی', roman: 'Double Patti' },
   { value: 'Nokdar Patti', label: 'Pointed Patti', urdu: 'نوکدار پٹی', roman: 'Nokdar Patti' },
 ];
 

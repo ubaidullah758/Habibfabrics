@@ -354,13 +354,34 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         if (primaryStaff.active === false) {
           throw new Error('This worker account is inactive. Contact the Shop Owner.');
         }
-        const allValidPins = Array.from(
-          new Set([
-            ...resolveStoredWorkerPins(cloudMatchedStaffAcc),
-            ...localMatches.flatMap(resolveStoredWorkerPins),
-          ])
-        );
-        const primaryPin = allValidPins[0] || String(primaryStaff.pin || '1234').trim();
+
+        // Authoritative Cloud PIN takes strict precedence when available so an updated worker PIN
+        // immediately invalidates the old PIN across all devices and local caches.
+        const cloudNotePinMatch = cloudMatchedStaffAcc?.notes ? String(cloudMatchedStaffAcc.notes).match(/\[?PIN:(\d{4,6})\]?/i) : null;
+        const authoritativeCloudPin = cloudMatchedStaffAcc
+          ? String(cloudMatchedStaffAcc.pin || (cloudNotePinMatch ? cloudNotePinMatch[1] : '') || '').trim()
+          : '';
+        const hasAuthoritativeCloudPin = /^\d{4,6}$/.test(authoritativeCloudPin);
+
+        const allValidPins = hasAuthoritativeCloudPin
+          ? [authoritativeCloudPin]
+          : Array.from(new Set(localMatches.flatMap(resolveStoredWorkerPins)));
+
+        const primaryPin = authoritativeCloudPin || allValidPins[0] || String(primaryStaff.pin || '1234').trim();
+
+        // Sync authoritative cloud PIN back to localStorage so stale PIN caches are overwritten immediately
+        if (hasAuthoritativeCloudPin && typeof localStorage !== 'undefined') {
+          try {
+            if (primaryStaff.id) localStorage.setItem(`darzzy_pin_${primaryStaff.id}`, authoritativeCloudPin);
+            if (primaryStaff.name) localStorage.setItem(`darzzy_pin_name_${String(primaryStaff.name).toLowerCase().trim()}`, authoritativeCloudPin);
+            if (primaryStaff.email || primaryStaff.loginEmail) {
+              localStorage.setItem(`darzzy_pin_email_${String(primaryStaff.email || primaryStaff.loginEmail).toLowerCase().trim()}`, authoritativeCloudPin);
+            }
+            if (cleanDigits) localStorage.setItem(`darzzy_pin_phone_${cleanDigits}`, authoritativeCloudPin);
+            if (coreDigits) localStorage.setItem(`darzzy_pin_phone_${coreDigits}`, authoritativeCloudPin);
+          } catch {}
+        }
+
         const isTailorWorker = !primaryStaff.roleType || primaryStaff.roleType === 'tailor' || primaryStaff.roleType === 'staff';
         const resolvedDirectPos = !isTailorWorker && primaryStaff.directInventoryPos === true;
         const resolvedBizId = primaryStaff.businessId || localStaffMatch?.businessId || DEFAULT_WORKSHOP.businessId || 'biz_habib_fabrics';
@@ -920,16 +941,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       }
 
       // 1. Regular Tailor PIN Verification
-      // Check stored PIN map first (fast, updated & offline-reliable)
-      let candidatePin = getStoredTailorPin(cleanDigits) || 
-                         getStoredTailorPin(coreDigits) || 
-                         getStoredTailorPin(mobileNumber) || 
-                         (matchedAccount?.email ? getStoredTailorPin(matchedAccount.email) : null) || 
-                         (matchedAccount?.profile?.businessId ? getStoredTailorPin(matchedAccount.profile.businessId) : null) ||
-                         matchedAccount?.pin || 
-                         (matchedAccount?.profile as any)?.pin || '';
-
-      // Live Cloud PIN Registry Lookup (bypasses cache/cookie clears, gets latest updated PIN)
+      // Live Cloud PIN Registry Lookup FIRST (authoritative, invalidates any older cached PIN)
+      let authoritativeCloudPin = '';
       if (isSupabaseConfigured && supabase) {
         try {
           const cloudPin = await fetchTailorPinFromCloud(
@@ -938,30 +951,42 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             matchedAccount?.profile?.businessId
           );
           if (cloudPin) {
-            candidatePin = cloudPin;
+            authoritativeCloudPin = String(cloudPin).trim();
           }
         } catch {}
+
+        if (!authoritativeCloudPin) {
+          try {
+            const { data: sData } = await supabase.from('platform_settings').select('value').eq('key', 'tailor_pins').maybeSingle();
+            if (sData?.value) {
+              const pMap = typeof sData.value === 'string' ? JSON.parse(sData.value) : sData.value;
+              const remotePin = pMap[cleanDigits] || pMap[coreDigits] || pMap[mobileNumber] || (matchedAccount?.email && pMap[matchedAccount.email.toLowerCase()]) || (matchedAccount?.profile?.businessId && pMap[matchedAccount.profile.businessId]);
+              if (remotePin) authoritativeCloudPin = String(remotePin).trim();
+            }
+          } catch {}
+        }
       }
 
-      // Check Supabase platform_settings for tailor_pins
-      if (isSupabaseConfigured && supabase && !candidatePin) {
-        try {
-          const { data: sData } = await supabase.from('platform_settings').select('value').eq('key', 'tailor_pins').maybeSingle();
-          if (sData?.value) {
-            const pMap = typeof sData.value === 'string' ? JSON.parse(sData.value) : sData.value;
-            const remotePin = pMap[cleanDigits] || pMap[coreDigits] || pMap[mobileNumber] || (matchedAccount?.email && pMap[matchedAccount.email.toLowerCase()]) || (matchedAccount?.profile?.businessId && pMap[matchedAccount.profile.businessId]);
-            if (remotePin) candidatePin = remotePin;
-          }
-        } catch {}
-      }
+      const candidatePin = authoritativeCloudPin ||
+                         getStoredTailorPin(cleanDigits) || 
+                         getStoredTailorPin(coreDigits) || 
+                         getStoredTailorPin(mobileNumber) || 
+                         (matchedAccount?.email ? getStoredTailorPin(matchedAccount.email) : null) || 
+                         (matchedAccount?.profile?.businessId ? getStoredTailorPin(matchedAccount.profile.businessId) : null) ||
+                         matchedAccount?.pin || 
+                         (matchedAccount?.profile as any)?.pin || '';
 
       const storedPwd = matchedAccount?.password;
       
-      const isMatch = 
-        (candidatePin && candidatePin === fullPin) ||
-        (matchedAccount?.pin && matchedAccount.pin === fullPin) ||
-        ((matchedAccount?.profile as any)?.pin && (matchedAccount.profile as any).pin === fullPin) ||
-        (storedPwd && (storedPwd === fullPin || storedPwd === `dz${fullPin}00` || storedPwd === `hf${fullPin}00`));
+      // When cloud/local PIN is known, enforce strict equality with candidatePin so old PINs never work
+      const isMatch = authoritativeCloudPin
+        ? authoritativeCloudPin === fullPin
+        : (
+            (candidatePin && candidatePin === fullPin) ||
+            (!candidatePin && matchedAccount?.pin && matchedAccount.pin === fullPin) ||
+            (!candidatePin && (matchedAccount?.profile as any)?.pin && (matchedAccount.profile as any).pin === fullPin) ||
+            (!candidatePin && storedPwd && (storedPwd === fullPin || storedPwd === `dz${fullPin}00` || storedPwd === `hf${fullPin}00`))
+          );
 
       if (isMatch) {
         const targetEmail = matchedAccount?.email || `${cleanDigits}@habibfabrics.pk`;
@@ -1033,8 +1058,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         return;
       }
 
-      // 2. Check Direct Supabase Cloud Auth for registered tailors
-      if (isSupabaseConfigured && supabase) {
+      // 2. Check Direct Supabase Cloud Auth ONLY when no authoritative Cloud/Local PIN rejected this attempt
+      if (isSupabaseConfigured && supabase && !authoritativeCloudPin && !candidatePin) {
         const targetEmail = matchedAccount?.email || `${cleanDigits}@darzzy.app`;
         const passwordsToTry = [fullPin, `dz${fullPin}00`];
         let authenticatedUser: any = null;
@@ -1531,13 +1556,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed font-medium">
-              Owner default PIN is <strong className="font-mono text-[#0B1F3A]">123456</strong> (you can change it anytime in Settings). Staff members can ask the shop owner (Shahid Khan) to reset their PIN.
+              To reset your PIN or password, please contact CEO Shahid Khan using the contact details or WhatsApp below.
             </p>
 
-            <div className="p-3.5 rounded-2xl bg-[#EEF3F9] border border-[#0B1F3A]/20 text-center space-y-1">
-              <span className="text-[11px] font-bold text-slate-500 uppercase">Shahid Khan (CEO)</span>
-              <div className="text-base font-bold font-mono text-[#0B1F3A]">+92 341 0004 294</div>
-              <div className="text-sm font-bold font-mono text-[#A6770C]">+92 302 2000 685</div>
+            <div className="p-4 rounded-2xl bg-[#EEF3F9] border border-[#0B1F3A]/15 text-center space-y-1.5">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Shahid Khan (CEO)</span>
+              <a
+                href="tel:+923410004294"
+                className="block text-lg font-sans font-bold text-[#0B1F3A] tracking-normal tabular-nums no-underline hover:opacity-80"
+                style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", textDecoration: 'none' }}
+              >
+                +92 341 0004 294
+              </a>
+              <a
+                href="tel:+923022000685"
+                className="block text-base font-sans font-bold text-[#A6770C] tracking-normal tabular-nums no-underline hover:opacity-80"
+                style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", textDecoration: 'none' }}
+              >
+                +92 302 2000 685
+              </a>
             </div>
 
             <a

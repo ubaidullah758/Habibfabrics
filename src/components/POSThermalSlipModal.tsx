@@ -71,8 +71,12 @@ export const POSThermalSlipModal: React.FC<POSThermalSlipModalProps> = ({
   return (
     <div className="fixed inset-0 z-[110] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200 font-sans">
       
-      {/* Dynamic Print Styles for Thermal and A4 */}
+      {/* Dynamic Print Styles for Thermal and A5 */}
       <style>{`
+        @page {
+          size: ${activeFormat === 'thermal' ? '80mm 210mm' : 'A5 portrait'};
+          margin: ${activeFormat === 'thermal' ? '2mm' : '4mm'};
+        }
         @media print {
           body * {
             visibility: hidden !important;

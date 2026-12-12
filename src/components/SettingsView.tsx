@@ -3,7 +3,7 @@ import { Settings, Save, CheckCircle2, Shield, Bell, Scissors, Building2, User, 
 import { WorkshopProfile, Customer, TailoringOrder, PaymentRecord, StaffMember, StaffAssignment, StaffPayment, StaffWorkType, Branch, InventoryItem, InventoryLog, POSSaleRecord, ExpenseRecord } from '../types';
 import { supabase } from '../lib/supabase';
 import { uploadBusinessImage } from '../lib/darzzyStorage';
-import { getCurrentBusinessId, submitSubscriptionUpgradeRequest, syncTailorPinToCloud } from '../lib/darzzyDb';
+import { getCurrentBusinessId, submitSubscriptionUpgradeRequest, syncTailorPinToCloud, fetchTailorPinFromCloud } from '../lib/darzzyDb';
 import { useLanguage, Language } from '../context/LanguageContext';
 import { getStoredTailorPin, setStoredTailorPin, loadStoredAccounts, saveUserAccount, verifyOwnerPassword, getCurrentUserEmail } from '../data/workshopProfile';
 
@@ -239,18 +239,29 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
      const email = (workshop.email || getCurrentUserEmail() || '').toLowerCase().trim();
      const phone = workshop.mobile || '';
 
-     // Check current PIN
-     let currentStoredPin = getStoredTailorPin(email) 
+     // Check current PIN (authoritative Cloud PIN first so an old PIN cannot reuse Settings after a change)
+     let cloudCurrentPin: string | null = null;
+     if (supabase) {
+       try {
+         cloudCurrentPin = await fetchTailorPinFromCloud(phone, email, workshop.businessId);
+       } catch {}
+     }
+
+     let currentStoredPin = cloudCurrentPin
+       || getStoredTailorPin(email) 
        || getStoredTailorPin(phone) 
+       || getStoredTailorPin(workshop.businessId)
        || getStoredTailorPin(workshop.shopName) 
        || workshop.pin;
 
      let isOldValid = false;
-     if (currentStoredPin && String(currentStoredPin).trim() === cleanOld) {
+     if (cloudCurrentPin) {
+       isOldValid = String(cloudCurrentPin).trim() === cleanOld;
+     } else if (currentStoredPin && String(currentStoredPin).trim() === cleanOld) {
        isOldValid = true;
      }
 
-     if (!isOldValid) {
+     if (!cloudCurrentPin && !isOldValid) {
        const accounts = loadStoredAccounts();
        const matchedAcc = accounts.find(a => 
          (a.email && a.email.toLowerCase().trim() === email) || 
@@ -258,21 +269,20 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
          (a.profile?.shopName && a.profile.shopName === workshop.shopName)
        );
        if (matchedAcc) {
-         if (matchedAcc.pin === cleanOld || matchedAcc.password === cleanOld || matchedAcc.password === `dz${cleanOld}00`) {
+         if (matchedAcc.pin === cleanOld || matchedAcc.password === cleanOld || matchedAcc.password === `dz${cleanOld}00` || matchedAcc.password === `hf${cleanOld}00`) {
            isOldValid = true;
          }
        }
      }
 
-     if (!isOldValid) {
+     if (!cloudCurrentPin && !isOldValid) {
        const passCheck = await verifyOwnerPassword(email, cleanOld);
        if (passCheck) {
          isOldValid = true;
        }
      }
 
-     // Default demo PIN fallback if no PIN was previously configured
-     if (!isOldValid && (cleanOld === '786786' || cleanOld === '123456' || cleanOld === '000000')) {
+     if (!cloudCurrentPin && !currentStoredPin && !isOldValid && cleanOld === '123456') {
        isOldValid = true;
      }
 
@@ -288,7 +298,10 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
        workshop.shopName,
        workshop.ownerName,
        workshop.businessId,
-       email
+       email,
+       ...(workshop.businessId === 'biz_habib_fabrics'
+         ? ['03410004294', '3410004294', '03022000685', '3022000685', 'contact@habibfabrics.pk', '03004875990@darzzy.app']
+         : [])
      ];
      setStoredTailorPin(identifiers, cleanNew);
 

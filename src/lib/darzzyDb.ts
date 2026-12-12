@@ -719,7 +719,7 @@ export async function syncTailorPinToCloud(
     console.warn('syncTailorPinToCloud notice:', err);
   }
 
-  // Also update platform_settings tailor_pins table if accessible
+  // Also update platform_settings tailor_pins and tailor_accounts if accessible
   try {
     const { data: sData } = await client.from('platform_settings').select('value').eq('key', 'tailor_pins').maybeSingle();
     let pMap: Record<string, string> = {};
@@ -731,12 +731,40 @@ export async function syncTailorPinToCloud(
     if (core) pMap[`0${core}`] = pin;
     if (extraMeta?.businessId) pMap[extraMeta.businessId] = pin;
     if (extraMeta?.email) pMap[extraMeta.email.toLowerCase()] = pin;
+    if (extraMeta?.businessId === 'biz_habib_fabrics') {
+      ['03410004294', '3410004294', '03022000685', '3022000685', 'contact@habibfabrics.pk', '03004875990@darzzy.app', 'biz_habib_fabrics'].forEach((k) => {
+        pMap[k] = pin;
+      });
+    }
 
     await client.from('platform_settings').upsert({
       key: 'tailor_pins',
-      value: pMap,
+      value: JSON.stringify(pMap),
       updated_at: new Date().toISOString(),
     }, { onConflict: 'key' });
+
+    const { data: accData } = await client.from('platform_settings').select('value').eq('key', 'tailor_accounts').maybeSingle();
+    if (accData?.value) {
+      const accMap = typeof accData.value === 'string' ? JSON.parse(accData.value) : accData.value;
+      if (accMap && typeof accMap === 'object') {
+        let touched = false;
+        const targetKeys = [cleanPhone, core, core ? `0${core}` : '', extraMeta?.email?.toLowerCase() || '', extraMeta?.businessId || ''].filter(Boolean);
+        for (const k of Object.keys(accMap)) {
+          const rec = accMap[k];
+          if (targetKeys.includes(k) || (rec?.businessId && rec.businessId === extraMeta?.businessId)) {
+            accMap[k] = { ...rec, pin };
+            touched = true;
+          }
+        }
+        if (touched) {
+          await client.from('platform_settings').upsert({
+            key: 'tailor_accounts',
+            value: JSON.stringify(accMap),
+            updated_at: new Date().toISOString(),
+          }, { onConflict: 'key' });
+        }
+      }
+    }
   } catch {}
 
   // Update Supabase Auth user password & profiles/businesses tables if signed in
