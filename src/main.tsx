@@ -6,8 +6,18 @@ import { LanguageProvider } from './context/LanguageContext';
 import { registerServiceWorker } from './utils/pwaManager';
 import './index.css';
 
-// Register Service Worker for PWA & Offline mode
-registerServiceWorker();
+// Bridge window.print() to Android's native PrintManager inside Capacitor APK
+if (typeof window !== 'undefined' && typeof (window as any).AndroidPrint?.print === 'function') {
+  window.print = () => {
+    (window as any).AndroidPrint.print();
+  };
+}
+
+// Register Service Worker for web PWA & offline mode (skip inside native Capacitor APK)
+const isCapacitorNative = typeof window !== 'undefined' && Boolean((window as any).Capacitor?.isNativePlatform?.());
+if (!isCapacitorNative) {
+  registerServiceWorker();
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
