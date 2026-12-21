@@ -643,7 +643,11 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
   const shopTagline = workshop.tagline?.trim() || 'AAPKI SILAI AB DIGITAL • COMPLETE TAILORING SOLUTION';
   const shopPhone1 = workshop.mobile || workshop.phone || '03154545001';
   const shopPhone2 = workshop.whatsapp || '03154545001';
-  const shopAddress = workshop.address?.trim() || (isUrdu ? 'پیرس مال برما پل، اسلام آباد' : 'Paris mall near Burma pull Islamabad');
+  const shopAddress =
+    workshop.address?.trim() ||
+    (isUrdu
+      ? 'اسٹریٹ نمبر 16، النور پلازہ، نصیرآباد، راولپنڈی'
+      : 'St # 16, Al-Noor Plaza, Naseerabad, Rawalpindi');
 
   const formatDisplayPhone = (raw?: string): string => {
     const cleaned = String(raw || '').trim();

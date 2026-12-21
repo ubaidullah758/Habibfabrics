@@ -13,11 +13,13 @@ import {
   ArrowLeft,
   Trash2,
   Aperture,
+  Check,
 } from 'lucide-react';
 import { Customer, CustomerMeasurementRecord, MeasurementUnit, WorkshopProfile } from '../types';
-import { GARMENT_TEMPLATES } from '../data/garmentTemplates';
+import { GARMENT_TEMPLATES, GarmentTemplate, MeasurementFieldDef, StyleCheckboxDef } from '../data/garmentTemplates';
 import { compressImageToWebP } from '../utils/compressImage';
 import { supabase } from '../lib/supabase';
+import { useLanguage } from '../context/LanguageContext';
 
 interface ExtractedEntry {
   pageIndex: number;
@@ -62,6 +64,7 @@ export const SmartRegisterImport: React.FC<Props> = ({
   onCreateCustomer,
   onSaveMeasurement,
 }) => {
+  const { isUrdu, isRoman, isRTL, tr } = useLanguage();
   const [images, setImages] = useState<{ name: string; dataUrl: string }[]>([]);
   const [entries, setEntries] = useState<ExtractedEntry[]>([]);
   const [busy, setBusy] = useState(false);
@@ -163,31 +166,38 @@ export const SmartRegisterImport: React.FC<Props> = ({
 
   const capturePhoto = async () => {
     const video = videoRef.current;
-    if (!video || !video.videoWidth || !video.videoHeight) return;
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      setError('Camera is still loading. Please wait a moment and try again.');
+      return;
+    }
     if (images.length >= 30) {
       setError('Maximum 30 pages can be scanned at once.');
       closeCamera();
       return;
     }
     try {
+      const maxDim = 1400;
+      const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+      const width = Math.max(1, Math.round(video.videoWidth * scale));
+      const height = Math.max(1, Math.round(video.videoHeight * scale));
+
       const canvas = document.createElement('canvas');
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
+      canvas.width = width;
+      canvas.height = height;
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      if (!ctx) throw new Error('Camera canvas is not supported.');
+      ctx.drawImage(video, 0, 0, width, height);
 
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.92)
-      );
-      if (!blob) return;
+      let dataUrl = canvas.toDataURL('image/webp', 0.84);
+      if (!dataUrl.startsWith('data:image/webp')) {
+        dataUrl = canvas.toDataURL('image/jpeg', 0.84);
+      }
 
-      const file = new File([blob], `scan-page-${images.length + 1}.jpg`, { type: 'image/jpeg' });
-      const dataUrl = await compressImageToWebP(file, 1600);
-      setImages((prev) => [...prev, { name: file.name, dataUrl }].slice(0, 30));
+      const name = `scan-page-${images.length + 1}.jpg`;
+      setImages((prev) => [...prev, { name, dataUrl }].slice(0, 30));
       setError('');
-    } catch {
-      setError('Could not capture photo from camera.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not capture photo from camera.');
     }
   };
 
@@ -197,8 +207,11 @@ export const SmartRegisterImport: React.FC<Props> = ({
     try {
       const next: { name: string; dataUrl: string }[] = [];
       for (const file of Array.from(files).slice(0, 30)) {
-        if (!file.type.startsWith('image/')) throw new Error(`${file.name} is not an image.`);
-        next.push({ name: file.name, dataUrl: await compressImageToWebP(file, 1600) });
+        const looksLikeImage =
+          (file.type && file.type.startsWith('image/')) ||
+          /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(file.name);
+        if (!looksLikeImage) throw new Error(`${file.name} is not an image.`);
+        next.push({ name: file.name || `photo-${next.length + 1}.jpg`, dataUrl: await compressImageToWebP(file, 1400) });
       }
       setImages((prev) => [...prev, ...next].slice(0, 30));
     } catch (e) {
@@ -216,8 +229,22 @@ export const SmartRegisterImport: React.FC<Props> = ({
       const { data, error: fnError } = await supabase.functions.invoke('smart-register-import', {
         body: { images: images.map((x) => x.dataUrl), templates: templateCatalog },
       });
-      if (fnError)
-        throw new Error(fnError.message || 'Smart Register AI could not process the pages.');
+      if (fnError) {
+        let detailedMsg = fnError.message || 'Smart Register AI could not process the pages.';
+        try {
+          const ctx = (fnError as any).context;
+          if (ctx && typeof ctx.json === 'function') {
+            const body = await ctx.json();
+            if (body?.error) detailedMsg = body.error;
+          }
+        } catch {}
+        if (/failed to send a request|edge function|fetch/i.test(detailedMsg)) {
+          detailedMsg =
+            'AI Scan Edge Function is not deployed on this Supabase project yet. Deploy "smart-register-import" with GEMINI_API_KEY in Supabase, or click "Fill Manually" to enter details from the photo.';
+        }
+        throw new Error(detailedMsg);
+      }
+      if (data?.error) throw new Error(data.error);
       const result = Array.isArray(data?.entries) ? data.entries : [];
       if (!result.length)
         throw new Error('No customer or measurement entry could be detected. Try a clearer photo.');
@@ -242,6 +269,25 @@ export const SmartRegisterImport: React.FC<Props> = ({
     } finally {
       setBusy(false);
     }
+  };
+
+  const startManualReview = () => {
+    if (!images.length) return;
+    setError('');
+    setEntries(
+      images.map((_, i) => ({
+        pageIndex: i,
+        customer: { name: '', mobile: '' },
+        garmentType: 'Shalwar Kameez',
+        unit: workshop.defaultUnit || 'Inches',
+        matchedValues: {},
+        unmatchedMeasurements: [],
+        notes: '',
+        confidence: 1,
+        reviewFlags: [],
+      }))
+    );
+    setStep('review');
   };
 
   const updateEntry = (index: number, patch: Partial<ExtractedEntry>) =>
@@ -569,9 +615,20 @@ export const SmartRegisterImport: React.FC<Props> = ({
               )}
 
               {error && (
-                <div className="p-3.5 rounded-2xl bg-red-50 text-red-700 text-xs font-medium border border-red-100 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{error}</span>
+                <div className="p-3.5 rounded-2xl bg-red-50 text-red-700 text-xs font-medium border border-red-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span className="break-words">{error}</span>
+                  </div>
+                  {images.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={startManualReview}
+                      className="px-3.5 py-1.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-bold shrink-0 cursor-pointer hover:bg-[#102B4F]"
+                    >
+                      Fill Manually
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -627,12 +684,9 @@ export const SmartRegisterImport: React.FC<Props> = ({
                     </span>
                   </div>
 
-                  <div className="p-4 grid lg:grid-cols-[1fr_1.6fr] gap-5">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#0B1F3A] uppercase tracking-wider">
-                        <UserRound className="w-3.5 h-3.5 text-[#C89214]" />
-                        <span>Customer</span>
-                      </div>
+                  <div className="p-4 space-y-4">
+                    {/* Compact Customer & Garment Row */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                       <input
                         value={entry.customer.name || ''}
                         onChange={(e) =>
@@ -640,8 +694,8 @@ export const SmartRegisterImport: React.FC<Props> = ({
                             customer: { ...entry.customer, name: e.target.value },
                           })
                         }
-                        placeholder="Customer name"
-                        className="w-full px-3 py-2 bg-[#F6F7FA] focus:bg-white border border-slate-200 rounded-xl text-sm font-medium text-[#0B1F3A] outline-hidden focus:border-[#0B1F3A]"
+                        placeholder={tr('Customer name *', 'کسٹمر کا نام *', 'Customer naam *')}
+                        className="w-full px-3 py-2 bg-[#F6F7FA] focus:bg-white border border-slate-200 rounded-xl text-sm font-semibold text-[#0B1F3A] outline-hidden focus:border-[#0B1F3A]"
                       />
                       <input
                         value={entry.customer.mobile || ''}
@@ -650,68 +704,238 @@ export const SmartRegisterImport: React.FC<Props> = ({
                             customer: { ...entry.customer, mobile: e.target.value },
                           })
                         }
-                        placeholder="Mobile number"
+                        placeholder={tr('Mobile number *', 'موبائل نمبر *', 'Mobile number *')}
                         dir="ltr"
-                        className="w-full px-3 py-2 bg-[#F6F7FA] focus:bg-white border border-slate-200 rounded-xl text-sm font-mono font-medium text-[#0B1F3A] outline-hidden focus:border-[#0B1F3A]"
+                        className="w-full px-3 py-2 bg-[#F6F7FA] focus:bg-white border border-slate-200 rounded-xl text-sm font-semibold text-[#0B1F3A] tabular-nums outline-hidden focus:border-[#0B1F3A]"
                       />
-                      <div className="grid grid-cols-2 gap-2">
-                        <select
-                          value={entry.garmentType}
-                          onChange={(e) => updateEntry(index, { garmentType: e.target.value })}
-                          className="w-full px-3 py-2 bg-[#F6F7FA] border border-slate-200 rounded-xl text-xs font-bold text-[#0B1F3A] outline-hidden"
-                        >
-                          {templateCatalog.map((g) => (
-                            <option key={g.name}>{g.name}</option>
-                          ))}
-                        </select>
+                      <select
+                        value={entry.garmentType}
+                        onChange={(e) => updateEntry(index, { garmentType: e.target.value })}
+                        className="w-full px-3 py-2 bg-[#F6F7FA] border border-slate-200 rounded-xl text-xs font-bold text-[#0B1F3A] outline-hidden"
+                      >
+                        {GARMENT_TEMPLATES.map((g) => (
+                          <option key={g.id} value={g.name}>
+                            {isUrdu ? g.urduName : isRoman ? (g.romanName || g.name) : g.name}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="flex items-center gap-2">
                         <select
                           value={entry.unit}
                           onChange={(e) =>
                             updateEntry(index, { unit: e.target.value as MeasurementUnit })
                           }
-                          className="w-full px-3 py-2 bg-[#F6F7FA] border border-slate-200 rounded-xl text-xs font-bold text-[#0B1F3A] outline-hidden"
+                          className="flex-1 px-3 py-2 bg-[#F6F7FA] border border-slate-200 rounded-xl text-xs font-bold text-[#0B1F3A] outline-hidden"
                         >
-                          <option>Inches</option>
-                          <option>CM</option>
+                          <option value="Inches">{tr('Inches', 'انچ', 'Inches')}</option>
+                          <option value="CM">{tr('CM', 'سینٹی میٹر', 'CM')}</option>
                         </select>
+                        {images[entry.pageIndex]?.dataUrl && (
+                          <a
+                            href={images[entry.pageIndex].dataUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2.5 py-2 rounded-xl bg-[#EEF3F9] text-[#0B1F3A] text-[11px] font-bold whitespace-nowrap hover:bg-slate-200 transition-colors"
+                          >
+                            {tr('Photo', 'تصویر', 'Photo')}
+                          </a>
+                        )}
                       </div>
-                      {entry.reviewFlags.length > 0 && (
-                        <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/60 p-2.5 rounded-xl">
-                          {entry.reviewFlags.join(' · ')}
-                        </div>
-                      )}
                     </div>
 
-                    <div className="space-y-3">
-                      <div className="text-xs font-extrabold text-[#0B1F3A] uppercase tracking-wider">
-                        Detected Measurements
+                    {entry.reviewFlags.length > 0 && (
+                      <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/60 px-3 py-2 rounded-xl">
+                        {entry.reviewFlags.join(' · ')}
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {Object.entries(entry.matchedValues).map(([key, value]) => (
-                          <label key={key} className="text-[10px] font-semibold text-slate-500">
-                            {key}
+                    )}
+
+                    {/* Exact Same Garment Template Sections + Design Checkboxes */}
+                    {(() => {
+                      const tpl: GarmentTemplate =
+                        GARMENT_TEMPLATES.find((g) => g.name.toLowerCase() === entry.garmentType.toLowerCase()) ||
+                        GARMENT_TEMPLATES[0];
+                      const styleCheckboxes = tpl.styleCheckboxes || [];
+                      const innerCheckboxes = styleCheckboxes.filter((c) => c.columnGroup === 'inner');
+                      const outerCheckboxes = styleCheckboxes.filter((c) => c.columnGroup !== 'inner');
+                      const hasCheckboxGroups = innerCheckboxes.length > 0 && outerCheckboxes.length > 0;
+                      const hasTwoSections = tpl.sections.length >= 2;
+
+                      const setField = (key: string, val: string) => {
+                        setEntries((p) =>
+                          p.map((x, i) =>
+                            i === index
+                              ? { ...x, matchedValues: { ...x.matchedValues, [key]: val } }
+                              : x
+                          )
+                        );
+                      };
+
+                      const toggleCheckbox = (key: string) => {
+                        const curr = entry.matchedValues[key] === 'Y';
+                        setField(key, curr ? '' : 'Y');
+                      };
+
+                      const renderTemplateField = (field: MeasurementFieldDef) => {
+                        const label = isUrdu
+                          ? field.urduScript
+                          : isRoman
+                            ? field.roman || field.label
+                            : field.label;
+                        const val = entry.matchedValues[field.key] ?? '';
+
+                        if (field.selectOptions && field.selectOptions.length > 0) {
+                          const customVal = field.customInputKey
+                            ? entry.matchedValues[field.customInputKey] ?? ''
+                            : '';
+                          const showCustom =
+                            Boolean(field.customInputKey) &&
+                            (!field.customInputShowWhen || val === field.customInputShowWhen);
+                          return (
+                            <div key={field.key} className="space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-[#0B1F3A] shrink-0">{label}</span>
+                                <select
+                                  value={val}
+                                  onChange={(e) => setField(field.key, e.target.value)}
+                                  className="w-36 sm:w-40 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-[#0B1F3A] outline-hidden focus:border-[#0B1F3A]"
+                                >
+                                  <option value="">{tr('Select...', 'منتخب...', 'Select...')}</option>
+                                  {field.selectOptions.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {isUrdu ? opt.urdu : isRoman ? opt.roman || opt.label : opt.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              {showCustom && field.customInputKey && (
+                                <div className="flex justify-end">
+                                  <input
+                                    type="text"
+                                    value={customVal}
+                                    onChange={(e) => setField(field.customInputKey!, e.target.value)}
+                                    placeholder={
+                                      isUrdu
+                                        ? field.customInputPlaceholderUrdu || 'سائز...'
+                                        : field.customInputPlaceholder || 'Size / details...'
+                                    }
+                                    className="w-36 sm:w-40 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-[#0B1F3A] text-center outline-hidden"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <div key={field.key} className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-[#0B1F3A] shrink-0">{label}</span>
                             <input
-                              value={value}
-                              onChange={(e) =>
-                                setEntries((p) =>
-                                  p.map((x, i) =>
-                                    i === index
-                                      ? {
-                                          ...x,
-                                          matchedValues: {
-                                            ...x.matchedValues,
-                                            [key]: e.target.value,
-                                          },
-                                        }
-                                      : x
-                                  )
-                                )
-                              }
-                              className="w-full mt-1 px-2.5 py-1.5 bg-[#F6F7FA] focus:bg-white border border-slate-200 rounded-lg text-xs font-bold text-[#0B1F3A] outline-hidden focus:border-[#0B1F3A]"
+                              type="text"
+                              dir="ltr"
+                              value={val}
+                              onChange={(e) => setField(field.key, e.target.value)}
+                              placeholder={field.placeholder || '—'}
+                              className="w-28 sm:w-36 px-2.5 py-1.5 bg-white border border-slate-200 focus:border-[#0B1F3A] rounded-lg text-xs font-bold text-[#0B1F3A] text-center tabular-nums outline-hidden"
                             />
-                          </label>
-                        ))}
-                      </div>
+                          </div>
+                        );
+                      };
+
+                      const renderCheckbox = (chk: StyleCheckboxDef) => {
+                        const checked = entry.matchedValues[chk.key] === 'Y';
+                        const chkLabel = isUrdu ? chk.urdu : isRoman ? chk.roman || chk.label : chk.label;
+                        return (
+                          <button
+                            key={chk.key}
+                            type="button"
+                            onClick={() => toggleCheckbox(chk.key)}
+                            className={`w-full px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-between gap-1.5 cursor-pointer transition text-start border ${
+                              checked
+                                ? 'bg-white text-[#0B1F3A] border-[#C89214]'
+                                : 'bg-white text-[#0B1F3A] border-slate-200 hover:bg-slate-100/70'
+                            }`}
+                          >
+                            <span className="truncate">{chkLabel}</span>
+                            <span
+                              className={`w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 border ${
+                                checked
+                                  ? 'bg-[#E4B334] border-[#C89214] text-[#071529]'
+                                  : 'bg-white border-slate-400 text-transparent'
+                              }`}
+                            >
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            </span>
+                          </button>
+                        );
+                      };
+
+                      return (
+                        <div dir={isRTL ? 'rtl' : 'ltr'} className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+                          {tpl.sections.map((section) => {
+                            const cleanEng = (section.titleRoman || section.title).replace(/\s*\([^)]*\)/g, '').trim();
+                            const secTitle = isUrdu
+                              ? section.id === 'kameez'
+                                ? 'قمیض'
+                                : section.id === 'shalwar'
+                                  ? 'شلوار'
+                                  : section.title
+                              : section.id === 'kameez'
+                                ? 'Kameez'
+                                : section.id === 'shalwar'
+                                  ? 'Shalwar'
+                                  : cleanEng;
+                            return (
+                              <div
+                                key={section.id}
+                                className={`${
+                                  styleCheckboxes.length > 0
+                                    ? hasTwoSections
+                                      ? 'lg:col-span-4'
+                                      : 'lg:col-span-6'
+                                    : hasTwoSections
+                                      ? 'lg:col-span-6'
+                                      : 'lg:col-span-12'
+                                } bg-[#FAFBFD] border border-slate-200/70 rounded-2xl p-3.5 space-y-2.5`}
+                              >
+                                <div className={`pb-1.5 border-b border-slate-200/70 text-[#0B1F3A] ${isUrdu ? 'font-urdu text-sm font-bold' : 'text-xs font-extrabold uppercase tracking-wider'}`}>
+                                  {secTitle}
+                                </div>
+                                <div className="space-y-2">
+                                  {section.fields.map((f) => renderTemplateField(f))}
+                                </div>
+                              </div>
+                            );
+                          })}
+
+                          {styleCheckboxes.length > 0 && (
+                            <div
+                              className={`${
+                                hasTwoSections ? 'lg:col-span-4' : 'lg:col-span-6'
+                              } bg-[#FAFBFD] border border-slate-200/70 rounded-2xl p-3.5 space-y-2.5`}
+                            >
+                              <div className={`pb-1.5 border-b border-slate-200/70 text-[#0B1F3A] ${isUrdu ? 'font-urdu text-sm font-bold' : 'text-xs font-extrabold uppercase tracking-wider'}`}>
+                                {tr('Design', 'ڈیزائن', 'Design')}
+                              </div>
+                              {hasCheckboxGroups ? (
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  <div className="space-y-1.5">{innerCheckboxes.map(renderCheckbox)}</div>
+                                  <div className="space-y-1.5">{outerCheckboxes.map(renderCheckbox)}</div>
+                                </div>
+                              ) : (
+                                <div className="grid grid-cols-2 gap-1.5">
+                                  {styleCheckboxes.map(renderCheckbox)}
+                                </div>
+                              )}
+                              {tpl.styleFields && tpl.styleFields.length > 0 && (
+                                <div className="pt-2 border-t border-slate-200/70 space-y-2">
+                                  {tpl.styleFields.map((f) => renderTemplateField(f))}
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                       {entry.unmatchedMeasurements.length > 0 && (
                         <div className="p-3 rounded-xl bg-[#FAFBFD] border border-slate-200/70 space-y-1.5">
@@ -767,7 +991,6 @@ export const SmartRegisterImport: React.FC<Props> = ({
                         placeholder="Notes / special instructions"
                         className="w-full min-h-[64px] px-3 py-2 bg-[#F6F7FA] focus:bg-white border border-slate-200 rounded-xl text-xs outline-hidden focus:border-[#0B1F3A] resize-none"
                       />
-                    </div>
                   </div>
                 </div>
               ))}

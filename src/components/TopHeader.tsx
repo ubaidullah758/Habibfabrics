@@ -6,7 +6,6 @@ import {
   LogOut, 
   Key, 
   CheckCircle2, 
-  CreditCard,
   X,
   Globe,
   Languages,
@@ -15,9 +14,7 @@ import {
   Maximize2,
   Minimize2,
   Crown,
-  Settings,
-  BarChart2,
-  BriefcaseBusiness
+  Settings
 } from 'lucide-react';
 import { Customer, WorkshopProfile, TailoringOrder, PaymentRecord, ActiveTab } from '../types';
 import { matchCustomer } from '../utils/pakistanPhone';
@@ -549,43 +546,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         </div>
 
         <div className="py-1 space-y-0.5">
-          {!isRestrictedPosOnly && onNavigateTab && (
-            <div className="lg:hidden pb-1 mb-1 border-b border-slate-100 space-y-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileOpen(false);
-                  onNavigateTab('payments');
-                }}
-                className="w-full px-3 py-2 text-start text-xs hover:bg-slate-50 rounded-lg flex items-center gap-2 font-semibold text-[#0B1F3A] cursor-pointer"
-              >
-                <CreditCard className="w-3.5 h-3.5 text-[#C89214]" />
-                <span>{t('nav.payments', 'Payments')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileOpen(false);
-                  onNavigateTab('reports');
-                }}
-                className="w-full px-3 py-2 text-start text-xs hover:bg-slate-50 rounded-lg flex items-center gap-2 font-semibold text-[#0B1F3A] cursor-pointer"
-              >
-                <BarChart2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>{t('nav.reports', 'Reports')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileOpen(false);
-                  onNavigateTab('workers');
-                }}
-                className="w-full px-3 py-2 text-start text-xs hover:bg-slate-50 rounded-lg flex items-center gap-2 font-semibold text-[#0B1F3A] cursor-pointer"
-              >
-                <BriefcaseBusiness className="w-3.5 h-3.5 text-blue-600" />
-                <span>{tr('Workers Accounts', 'ورکرز اکاؤنٹس', 'Workers Accounts')}</span>
-              </button>
-            </div>
-          )}
           {!isRestrictedPosOnly && onOpenSettings && (
             <button
               onClick={() => {

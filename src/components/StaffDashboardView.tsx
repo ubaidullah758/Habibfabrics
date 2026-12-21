@@ -361,17 +361,8 @@ export const StaffDashboardView: React.FC<Props> = ({
           </div>
         )}
 
-        {/* Clean 6 KPI Cards (Separate Pending & Done Orders — No Slash, No Rs.) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <div className="bg-white border border-slate-200/75 rounded-2xl p-4 shadow-[0_2px_8px_rgba(11,31,58,0.03)]">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              {tr('Suits Done', 'مکمل سوٹ', 'Suits Done')}
-            </p>
-            <p dir="ltr" className="text-2xl font-extrabold text-[#0B1F3A] mt-1 tabular-nums text-start">
-              {periodStats.suitsCompleted}
-            </p>
-          </div>
-
+        {/* Clean 5 KPI Cards (Separate Pending & Completed — No Slash, No Rs.) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <div className="bg-amber-50/60 border border-amber-200/60 rounded-2xl p-4">
             <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800/80">
               {tr('Pending Orders', 'جاری آرڈر', 'Pending Orders')}

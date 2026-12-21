@@ -161,10 +161,10 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     <div
       dir={isRTL ? 'rtl' : 'ltr'}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-[#0B1F3A]/50 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0B1F3A]/50 backdrop-blur-xs animate-in fade-in duration-150"
     >
       <div
-        className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden my-6"
+        className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden max-h-[92dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Clean Header */}

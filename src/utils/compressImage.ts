@@ -1,8 +1,14 @@
 const MAX_IMAGE_BYTES = 500 * 1024;
 
+function isImageFile(file: File): boolean {
+  if (file.type && file.type.startsWith('image/')) return true;
+  if (!file.type && /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(file.name)) return true;
+  return false;
+}
+
 function loadImage(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
-    if (!file.type.startsWith('image/')) {
+    if (!isImageFile(file)) {
       reject(new Error('Please select an image file.'));
       return;
     }
@@ -18,7 +24,7 @@ function loadImage(file: File): Promise<HTMLImageElement> {
   });
 }
 
-/** Converts an image to WebP and keeps reducing quality/dimensions until <= 500 KB. */
+/** Converts an image to WebP (falling back to JPEG on browsers without WebP encoding) <= 500 KB. */
 export async function compressImageToWebPBlob(file: File, maxDimension = 1400): Promise<Blob> {
   const img = await loadImage(file);
   const canvas = document.createElement('canvas');
@@ -27,30 +33,38 @@ export async function compressImageToWebPBlob(file: File, maxDimension = 1400): 
   let height = Math.max(1, Math.round(img.height * initialScale));
   const qualities = [0.84, 0.78, 0.72, 0.66, 0.60, 0.54, 0.48];
 
-  const render = (quality: number): Promise<Blob> => new Promise((resolve, reject) => {
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      reject(new Error('Image processing is not supported in this browser.'));
-      return;
-    }
-    ctx.clearRect(0, 0, width, height);
-    ctx.drawImage(img, 0, 0, width, height);
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        reject(new Error('This browser could not create a WebP image.'));
-      } else if (blob.type !== 'image/webp') {
-        reject(new Error('WebP image conversion is not supported in this browser.'));
-      } else {
-        resolve(blob);
+  const renderAs = (mime: 'image/webp' | 'image/jpeg', quality: number): Promise<Blob> =>
+    new Promise((resolve, reject) => {
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Image processing is not supported in this browser.'));
+        return;
       }
-    }, 'image/webp', quality);
-  });
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            reject(new Error('Could not process captured image.'));
+          } else {
+            resolve(blob);
+          }
+        },
+        mime,
+        quality
+      );
+    });
 
+  let useMime: 'image/webp' | 'image/jpeg' = 'image/webp';
   for (let dimensionPass = 0; dimensionPass < 8; dimensionPass += 1) {
     for (const quality of qualities) {
-      const blob = await render(quality);
+      let blob = await renderAs(useMime, quality);
+      if (useMime === 'image/webp' && blob.type !== 'image/webp') {
+        useMime = 'image/jpeg';
+        blob = await renderAs('image/jpeg', quality);
+      }
       if (blob.size <= MAX_IMAGE_BYTES) return blob;
     }
     width = Math.max(240, Math.round(width * 0.82));

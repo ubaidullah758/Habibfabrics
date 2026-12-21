@@ -1858,11 +1858,10 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
       <button type="button" onClick={()=>setSelectedStaff(null)} className="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 flex items-center justify-center cursor-pointer"><X className="w-4.5 h-4.5"/></button>
     </div>
    </div>
-   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
      {[
-       [tr('Suits', 'مکمل سوٹ', 'Suits'), st.suitsCompleted, 'text-[#0B1F3A]', 'bg-[#F6F7FA]'],
        [tr('Pending', 'جاری آرڈر', 'Pending'), st.pending, 'text-amber-700', 'bg-amber-50/70'],
-       [tr('Done', 'مکمل آرڈر', 'Done'), st.completed, 'text-emerald-700', 'bg-emerald-50/70'],
+       [tr('Completed', 'مکمل آرڈر', 'Completed'), st.completed, 'text-emerald-700', 'bg-emerald-50/70'],
        [tr('Earned', 'بنی رقم', 'Earned'), st.estimated.toLocaleString(), 'text-[#0B1F3A]', 'bg-[#F6F7FA]'],
        [tr('Paid', 'وصول', 'Paid'), st.paid.toLocaleString(), 'text-emerald-700', 'bg-emerald-50/70'],
        [tr('Balance', 'باقی', 'Balance'), st.balance.toLocaleString(), 'text-rose-600', 'bg-rose-50/70'],

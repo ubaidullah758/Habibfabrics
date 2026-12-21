@@ -131,11 +131,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     <div
       dir={isRTL ? 'rtl' : 'ltr'}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B1F3A]/55 backdrop-blur-xs overflow-y-auto"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0B1F3A]/55 backdrop-blur-xs"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden my-auto animate-in fade-in zoom-in-95 duration-150"
+        className="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden max-h-[92dvh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150"
       >
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2.5">

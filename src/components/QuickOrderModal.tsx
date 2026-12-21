@@ -319,14 +319,14 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
     <div
       dir={isRTL ? 'rtl' : 'ltr'}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0B1F3A]/55 backdrop-blur-xs"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0B1F3A]/55 backdrop-blur-xs"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200/80 max-h-[92vh] flex flex-col overflow-hidden"
+        className="bg-white w-full max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200/80 max-h-[92dvh] flex flex-col overflow-hidden"
       >
         {/* Clean White Header */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-100 shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-[#0B1F3A] text-[#E4B334] flex items-center justify-center shrink-0">
               <Scissors className="w-4 h-4" />
@@ -345,8 +345,8 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-3.5 sm:py-4 space-y-3.5 sm:space-y-4">
             {/* Customer Row */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-2xl bg-[#F6F7FA] border border-slate-200/70">
               <div className="flex items-center gap-3 min-w-0">
@@ -509,7 +509,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                     <select
                       value={item.garment}
                       onChange={(e) => handleItemGarmentChange(item.id, e.target.value)}
-                      className="col-span-6 sm:col-span-4 px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-[#0B1F3A] focus:outline-none"
+                      className="col-span-12 sm:col-span-4 px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-[#0B1F3A] focus:outline-none"
                     >
                       {POPULAR_GARMENTS.map((g) => (
                         <option key={g.id} value={g.id}>
@@ -524,7 +524,7 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                       value={item.qty}
                       onChange={(e) => handleItemQtyChange(item.id, parseInt(e.target.value, 10) || 1)}
                       title={tr('Qty', 'تعداد', 'Qty')}
-                      className="col-span-2 sm:col-span-2 px-2 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-center text-[#0B1F3A] tabular-nums focus:outline-none"
+                      className="col-span-4 sm:col-span-2 px-2 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-center text-[#0B1F3A] tabular-nums focus:outline-none"
                     />
 
                     <input
@@ -533,18 +533,10 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                       value={item.unitPrice}
                       onChange={(e) => handleItemPriceChange(item.id, parseFloat(e.target.value) || 0)}
                       title={tr('Rate', 'ریٹ', 'Rate')}
-                      className="col-span-3 sm:col-span-2 px-2 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-center text-[#0B1F3A] tabular-nums focus:outline-none"
+                      className="col-span-7 sm:col-span-2 px-2 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-center text-[#0B1F3A] tabular-nums focus:outline-none"
                     />
 
-                    <input
-                      type="text"
-                      value={item.fabricDetails}
-                      onChange={(e) => handleItemFabricChange(item.id, e.target.value)}
-                      placeholder={tr('Fabric / Color', 'کپڑا / رنگ', 'Fabric / Color')}
-                      className="col-span-11 sm:col-span-3 px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs text-[#0B1F3A] placeholder:text-slate-400 focus:outline-none"
-                    />
-
-                    <div className="col-span-1 flex justify-end">
+                    <div className="col-span-1 sm:order-last flex justify-end">
                       {items.length > 1 && (
                         <button
                           type="button"
@@ -556,6 +548,14 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                         </button>
                       )}
                     </div>
+
+                    <input
+                      type="text"
+                      value={item.fabricDetails}
+                      onChange={(e) => handleItemFabricChange(item.id, e.target.value)}
+                      placeholder={tr('Fabric / Color', 'کپڑا / رنگ', 'Fabric / Color')}
+                      className="col-span-12 sm:col-span-3 px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs text-[#0B1F3A] placeholder:text-slate-400 focus:outline-none"
+                    />
                   </div>
                 ))}
               </div>
@@ -729,14 +729,14 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
             </div>
           </div>
 
-          {/* Clean White Footer (No Slash, No Rs.) */}
-          <div className="px-5 sm:px-6 py-3.5 bg-white border-t border-slate-100 flex items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-4 min-w-0">
+          {/* Clean White Footer (Mobile-Safe, Never Overlaps Bill Inputs) */}
+          <div className="px-4 sm:px-6 py-3 bg-white border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className="flex items-center justify-between sm:justify-start gap-4 min-w-0">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                   {tr('Total', 'کل', 'Total')}
                 </span>
-                <span dir="ltr" className="text-lg font-extrabold text-[#0B1F3A] tabular-nums leading-none">
+                <span dir="ltr" className="text-base sm:text-lg font-extrabold text-[#0B1F3A] tabular-nums leading-none">
                   {numericTotal.toLocaleString()}
                 </span>
               </div>
@@ -745,25 +745,25 @@ export const QuickOrderModal: React.FC<QuickOrderModalProps> = ({
                   <span className="text-[10px] font-bold uppercase tracking-wider text-rose-500 block">
                     {tr('Balance', 'بقایا', 'Balance')}
                   </span>
-                  <span dir="ltr" className="text-lg font-extrabold text-rose-600 tabular-nums leading-none">
+                  <span dir="ltr" className="text-base sm:text-lg font-extrabold text-rose-600 tabular-nums leading-none">
                     {remainingBalance.toLocaleString()}
                   </span>
                 </div>
               )}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer"
+                className="px-4 py-2.5 sm:py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer text-center"
               >
                 {t('action.cancel', 'Cancel')}
               </button>
               <button
                 type="submit"
                 disabled={isSubmitting || !selectedCustomer}
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 sm:py-2 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer"
               >
                 {isSubmitting ? (
                   <>

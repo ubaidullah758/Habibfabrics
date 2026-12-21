@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { 
   Users, 
   LayoutDashboard, 
@@ -45,7 +45,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectTab,
   customerCount,
 }) => {
-  const { t, tr } = useLanguage();
+  const { t, tr, isRTL } = useLanguage();
+  const mobileTabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   // Exact menu items for Dedicated Single-Shop Mode (Habib Fabrics & Tailoring Shop)
   const navItems = [
@@ -59,14 +60,24 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'workers' as ActiveTab, label: tr('Workers Accounts', 'ورکرز اکاؤنٹس', 'Workers Accounts'), icon: BriefcaseBusiness },
   ];
 
-  // Mobile Bottom Bar: clean 5-tab layout (Payments/Reports/Workers remain accessible from Profile/More menu)
+  // Mobile Bottom Bar: horizontally scrollable across all tabs
   const mobileNavItems = [
     { id: 'dashboard' as ActiveTab, label: t('nav.dashboard', 'Dashboard'), icon: LayoutDashboard },
     { id: 'customers' as ActiveTab, label: t('nav.customers', 'Customers'), icon: Users },
     { id: 'orders' as ActiveTab, label: t('nav.orders', 'Orders'), icon: ShoppingBag },
-    { id: 'track-order' as ActiveTab, label: tr('Track', 'ٹریک', 'Track'), icon: PackageSearch },
-    { id: 'measurements' as ActiveTab, label: tr('Naap', 'ناپ', 'Naap'), icon: Ruler },
+    { id: 'track-order' as ActiveTab, label: t('nav.trackOrder', 'Track Order'), icon: PackageSearch },
+    { id: 'measurements' as ActiveTab, label: t('nav.measurements', 'Measurements'), icon: Ruler },
+    { id: 'payments' as ActiveTab, label: t('nav.payments', 'Payments'), icon: CreditCard },
+    { id: 'reports' as ActiveTab, label: t('nav.reports', 'Reports'), icon: BarChart2 },
+    { id: 'workers' as ActiveTab, label: tr('Workers', 'ورکرز', 'Workers'), icon: BriefcaseBusiness },
   ];
+
+  useEffect(() => {
+    const el = mobileTabRefs.current[activeTab];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [activeTab]);
 
   const handleNavClick = (tabId: ActiveTab) => {
     onSelectTab(tabId);
@@ -136,17 +147,24 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </aside>
 
-      {/* MOBILE BOTTOM NAVIGATION BAR (Clean 5-Tab Fixed Bar) */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-4px_20px_rgba(11,31,58,0.05)] px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] font-sans">
-        <div className="grid grid-cols-5 items-center gap-0.5 max-w-md mx-auto">
+      {/* MOBILE BOTTOM NAVIGATION BAR (Horizontally Scrollable All-Tabs Bar) */}
+      <div
+        dir={isRTL ? 'rtl' : 'ltr'}
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-4px_20px_rgba(11,31,58,0.05)] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] font-sans"
+      >
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar px-2 scroll-smooth">
           {mobileNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
+                ref={(el) => {
+                  mobileTabRefs.current[item.id] = el;
+                }}
+                type="button"
                 onClick={() => handleNavClick(item.id)}
-                className="relative flex flex-col items-center justify-center py-1 px-1 transition-all select-none cursor-pointer"
+                className="relative shrink-0 min-w-[72px] flex flex-col items-center justify-center py-1 px-2 transition-all select-none cursor-pointer"
               >
                 <div
                   className={`px-3 py-1 rounded-full transition-colors ${
@@ -160,8 +178,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   />
                 </div>
                 <span
-                  className={`text-[10px] tracking-tight mt-0.5 truncate max-w-full ${
-                    isActive ? 'font-extrabold text-[#0B1F3A]' : 'font-medium text-slate-400'
+                  className={`text-[10.5px] tracking-tight mt-0.5 whitespace-nowrap ${
+                    isActive ? 'font-extrabold text-[#0B1F3A]' : 'font-medium text-slate-500'
                   }`}
                 >
                   {item.label}
