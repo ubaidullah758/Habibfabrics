@@ -34,19 +34,19 @@ export const DarzzyLogo: React.FC<DarzzyLogoProps> = ({
         draggable={false}
       />
 
-      <div className="flex flex-col justify-center min-w-0">
+      <div className="flex flex-col justify-center min-w-0 leading-tight">
         <span
-          className={`font-black tracking-[0.04em] leading-none uppercase ${iconConfig.text} ${textColor}`}
+          className={`font-black tracking-[0.04em] leading-none uppercase whitespace-nowrap ${iconConfig.text} ${textColor}`}
           style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
         >
           HABIB FABRICS
         </span>
         {showTagline && (
           <span
-            className={`${iconConfig.tagline} font-bold tracking-wider uppercase mt-1 ${taglineColor}`}
+            className={`${iconConfig.tagline} font-bold tracking-[0.08em] leading-none uppercase mt-1.5 whitespace-nowrap ${taglineColor}`}
             style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
           >
-            &amp; Tailoring Shop • Gents Specialist
+            &amp; Tailoring Shop
           </span>
         )}
       </div>

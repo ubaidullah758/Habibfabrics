@@ -15,7 +15,9 @@ import {
   Maximize2,
   Minimize2,
   Crown,
-  Settings
+  Settings,
+  BarChart2,
+  BriefcaseBusiness
 } from 'lucide-react';
 import { Customer, WorkshopProfile, TailoringOrder, PaymentRecord, ActiveTab } from '../types';
 import { matchCustomer } from '../utils/pakistanPhone';
@@ -38,6 +40,7 @@ interface TopHeaderProps {
   isRestrictedPosOnly?: boolean;
   roleLabel?: string;
   onBackToDashboard?: () => void;
+  onNavigateTab?: (tab: ActiveTab) => void;
 }
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
@@ -56,6 +59,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   isRestrictedPosOnly = false,
   roleLabel,
   onBackToDashboard,
+  onNavigateTab,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
@@ -267,54 +271,51 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/75 sticky top-0 z-30 px-4 sm:px-6 lg:px-8 py-3 lg:py-3.5 font-sans">
       <div className={`${activeTab === 'inventory' ? 'w-full' : 'max-w-7xl'} mx-auto flex items-center justify-between gap-3 lg:gap-4`}>
 
-        {/* Mobile Brand Header Row (Clean White Bar: Gold-Rimmed HF + Shop Name + Search Icon + Profile Icon) */}
+        {/* Mobile Brand Header Row (Clean White Bar: HF + Divider + Shop Name + Settings/Profile) */}
         <div className="flex lg:hidden items-center justify-between gap-3 w-full">
-          <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => onBackToDashboard?.()}
+            className="flex items-center gap-3 min-w-0 text-start cursor-pointer"
+          >
             {workshop.logoUrl ? (
               <img
                 src={workshop.logoUrl}
                 alt={shopTitle}
-                className="w-10 h-10 rounded-xl object-cover border-[1.5px] border-[#C89214] shrink-0 shadow-2xs"
+                className="w-10 h-10 rounded-xl object-cover border border-[#C89214]/60 shrink-0 shadow-2xs"
               />
             ) : (
               <img
                 src="/habib-fabrics-icon.svg"
                 alt={shopTitle}
-                className="w-10 h-10 rounded-xl object-cover border-[1.5px] border-[#C89214] shrink-0 shadow-2xs"
+                className="w-10 h-10 rounded-xl object-cover border border-[#C89214]/60 shrink-0 shadow-2xs"
                 draggable={false}
               />
             )}
+            <div className="h-8 w-px bg-slate-200 shrink-0" />
             <div className="min-w-0">
-              <div className="font-extrabold text-[15px] sm:text-base text-[#0B1F3A] leading-tight truncate tracking-tight">
+              <div className="font-extrabold text-[15px] text-[#0B1F3A] leading-tight truncate tracking-tight">
                 {shopTitle}
               </div>
-              <div className="text-[11px] font-semibold text-[#B8860B] leading-tight mt-0.5 truncate">
+              <div className="text-[11px] font-semibold text-[#C89214] leading-tight mt-0.5 truncate">
                 {tr('Tailoring Shop', 'ٹیلرنگ شاپ', 'Tailoring Shop')}
               </div>
             </div>
-          </div>
+          </button>
 
           <div className="flex items-center gap-2 shrink-0">
-            {showGlobalSearch && (
-              <button
-                type="button"
-                onClick={() => setIsSearchFocused(true)}
-                className="w-10 h-10 rounded-xl bg-[#F5F4EF] hover:bg-[#ECE9DF] border border-slate-200/80 text-[#0B1F3A] flex items-center justify-center transition-colors cursor-pointer"
-                aria-label="Search customers or orders"
-                title={t('header.searchPlaceholder', 'Search customers or orders')}
-              >
-                <Search className="w-4.5 h-4.5 stroke-[2]" />
-              </button>
-            )}
-
             <button
               type="button"
               data-profile-trigger="true"
               onClick={() => setProfileOpen(!profileOpen)}
-              className="w-10 h-10 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] border border-[#C89214]/45 text-[#E4B334] flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
+              className="w-10 h-10 rounded-full bg-[#0B1F3A] hover:bg-[#102B4F] border border-[#C89214]/45 text-[#E4B334] flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
               aria-label="Account & Settings"
             >
-              <User className="w-4.5 h-4.5 stroke-[1.9]" />
+              {activeTab === 'dashboard' ? (
+                <Settings className="w-4.5 h-4.5 stroke-[2]" />
+              ) : (
+                <User className="w-4.5 h-4.5 stroke-[1.9]" />
+              )}
             </button>
           </div>
         </div>
@@ -548,6 +549,43 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         </div>
 
         <div className="py-1 space-y-0.5">
+          {!isRestrictedPosOnly && onNavigateTab && (
+            <div className="lg:hidden pb-1 mb-1 border-b border-slate-100 space-y-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen(false);
+                  onNavigateTab('payments');
+                }}
+                className="w-full px-3 py-2 text-start text-xs hover:bg-slate-50 rounded-lg flex items-center gap-2 font-semibold text-[#0B1F3A] cursor-pointer"
+              >
+                <CreditCard className="w-3.5 h-3.5 text-[#C89214]" />
+                <span>{t('nav.payments', 'Payments')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen(false);
+                  onNavigateTab('reports');
+                }}
+                className="w-full px-3 py-2 text-start text-xs hover:bg-slate-50 rounded-lg flex items-center gap-2 font-semibold text-[#0B1F3A] cursor-pointer"
+              >
+                <BarChart2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>{t('nav.reports', 'Reports')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen(false);
+                  onNavigateTab('workers');
+                }}
+                className="w-full px-3 py-2 text-start text-xs hover:bg-slate-50 rounded-lg flex items-center gap-2 font-semibold text-[#0B1F3A] cursor-pointer"
+              >
+                <BriefcaseBusiness className="w-3.5 h-3.5 text-blue-600" />
+                <span>{tr('Workers Accounts', 'ورکرز اکاؤنٹس', 'Workers Accounts')}</span>
+              </button>
+            </div>
+          )}
           {!isRestrictedPosOnly && onOpenSettings && (
             <button
               onClick={() => {

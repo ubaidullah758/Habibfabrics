@@ -35,6 +35,7 @@ import {
 } from '../utils/printSettings';
 import { formatCustomerCode, formatOrderCode } from '../utils/idGenerators';
 import { useLanguage } from '../context/LanguageContext';
+import { formatNameForSlip, formatFamilyBadgeForSlip } from '../utils/nameTransliteration';
 
 interface FlipPrintSlipModalProps {
   isOpen: boolean;
@@ -658,6 +659,7 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
   };
   const displayShopPhone = formatDisplayPhone(shopPhone1);
   const displayCustomerPhone = formatDisplayPhone(customer.mobile || shopPhone1);
+  const displayCustomerName = formatNameForSlip(customer.name, isUrdu);
 
   // Multi-item parsing
   let orderItems: { id: string; garment: string; qty: number; unitPrice: number; fabricDetails?: string }[] = [];
@@ -686,22 +688,35 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
   const netTotal = Math.max(0, totalAmount - discountAmount);
   const balanceAmount = Math.max(0, netTotal - paidAmount);
 
-  // Extract family member/recipient name if order or measurement is for family (plain calculation, no conditional hook)
+  // Extract family member/recipient name cleanly (deduplicated, relation shown once in brackets)
   let familyRecipient: string | null = null;
   if (order?.notes) {
     const match = order.notes.match(/\[Order For:\s*([^\]]+)\]/i);
     if (match && match[1] && match[1].toLowerCase() !== 'self') {
-      familyRecipient = match[1].trim();
+      const cleaned = formatFamilyBadgeForSlip(undefined, match[1].trim(), undefined, isUrdu);
+      if (cleaned) familyRecipient = cleaned;
     }
   }
   if (!familyRecipient && order?.items) {
     const itemWithRel = order.items.find((i: any) => i.forRelation && i.forRelation !== 'Self');
     if (itemWithRel) {
-      familyRecipient = (itemWithRel as any).forRelation;
+      const cleaned = formatFamilyBadgeForSlip(
+        undefined,
+        String((itemWithRel as any).forRelation),
+        undefined,
+        isUrdu
+      );
+      if (cleaned) familyRecipient = cleaned;
     }
   }
   if (!familyRecipient && measurement?.profileName && measurement.profileName.toLowerCase() !== 'self') {
-    familyRecipient = `${measurement.personRelation ? `${measurement.personRelation}: ` : ''}${measurement.personName || measurement.profileName}`;
+    const cleaned = formatFamilyBadgeForSlip(
+      measurement.personRelation,
+      measurement.personName,
+      measurement.profileName,
+      isUrdu
+    );
+    if (cleaned) familyRecipient = cleaned;
   }
 
   // Helper to extract measurement values specifically matching the exact garment item
@@ -1427,10 +1442,10 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                     <span className={`text-black whitespace-nowrap shrink-0 leading-[1.38] ${isUrdu ? 'font-normal' : 'font-semibold'}`}>
                       {isUrdu ? 'کسٹمر کا نام :' : 'Customer Name :'}
                     </span>
-                    <span className="font-semibold text-black px-1 leading-tight flex items-center justify-end gap-1 flex-wrap text-[14px] sm:text-[15px] font-sans">
-                      <span>{customer.name}</span>
+                    <span className={`font-semibold text-black px-1 leading-tight flex items-center justify-end gap-1.5 flex-wrap ${isUrdu ? 'text-[16px] sm:text-[17px]' : 'text-[14px] sm:text-[15px] font-sans'}`}>
+                      <span>{displayCustomerName}</span>
                       {familyRecipient && (
-                        <span className="text-slate-700 font-medium text-xs">
+                        <span className={`text-slate-700 font-medium ${isUrdu ? 'text-[12.5px]' : 'text-[11px]'}`}>
                           ({familyRecipient})
                         </span>
                       )}
@@ -1955,8 +1970,8 @@ export const FlipPrintSlipModal: React.FC<FlipPrintSlipModalProps> = ({
                 </div>
                 <div className="flex justify-between py-0.5 min-h-[20px] items-center">
                   <span className="whitespace-nowrap leading-relaxed">{isUrdu ? 'کسٹمر کا نام :' : 'Customer :'}</span>
-                  <span className="font-bold flex items-center gap-1">
-                    <span>{customer.name}</span>
+                  <span className="font-bold flex items-center gap-1 flex-wrap justify-end">
+                    <span>{displayCustomerName}</span>
                     {familyRecipient && (
                       <span className="text-slate-600 font-normal text-[9.5px]">
                         ({familyRecipient})

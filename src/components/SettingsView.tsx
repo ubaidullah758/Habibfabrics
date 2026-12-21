@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Settings, Save, CheckCircle2, Shield, Bell, Scissors, Building2, User, Upload, Ruler, Globe2, Users, Database, MessageSquare, Eye, EyeOff, KeyRound, Clock3, LockKeyhole, Download, Plus, Trash2, X, UserRound, Banknote, ArrowRightLeft, BriefcaseBusiness, Printer, Check, Crown, Sparkles, Loader2, Copy, CheckCheck, CreditCard, ArrowRight, Image as ImageIcon, Store, Share2, ExternalLink, GitBranch, MapPin, PhoneCall, Edit3 } from 'lucide-react';
+import { Settings, Save, CheckCircle2, Shield, Scissors, Building2, User, Upload, Ruler, Globe2, Users, Database, MessageSquare, Eye, EyeOff, KeyRound, Clock3, LockKeyhole, Download, Plus, Trash2, X, UserRound, Banknote, ArrowRightLeft, BriefcaseBusiness, Printer, Check, Crown, Sparkles, Loader2, Copy, CheckCheck, CreditCard, ArrowRight, Image as ImageIcon, Store, Share2, ExternalLink, GitBranch, MapPin, PhoneCall, Edit3, AlertCircle } from 'lucide-react';
 import { WorkshopProfile, Customer, TailoringOrder, PaymentRecord, StaffMember, StaffAssignment, StaffPayment, StaffWorkType, Branch, InventoryItem, InventoryLog, POSSaleRecord, ExpenseRecord } from '../types';
 import { supabase } from '../lib/supabase';
 import { uploadBusinessImage } from '../lib/darzzyStorage';
@@ -36,7 +36,7 @@ interface Props {
   onHandover:(id:string,newStaffId:string,workType:StaffWorkType,note:string)=>Promise<void>; 
   onAddStaffPayment:(staffId:string,amount:number,type:StaffPayment['paymentType'],note:string)=>Promise<void>; 
   onConfirmOrderComplete:(orderId:string)=>Promise<void>; 
-  onRestoreBackup:(file:File)=>Promise<void>; 
+  onRestoreBackup:(file:File)=>Promise<void | { customers?: number; orders?: number; payments?: number; staff?: number }>; 
 }
 
 const Field:React.FC<{label:string;value:string;onChange:(v:string)=>void;placeholder?:string;type?:string}>=({label,value,onChange,placeholder,type='text'})=><div><label className="block text-xs font-semibold text-slate-700 mb-1.5">{label}</label><input type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} className="w-full px-3.5 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/10"/></div>;
@@ -60,21 +60,21 @@ const Toggle:React.FC<{checked:boolean;onChange:(v:boolean)=>void}>=({checked,on
 const SectionTitle:React.FC<{icon:React.ElementType;title:string;text:string}>=({icon:Icon,title,text})=><div className="pb-4 border-b border-slate-100"><div className="flex items-center gap-2 text-slate-900"><Icon className="w-4 h-4 text-[#0B1F3A]"/><h2 className="text-base font-semibold">{title}</h2></div><p className="text-xs text-slate-500 mt-1">{text}</p></div>;
 
 export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection,teamOnly=false,autoOpenUpgradePlan,onClearAutoOpenUpgrade,onUpdateWorkshop,customers=[],orders=[],payments=[],staff,assignments,staffPayments,categories=[],units=[],inventory=[],inventoryLogs=[],posSales=[],expenses=[],onAddStaff,canManageStaff: canManageStaffProp,canUseDigitalShop: canUseDigitalShopProp,onUpdateStaff,onDeleteStaff,onUpdateAssignment,onHandover,onAddStaffPayment,onConfirmOrderComplete,onRestoreBackup})=>{
-  const currentPlan = (subscription?.plan_id || workshop.subscription_plan || 'starter').toLowerCase();
-  const canManageStaff = canManageStaffProp ?? (currentPlan === 'business' || Boolean(subscription?.can_manage_staff) || Boolean(workshop?.isSuperAdmin));
-  const canUseDigitalShop = canUseDigitalShopProp ?? true;
+  // Dedicated single-client mode: all features permanently unlocked
+  const canManageStaff = true;
+  const canUseDigitalShop = true;
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const { language, setLanguage, t, tr, isRTL } = useLanguage();
+ const sanitizeSection = (s?: string) => (!s || s === 'team' || s === 'notifications' || s === 'plan' ? 'business' : s);
  const groups = [
    ['business', t('settings.businessProfile', 'Business Profile'), Building2],
    ['account', t('settings.accountSettings', 'Account Settings'), Shield],
    ['tailoring', t('settings.tailoringPref', 'Tailoring Preferences'), Ruler],
    ['backup', t('settings.backupData', 'Data & Backup'), Database],
-   ['notifications', t('settings.notifications', 'Notifications'), Bell],
    ['language', t('settings.languageDisplay', 'Language & Display'), MessageSquare]
  ] as const;
- const [open,setOpen]=useState(teamOnly ? 'team' : (initialSection || 'business')); const [saved,setSaved]=useState(false); const [error,setError]=useState('');
+ const [open,setOpen]=useState(teamOnly ? 'team' : sanitizeSection(initialSection)); const [saved,setSaved]=useState(false); const [error,setError]=useState('');
  const [shopName,setShopName]=useState(workshop.shopName||''),[tagline,setTagline]=useState(workshop.tagline||'Tailoring Ka Smart Saathi'),[ownerName,setOwnerName]=useState(workshop.ownerName||''),[mobile,setMobile]=useState(workshop.mobile||''),[email,setEmail]=useState(workshop.email||''),[city,setCity]=useState(workshop.city||''),[area,setArea]=useState(workshop.area||''),[address,setAddress]=useState(workshop.address||'');
  const [logoUrl,setLogoUrl]=useState(workshop.logoUrl||''),[digitalShopLogoUrl,setDigitalShopLogoUrl]=useState(workshop.digitalShopLogoUrl||''),[coverUrl,setCoverUrl]=useState(workshop.coverUrl||''),[whatsapp,setWhatsapp]=useState(workshop.whatsapp||workshop.mobile||''),[priceRange,setPriceRange]=useState(workshop.priceRange||''),[servicesText,setServicesText]=useState((workshop.services||[]).join(', ')),[specialtiesText,setSpecialtiesText]=useState((workshop.specialties||[]).join(', ')),[description,setDescription]=useState(workshop.description||''),[workingHours,setWorkingHours]=useState(workshop.openingHours||'10:00 AM - 10:00 PM (Mon - Sat)'),[defaultUnit,setDefaultUnit]=useState<'Inches'|'CM'>(workshop.defaultUnit||'Inches'),[publicShop,setPublicShop]=useState(workshop.isPublicOnMarketplace!==false);
  const [pinModalOpen, setPinModalOpen] = useState(false);
@@ -87,7 +87,14 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
  const [pinBusy, setPinBusy] = useState(false);
  const [pinError, setPinError] = useState('');
  const [pinSuccess, setPinSuccess] = useState('');
- const [whatsappAlerts,setWhatsappAlerts]=useState(true),[orderAlerts,setOrderAlerts]=useState(true),[paymentAlerts,setPaymentAlerts]=useState(true),[deliveryAlerts,setDeliveryAlerts]=useState(true),[currency,setCurrency]=useState('PKR');
+ const [currency,setCurrency]=useState('PKR');
+ const [lastBackupAt, setLastBackupAt] = useState<string>(() => {
+   try { return localStorage.getItem('habib_last_backup_at') || ''; } catch { return ''; }
+ });
+ const [isBackingUp, setIsBackingUp] = useState(false);
+ const [isRestoring, setIsRestoring] = useState(false);
+ const [backupNotice, setBackupNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+ const [pendingRestore, setPendingRestore] = useState<{ file: File; customers: number; orders: number; payments: number; staff: number; exportedAt?: string } | null>(null);
  const [staffModal,setStaffModal]=useState(false),[selectedStaff,setSelectedStaff]=useState<StaffMember|null>(null),[staffName,setStaffName]=useState(''),[staffPhone,setStaffPhone]=useState(''),[staffRole,setStaffRole]=useState('Worker'),[staffRoleType,setStaffRoleType]=useState('tailor'),[staffDirectPos,setStaffDirectPos]=useState(false),[staffSkills,setStaffSkills]=useState(''),[joiningDate,setJoiningDate]=useState(new Date().toISOString().slice(0,10)),[payType,setPayType]=useState<StaffMember['payType']>('Monthly Salary'),[payRate,setPayRate]=useState(''),[staffNotes,setStaffNotes]=useState(''),[loginEmail,setLoginEmail]=useState(''),[loginPassword,setLoginPassword]=useState(''),[staffPin,setStaffPin]=useState('');
  const [showStaffPin, setShowStaffPin] = useState(true);
  const [showSelectedStaffPin, setShowSelectedStaffPin] = useState(false);
@@ -130,11 +137,11 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
    setUpgradeModalOpen(true);
  };
 
- useEffect(() => {
+   useEffect(() => {
    if (teamOnly) {
      setOpen('team');
    } else if (initialSection) {
-     setOpen(initialSection === 'team' ? 'business' : initialSection);
+     setOpen(sanitizeSection(initialSection));
    }
  }, [initialSection, teamOnly]);
 
@@ -480,11 +487,11 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
     }
     const cleanPin = staffPin.trim();
     if (!cleanPin && !selectedStaff?.pin) {
-      setError('A 4 to 6 digit PIN code is required for Worker login.');
+      setError(tr('A 6-digit PIN code is required for Worker login.', 'ورکر لاگ ان کے لیے 6 ہندسوں کا پن کوڈ ضروری ہے۔', 'Worker login ke liye 6 digit PIN zaroori hai.'));
       return;
     }
-    if (cleanPin && !/^\d{4,6}$/.test(cleanPin)) {
-      setError('Worker PIN code must be 4 to 6 numeric digits (e.g. 1234 or 123456).');
+    if (cleanPin && !/^\d{6}$/.test(cleanPin)) {
+      setError(tr('Worker PIN code must be exactly 6 numeric digits (e.g. 123456).', 'ورکر پن کوڈ پورے 6 ہندسوں کا ہونا ضروری ہے (مثلاً 123456)۔', 'Worker PIN pooray 6 digits ka hona zaroori hai (maslan 123456).'));
       return;
     }
 
@@ -504,7 +511,7 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
 
     const effectiveRoleType = staffCategory === 'tailor' ? 'tailor' : staffRoleType;
     const effectiveDirectPos = staffCategory === 'tailor' ? false : (permDirectPos || staffRoleType === 'cashier');
-    const pinToSave = cleanPin || selectedStaff?.pin || '1234';
+    const pinToSave = cleanPin || selectedStaff?.pin || '123456';
 
     const data: any = {
       name: staffName.trim(),
@@ -534,8 +541,127 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
       setIsSubmittingStaff(false);
     }
   };
- const download=(name:string,data:any)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)};
- const backupAll=()=>download(`habib-fabrics-backup-${new Date().toISOString().slice(0,10)}.json`,{format:'HABIB_FABRICS_BACKUP_V1',version:'3.0',exportedAt:new Date().toISOString(),workshop,customers,orders,payments,staff,assignments,staffPayments,categories,units,inventory,inventoryLogs,posSales,expenses});
+ const download = (name: string, data: any) => {
+   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+   const url = URL.createObjectURL(blob);
+   const a = document.createElement('a');
+   a.href = url;
+   a.download = name;
+   document.body.appendChild(a);
+   a.click();
+   document.body.removeChild(a);
+   setTimeout(() => URL.revokeObjectURL(url), 1500);
+ };
+ const formatBackupTime = (iso?: string) => {
+   if (!iso) return '';
+   const d = new Date(iso);
+   if (Number.isNaN(d.getTime())) return iso;
+   return d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+ };
+ const backupAll = () => {
+   try {
+     setIsBackingUp(true);
+     setBackupNotice(null);
+     const exportedAt = new Date().toISOString();
+     const payload = {
+       format: 'HABIB_FABRICS_BACKUP_V1',
+       version: '3.0',
+       exportedAt,
+       workshop,
+       customers,
+       orders,
+       payments,
+       staff,
+       assignments,
+       staffPayments,
+       categories,
+       units,
+       inventory,
+       inventoryLogs,
+       posSales,
+       expenses,
+     };
+     download(`habib-fabrics-backup-${exportedAt.slice(0, 10)}.json`, payload);
+     try { localStorage.setItem('habib_last_backup_at', exportedAt); } catch {}
+     setLastBackupAt(exportedAt);
+     setBackupNotice({
+       type: 'success',
+       text: tr(
+         `Backup downloaded (${customers.length} customers, ${orders.length} orders).`,
+         `بیک اپ ڈاؤن لوڈ ہو گیا (${customers.length} کسٹمرز، ${orders.length} آرڈرز)۔`,
+         `Backup download ho gaya (${customers.length} customers, ${orders.length} orders).`
+       ),
+     });
+   } catch (err: any) {
+     setBackupNotice({
+       type: 'error',
+       text: err?.message || tr('Could not create backup file.', 'بیک اپ فائل نہیں بن سکی۔', 'Backup file nahi ban saki.'),
+     });
+   } finally {
+     setIsBackingUp(false);
+   }
+ };
+ const handlePickBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+   const file = e.target.files?.[0];
+   e.target.value = '';
+   if (!file) return;
+   setBackupNotice(null);
+   setError('');
+   try {
+     const text = await file.text();
+     const parsed = JSON.parse(text);
+     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.customers) || !Array.isArray(parsed.orders)) {
+       setPendingRestore(null);
+       setBackupNotice({
+         type: 'error',
+         text: tr('Invalid backup file. Choose a Habib Fabrics .json backup.', 'غلط بیک اپ فائل۔ درست .json فائل منتخب کریں۔', 'Ghalat backup file. Durust .json file muntakhib karein.'),
+       });
+       return;
+     }
+     setPendingRestore({
+       file,
+       customers: parsed.customers.length,
+       orders: parsed.orders.length,
+       payments: Array.isArray(parsed.payments) ? parsed.payments.length : 0,
+       staff: Array.isArray(parsed.staff) ? parsed.staff.length : 0,
+       exportedAt: parsed.exportedAt,
+     });
+   } catch {
+     setPendingRestore(null);
+     setBackupNotice({
+       type: 'error',
+       text: tr('Could not read file. Make sure it is a valid .json backup.', 'فائل پڑھی نہیں جا سکی۔ درست .json بیک اپ منتخب کریں۔', 'File parhi nahi ja saki. Valid .json backup muntakhib karein.'),
+     });
+   }
+ };
+ const confirmRestoreBackup = async () => {
+   if (!pendingRestore || isRestoring) return;
+   setIsRestoring(true);
+   setBackupNotice(null);
+   setError('');
+   try {
+     const result = await onRestoreBackup(pendingRestore.file);
+     const cCount = result?.customers ?? pendingRestore.customers;
+     const oCount = result?.orders ?? pendingRestore.orders;
+     const pCount = result?.payments ?? pendingRestore.payments;
+     setPendingRestore(null);
+     setBackupNotice({
+       type: 'success',
+       text: tr(
+         `Data restored (${cCount} customers, ${oCount} orders, ${pCount} payments).`,
+         `ڈیٹا بحال ہو گیا (${cCount} کسٹمرز، ${oCount} آرڈرز، ${pCount} ادائیگیاں)۔`,
+         `Data restore ho gaya (${cCount} customers, ${oCount} orders, ${pCount} payments).`
+       ),
+     });
+   } catch (err: any) {
+     setBackupNotice({
+       type: 'error',
+       text: err?.message || tr('Restore failed. Please check the backup file.', 'ڈیٹا بحال نہیں ہو سکا۔ بیک اپ فائل چیک کریں۔', 'Restore fail ho gaya. Backup file check karein.'),
+     });
+   } finally {
+     setIsRestoring(false);
+   }
+ };
  const teamMonthNames = Array.from({ length: 12 }, (_, i) =>
    new Intl.DateTimeFormat('en-PK', { month: 'long' }).format(new Date(2020, i, 1))
  );
@@ -601,16 +727,16 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
    }
    return { a: periodA, completed: completedList.length, pending: pendingList.length, suitsCompleted, pendingSuits, rate, payType, estimated, paid, balance: Math.max(0, estimated - paid), getSuitQty, isAssignDone };
  };
- return <div dir={isRTL ? 'rtl' : 'ltr'} className="max-w-6xl space-y-5 animate-in fade-in duration-200 font-sans">
+ return <div dir={isRTL ? 'rtl' : 'ltr'} className="w-full max-w-6xl min-w-0 space-y-5 animate-in fade-in duration-200 font-sans overflow-x-hidden">
  {!teamOnly && (
    <div><div className="flex items-center gap-2 text-[#0B1F3A] mb-1"><Settings className="w-4 h-4 text-[#C89214]"/><span className="text-xs font-semibold uppercase tracking-wider">{tr('HABIB FABRICS Control Center', 'حبیب فیبرکس کنٹرول سینٹر', 'HABIB FABRICS Control Center')}</span></div><h1 className="text-xl font-semibold text-slate-900">{t('settings.title', 'Settings')}</h1><p className="text-sm text-slate-500 mt-1">{tr('Manage your shop profile, account PIN, tailoring preferences and backups.', 'اپنی دکان کی پروفائل، پاس ورڈ/پن، سلائی کی ترجیحات اور بیک اپ منظم کریں۔', 'Apni dukan ki profile, PIN/password, silai ki tarjeehat aur backup manage karein.')}</p></div>
  )}
- {saved&&<div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2"><CheckCircle2 className="w-4 h-4"/>{tr('Changes saved successfully.', 'تبدیلیاں کامیابی سے محفوظ ہو گئیں۔', 'Tabdeeliyan kamyabi se mehfooz ho gayin.')}</div>}{error&&<div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex justify-between"><span>{error}</span><button onClick={()=>setError('')}><X className="w-4 h-4"/></button></div>}
- <div className={teamOnly ? 'space-y-5' : 'grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-5 items-start'}>
+ {saved&&<div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2"><CheckCircle2 className="w-4 h-4 shrink-0"/><span className="break-words min-w-0">{tr('Changes saved successfully.', 'تبدیلیاں کامیابی سے محفوظ ہو گئیں۔', 'Tabdeeliyan kamyabi se mehfooz ho gayin.')}</span></div>}{error&&<div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex justify-between gap-2"><span className="break-words min-w-0">{error}</span><button onClick={()=>setError('')} className="shrink-0"><X className="w-4 h-4"/></button></div>}
+ <div className={teamOnly ? 'space-y-5 min-w-0' : 'grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] gap-5 items-start min-w-0'}>
  {!teamOnly && (
-   <aside className="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm lg:sticky lg:top-4 flex lg:flex-col gap-1 overflow-x-auto no-scrollbar">{groups.map(([id,label,I])=><button key={id} onClick={()=>setOpen(id)} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-start text-xs font-semibold shrink-0 lg:w-full ${open===id?'bg-[#EEF3F9] text-[#0B1F3A] font-bold':'text-slate-600 hover:bg-slate-50'}`}><I className="w-4 h-4 shrink-0"/><span>{label}</span></button>)}</aside>
+   <aside className="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm lg:sticky lg:top-4 flex lg:flex-col gap-1 overflow-x-auto no-scrollbar min-w-0">{groups.map(([id,label,I])=><button key={id} onClick={()=>setOpen(id)} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-start text-xs font-semibold shrink-0 lg:w-full ${open===id?'bg-[#EEF3F9] text-[#0B1F3A] font-bold':'text-slate-600 hover:bg-slate-50'}`}><I className="w-4 h-4 shrink-0"/><span>{label}</span></button>)}</aside>
  )}
- <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm">
+ <div className="min-w-0 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm overflow-hidden">
  {open==='business'&&<><SectionTitle icon={Building2} title={t('settings.businessProfile', 'Business Profile')} text={tr('Your private business and owner identity.', 'آپ کی دکان اور مالک کی تفصیلات۔', 'Aapki dukan aur malik ki tafseelat.')}/><div className="grid sm:grid-cols-2 gap-4 mt-5"><Field label={tr('Owner Name', 'مالک کا نام', 'Malik Ka Naam')} value={ownerName} onChange={setOwnerName}/><Field label={tr('Business Phone', 'دکان کا فون نمبر', 'Dukan Ka Phone')} value={mobile} onChange={setMobile}/><Field label={tr('Email', 'ای میل', 'Email')} value={email} onChange={setEmail}/><Field label={tr('Business Logo / Profile Picture', 'دکان کا لوگو / تصویر', 'Dukan Ka Logo / Tasveer')} value={logoUrl} onChange={setLogoUrl}/></div><input ref={logoRef} type="file" accept="image/*" onChange={imageUpload(setLogoUrl,'profile',700)} className="hidden"/><button onClick={()=>logoRef.current?.click()} className="mt-4 px-3 py-2 rounded-xl border text-xs font-semibold"><Upload className="w-3.5 h-3.5 inline mr-1"/>{tr('Upload Logo (auto-compressed to WebP ≤ 500 KB)', 'لوگو اپلوڈ کریں', 'Logo Upload Karein')}</button></>}
  {open==='plan'&&(() => {
     const planId = subscription?.plan_id || 'starter';
@@ -953,148 +1079,142 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
   )}
  {open==='tailoring'&&<><SectionTitle icon={Ruler} title={t('settings.tailoringPref', 'Tailoring Preferences')} text={tr('Set defaults used by your workshop.', 'ورکشاپ کی بنیادی ترتیبات منتخب کریں۔', 'Workshop ki bunyadi tarjeehat muntakhib karein.')}/><div className="mt-5 max-w-sm"><label className="block text-xs font-semibold mb-1.5">{tr('Default Measurement Unit', 'ناپ کا بنیادی یونٹ', 'Naap Ka Bunyadi Unit')}</label><select value={defaultUnit} onChange={e=>setDefaultUnit(e.target.value as any)} className="w-full px-3.5 py-2.5 border rounded-xl text-sm"><option value="Inches">{tr('Inches', 'انچ', 'Inches')}</option><option value="CM">{tr('CM', 'سینٹی میٹر', 'CM')}</option></select></div></>}
  
-  {open==='backup'&&<div className="space-y-6">
-   <SectionTitle icon={Database} title={t('settings.backupData', 'Data & Cloud Backup')} text={tr('Download complete snapshots of your workshop data or restore anytime.', 'اپنے پورے ورکشاپ ڈیٹا کا مکمل بیک اپ ڈاؤن لوڈ کریں یا بحال کریں۔', 'Apne poore workshop data ka mukammal backup download ya restore karein.')}/>
-   
-   {/* Snapshot Stats */}
-   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-       <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{t('nav.customers', 'Customers')}</p>
-       <p className="text-2xl font-bold text-slate-900 mt-1">{customers.length}</p>
-       <p className="text-[10px] text-emerald-700 font-medium mt-1">{tr('With Measurements', 'ناپ سمیت', 'Naap Samet')}</p>
-     </div>
-     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-       <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{t('nav.orders', 'Orders')}</p>
-       <p className="text-2xl font-bold text-slate-900 mt-1">{orders.length}</p>
-       <p className="text-[10px] text-emerald-700 font-medium mt-1">{tr('Active & History', 'جاری و مکمل', 'Jari o Mukammal')}</p>
-     </div>
-     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-       <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{t('nav.payments', 'Payments')}</p>
-       <p className="text-2xl font-bold text-slate-900 mt-1">{payments.length}</p>
-       <p className="text-[10px] text-emerald-700 font-medium mt-1">{tr('Ledger Records', 'کھاتہ ریکارڈز', 'Khata Records')}</p>
-     </div>
-     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-       <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">{t('settings.staffTeam', 'Staff & Team')}</p>
-       <p className="text-2xl font-bold text-slate-900 mt-1">{staff.length}</p>
-       <p className="text-[10px] text-emerald-700 font-medium mt-1">{tr('Assignments & Pay', 'کام و تنخواہ', 'Kaam o Tankhwah')}</p>
-     </div>
-   </div>
+  {open==='backup'&&<div className="space-y-5">
+    <SectionTitle
+      icon={Database}
+      title={t('settings.backupData', 'Data & Backup')}
+      text={tr('Download or restore your shop data.', 'اپنی دکان کا ڈیٹا ڈاؤن لوڈ یا بحال کریں۔', 'Apni dukan ka data download ya restore karein.')}
+    />
 
-   {/* Actions: Download & Restore */}
-   <div className="grid sm:grid-cols-2 gap-4">
-     {/* Export Card */}
-     <div className="p-5 rounded-2xl border-2 border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 to-white flex flex-col justify-between shadow-sm">
-       <div>
-         <div className="flex items-center gap-2.5 mb-2 text-[#0B1F3A]">
-           <Download className="w-5 h-5"/>
-           <h3 className="text-sm font-bold text-slate-900">{tr('Download Full Backup (.json)', 'مکمل بیک اپ ڈاؤن لوڈ کریں (.json)', 'Mukammal Backup Download Karein (.json)')}</h3>
-         </div>
-         <p className="text-xs text-slate-600 leading-relaxed">
-           {tr('Exports a 100% complete point-in-time snapshot of your customers, measurements, orders, payment history, and staff records.', 'کسٹمرز، ناپ، آرڈرز، ادائیگیوں اور اسٹاف کا 100٪ مکمل بیک اپ حاصل کریں۔', 'Customers, naap, orders, payments aur staff ka 100% mukammal backup hasil karein.')}
-         </p>
-         <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100/70 text-emerald-800 text-[11px] font-semibold">
-           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600"/> {tr('Full Standalone Snapshot', 'مکمل بیک اپ فائل', 'Mukammal Backup File')}
-         </div>
-       </div>
-       <button
-         type="button"
-         onClick={backupAll}
-         className="mt-5 w-full py-3 px-4 rounded-xl bg-[#0B1F3A] hover:bg-[#064c30] active:scale-[0.98] text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-       >
-         <Download className="w-4 h-4"/>
-         {tr('Download Backup File', 'بیک اپ فائل ڈاؤن لوڈ کریں', 'Backup File Download Karein')}
-       </button>
-     </div>
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {[
+        { label: tr('Customers', 'کسٹمرز', 'Customers'), count: customers.length },
+        { label: tr('Orders', 'آرڈرز', 'Orders'), count: orders.length },
+        { label: tr('Payments', 'ادائیگیاں', 'Payments'), count: payments.length },
+        { label: tr('Workers', 'ورکرز', 'Workers'), count: staff.length },
+      ].map((item) => (
+        <div key={item.label} className="px-4 py-3.5 rounded-2xl bg-[#F6F7FA] border border-slate-200/80">
+          <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">{item.label}</p>
+          <p dir="ltr" className="text-2xl font-extrabold text-[#0B1F3A] tabular-nums mt-1 text-start">{item.count}</p>
+        </div>
+      ))}
+    </div>
 
-     {/* Restore Card */}
-     <div className="p-5 rounded-2xl border-2 border-slate-200 bg-white flex flex-col justify-between shadow-sm">
-       <div>
-         <div className="flex items-center gap-2.5 mb-2 text-slate-800">
-           <Upload className="w-5 h-5 text-slate-700"/>
-           <h3 className="text-sm font-bold text-slate-900">{tr('Restore from Backup', 'بیک اپ سے ڈیٹا بحال کریں', 'Backup Se Data Bahal Karein')}</h3>
-         </div>
-         <p className="text-xs text-slate-600 leading-relaxed">
-           {tr('Upload a previously exported .json file to restore missing data or recover your records.', 'پہلے سے محفوظ .json بیک اپ فائل اپلوڈ کر کے ریکارڈ بحال کریں۔', 'Pehle se mehfooz .json backup file upload kar ke records bahal karein.')}
-         </p>
-         <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2 mt-3 font-medium">
-           {tr('Existing records with the same IDs will be updated with the backup data.', 'موجودہ ریکارڈز بیک اپ فائل کے مطابق اپڈیٹ ہو جائیں گے۔', 'Maujooda records backup data ke mutabiq update ho jayenge.')}
-         </p>
-       </div>
-       <div>
-         <input
-           ref={backupRef}
-           type="file"
-           accept=".json,application/json"
-           onChange={async (e) => {
-             const file = e.target.files?.[0];
-             if (!file) return;
-             if (!confirm(tr('Are you sure you want to restore data from this backup file?', 'کیا آپ اس بیک اپ فائل سے ڈیٹا بحال کرنا چاہتے ہیں؟', 'Kya aap is backup file se data restore karna chahte hain?'))) {
-               e.target.value = '';
-               return;
-             }
-             try {
-               setError('');
-               await onRestoreBackup(file);
-               setSaved(true);
-               setTimeout(() => setSaved(false), 3000);
-             } catch (err: any) {
-               setError(err?.message || 'Failed to restore backup file.');
-             } finally {
-               e.target.value = '';
-             }
-           }}
-           className="hidden"
-         />
-         <button
-           type="button"
-           onClick={() => backupRef.current?.click()}
-           className="mt-5 w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition flex items-center justify-center gap-2 border border-slate-300 cursor-pointer active:scale-[0.98]"
-         >
-           <Upload className="w-4 h-4"/>
-           {tr('Choose File & Restore', 'فائل منتخب کر کے بحال کریں', 'File Muntakhib Kar Ke Restore Karein')}
-         </button>
-       </div>
-     </div>
-   </div>
+    {backupNotice && (
+      <div className={`px-4 py-3 rounded-xl border text-xs font-semibold flex items-start justify-between gap-2 min-w-0 ${
+        backupNotice.type === 'success'
+          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          : 'bg-rose-50 border-rose-200 text-rose-700'
+      }`}>
+        <div className="flex items-start gap-2 min-w-0 flex-1">
+          {backupNotice.type === 'success'
+            ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+            : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />}
+          <span className="break-words min-w-0 leading-relaxed">{backupNotice.text}</span>
+        </div>
+        <button type="button" onClick={() => setBackupNotice(null)} className="shrink-0 mt-0.5 opacity-70 hover:opacity-100 cursor-pointer">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    )}
 
-   {/* Google Drive & Cloud Sync Guide */}
-   <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
-     <div className="flex items-center gap-2 text-slate-900 font-semibold text-sm">
-       <Globe2 className="w-4 h-4 text-[#0B1F3A]"/>
-       <span>Google Drive Cloud Auto-Sync Guide</span>
-     </div>
-     <p className="text-xs text-slate-600 leading-relaxed">
-       To keep your backups automatically synced to your personal Google Drive / OneDrive:
-     </p>
-     <div className="grid sm:grid-cols-3 gap-3 pt-1">
-       <div className="p-3 bg-white rounded-xl border border-slate-200">
-         <span className="text-[10px] font-bold text-[#0B1F3A] bg-emerald-50 px-2 py-0.5 rounded-full">Step 1</span>
-         <p className="text-xs font-bold text-slate-900 mt-2">Google Drive Desktop</p>
-         <p className="text-[11px] text-slate-500 mt-1">Install Google Drive on your computer to have a synced local Drive folder.</p>
-       </div>
-       <div className="p-3 bg-white rounded-xl border border-slate-200">
-         <span className="text-[10px] font-bold text-[#0B1F3A] bg-emerald-50 px-2 py-0.5 rounded-full">Step 2</span>
-         <p className="text-xs font-bold text-slate-900 mt-2">Save to Drive Folder</p>
-         <p className="text-[11px] text-slate-500 mt-1">When downloading backups, save them directly in your <span className="font-mono text-[10px] bg-slate-100 px-1 rounded">Google Drive\DARZZY</span> folder.</p>
-       </div>
-       <div className="p-3 bg-white rounded-xl border border-slate-200">
-         <span className="text-[10px] font-bold text-[#0B1F3A] bg-emerald-50 px-2 py-0.5 rounded-full">Step 3</span>
-         <p className="text-xs font-bold text-slate-900 mt-2">Automatic Cloud Sync</p>
-         <p className="text-[11px] text-slate-500 mt-1">Google Drive automatically uploads your new snapshots to the cloud instantly.</p>
-       </div>
-     </div>
-     <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2">
-       <CheckCircle2 className="w-4 h-4 text-[#0B1F3A] shrink-0 mt-0.5"/>
-       <div>
-         <span className="font-bold">Weekly / Monthly Full Snapshot Strategy:</span>
-         <p className="text-[11px] text-emerald-800 mt-0.5">
-           Har baar backup lene par aapka <b>mukammal (complete) data</b> shamil hota hai — purana aur naya sab. Har backup file aik mukammal standalone restore point hai, jis se kabhi bhi pura data wapis laya ja sakta hai.
-         </p>
-       </div>
-     </div>
-   </div>
- </div>}
- {open==='notifications'&&<><SectionTitle icon={Bell} title={t('settings.notifications', 'Notifications')} text={tr('Choose workshop reminders.', 'ورکشاپ کی یاد دہانیوں کی سیٹنگز۔', 'Workshop ki yad-dehaniyan muntakhib karein.')}/><div className="space-y-3 mt-5">{[[tr('WhatsApp / Fitting Alerts', 'واٹس ایپ / فٹنگ الرٹس', 'WhatsApp / Fitting Alerts'),whatsappAlerts,setWhatsappAlerts],[tr('New Order Alerts', 'نئے آرڈر الرٹس', 'Naye Order Alerts'),orderAlerts,setOrderAlerts],[tr('Payment Due Alerts', 'بقایا ادائیگی الرٹس', 'Baqaya Payment Alerts'),paymentAlerts,setPaymentAlerts],[tr('Delivery Reminders', 'ڈیلیوری یاد دہانی', 'Delivery Reminders'),deliveryAlerts,setDeliveryAlerts]].map(([t,v,setter]:any)=><div className="flex items-center justify-between p-4 rounded-xl border bg-slate-50" key={t as string}><span className="text-xs font-semibold">{t as string}</span><Toggle checked={v as boolean} onChange={setter}/></div>)}</div></>}
+    <div className="grid sm:grid-cols-2 gap-4 min-w-0">
+      <div className="min-w-0 p-5 rounded-2xl border border-slate-200 bg-white flex flex-col justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#EEF3F9] text-[#0B1F3A] flex items-center justify-center shrink-0">
+              <Download className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-bold text-[#0B1F3A]">{tr('Backup Data', 'ڈیٹا بیک اپ', 'Backup Data')}</h3>
+          </div>
+          <p className="text-xs text-slate-500 leading-relaxed pt-1">
+            {tr('Save all records as a .json file.', 'تمام ریکارڈز .json فائل میں محفوظ کریں۔', 'Tamam records .json file mein mehfooz karein.')}
+          </p>
+          {lastBackupAt && (
+            <p className="text-[11px] text-slate-400 font-medium pt-1">
+              {tr('Last backup:', 'آخری بیک اپ:', 'Aakhri backup:')}{' '}
+              <span dir="ltr" className="tabular-nums text-slate-600 font-semibold">{formatBackupTime(lastBackupAt)}</span>
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          disabled={isBackingUp || isRestoring}
+          onClick={backupAll}
+          className="w-full py-2.5 px-4 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] disabled:opacity-60 text-white text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
+        >
+          {isBackingUp ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+          {tr('Download Backup', 'بیک اپ ڈاؤن لوڈ کریں', 'Download Backup')}
+        </button>
+      </div>
+
+      <div className="min-w-0 p-5 rounded-2xl border border-slate-200 bg-white flex flex-col justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-amber-50 text-[#C89214] flex items-center justify-center shrink-0">
+              <Upload className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-bold text-[#0B1F3A]">{tr('Restore Data', 'ڈیٹا بحال کریں', 'Restore Data')}</h3>
+          </div>
+          <p className="text-xs text-slate-500 leading-relaxed pt-1">
+            {tr('Upload a saved .json backup file.', 'محفوظ کی گئی .json بیک اپ فائل اپلوڈ کریں۔', 'Mehfooz .json backup file upload karein.')}
+          </p>
+          {pendingRestore && (
+            <div className="mt-2 p-3 rounded-xl bg-[#F6F7FA] border border-slate-200 text-[11px] space-y-1 min-w-0">
+              <p className="font-bold text-[#0B1F3A] break-all">{pendingRestore.file.name}</p>
+              <p className="text-slate-500 tabular-nums">
+                {pendingRestore.customers} {tr('Customers', 'کسٹمرز', 'Customers')} · {pendingRestore.orders} {tr('Orders', 'آرڈرز', 'Orders')} · {pendingRestore.payments} {tr('Payments', 'ادائیگیاں', 'Payments')}
+              </p>
+              {pendingRestore.exportedAt && (
+                <p dir="ltr" className="text-slate-400 tabular-nums text-start">{formatBackupTime(pendingRestore.exportedAt)}</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <input
+            ref={backupRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={handlePickBackupFile}
+            className="hidden"
+          />
+          {pendingRestore ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isRestoring}
+                onClick={confirmRestoreBackup}
+                className="flex-1 py-2.5 px-4 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] disabled:opacity-60 text-white text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {isRestoring ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                {isRestoring ? tr('Restoring...', 'بحال ہو رہا ہے...', 'Restore ho raha hai...') : tr('Restore Now', 'اب بحال کریں', 'Restore Now')}
+              </button>
+              <button
+                type="button"
+                disabled={isRestoring}
+                onClick={() => setPendingRestore(null)}
+                className="py-2.5 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+              >
+                {tr('Cancel', 'منسوخ', 'Cancel')}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={isRestoring}
+              onClick={() => backupRef.current?.click()}
+              className="w-full py-2.5 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-[#0B1F3A] text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Upload className="w-4 h-4" />
+              {tr('Choose Backup File', 'بیک اپ فائل منتخب کریں', 'Choose Backup File')}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  </div>}
   {open==='digital'&&(!canUseDigitalShop ? (
     <div className="min-h-[360px] flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-2xl border border-emerald-200 bg-emerald-50/60 p-7 text-center shadow-sm">
@@ -1278,93 +1398,136 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
     const currentList = teamFilter === 'tailors' ? tailoringStaff : teamFilter === 'inventory' ? inventoryStaff : staff;
 
     return (
-      <>
-        <SectionTitle icon={Users} title="ورکرز اکاؤنٹس اور حساب" text="موبائل نمبر اور پن کوڈ سے ورکر اکاؤنٹ بنائیں اور ان کے کام، سوٹ اور پیمنٹ کا حساب دیکھیں۔"/>
-        
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mt-4 pb-3 border-b border-slate-100">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl bg-slate-100 p-1">
-              {(['monthly', 'annual', 'all'] as const).map(mode => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setTeamPeriod(mode)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${teamPeriod === mode ? 'bg-[#0B1F3A] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}
-                >
-                  {mode === 'monthly' ? 'ماہانہ' : mode === 'annual' ? 'سالانہ' : 'مکمل'}
-                </button>
-              ))}
-            </div>
-            {teamPeriod === 'monthly' && (
-              <select
-                value={teamMonth}
-                onChange={e => setTeamMonth(Number(e.target.value))}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-[#0B1F3A] cursor-pointer"
-              >
-                {teamMonthNames.map((m, idx) => <option key={m} value={idx}>{m}</option>)}
-              </select>
-            )}
-            {teamPeriod !== 'all' && (
-              <select
-                value={teamYear}
-                onChange={e => setTeamYear(Number(e.target.value))}
-                className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-[#0B1F3A] cursor-pointer"
-              >
-                {[new Date().getFullYear(), new Date().getFullYear() - 1].map(y => <option key={y} value={y}>{y}</option>)}
-              </select>
-            )}
-          </div>
+      <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-[#0B1F3A] tracking-tight">
+            {tr('Workers Accounts', 'ورکرز اکاؤنٹس', 'Workers Accounts')}
+          </h1>
 
-          <button onClick={openAddStaff} className="px-4 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold cursor-pointer shrink-0">
-            <Plus className="w-4 h-4 inline mr-1"/>نیا ورکر شامل کریں
+          <button
+            type="button"
+            onClick={openAddStaff}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#0B1F3A] hover:bg-[#102B4F] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4 text-[#E4B334] stroke-[2.5]" />
+            <span>{tr('Add Worker', 'نیا ورکر', 'Add Worker')}</span>
           </button>
         </div>
 
-        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3 mt-4">
+        <div className="flex flex-wrap items-center gap-2 pb-1">
+          <div className="inline-flex rounded-full bg-white border border-slate-200/80 p-1 shadow-[0_2px_8px_rgba(11,31,58,0.03)]">
+            {(['monthly', 'annual', 'all'] as const).map(mode => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setTeamPeriod(mode)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  teamPeriod === mode ? 'bg-[#0B1F3A] text-white' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {mode === 'monthly'
+                  ? tr('Monthly', 'ماہانہ', 'Mahana')
+                  : mode === 'annual'
+                    ? tr('Annual', 'سالانہ', 'Salana')
+                    : tr('All Time', 'مکمل', 'All Time')}
+              </button>
+            ))}
+          </div>
+          {teamPeriod === 'monthly' && (
+            <select
+              value={teamMonth}
+              onChange={e => setTeamMonth(Number(e.target.value))}
+              className="bg-white border border-slate-200/80 rounded-full px-3.5 py-2 text-xs font-bold text-[#0B1F3A] cursor-pointer shadow-[0_2px_8px_rgba(11,31,58,0.03)] focus:outline-none"
+            >
+              {teamMonthNames.map((m, idx) => <option key={m} value={idx}>{m}</option>)}
+            </select>
+          )}
+          {teamPeriod !== 'all' && (
+            <select
+              value={teamYear}
+              onChange={e => setTeamYear(Number(e.target.value))}
+              className="bg-white border border-slate-200/80 rounded-full px-3.5 py-2 text-xs font-bold text-[#0B1F3A] cursor-pointer shadow-[0_2px_8px_rgba(11,31,58,0.03)] focus:outline-none"
+            >
+              {[new Date().getFullYear(), new Date().getFullYear() - 1].map(y => <option key={y} value={y}>{y}</option>)}
+            </select>
+          )}
+        </div>
+
+        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {currentList.map(s => {
             const st = profileStats(s);
             const isTailor = isTailorMember(s);
+            const rateUnit =
+              st.payType === 'Monthly Salary'
+                ? tr('Monthly', 'ماہانہ', 'Monthly')
+                : st.payType === 'Per Piece'
+                  ? tr('Per Piece', 'فی پیس', 'Per Piece')
+                  : tr('Per Suit', 'فی سوٹ', 'Per Suit');
             return (
-              <button key={s.id} onClick={() => { setShowSelectedStaffPin(false); setSelectedStaff(s); }} className="text-start p-4 rounded-2xl border border-slate-200 hover:border-[#0B1F3A]/40 hover:shadow-sm transition cursor-pointer bg-white">
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => { setShowSelectedStaffPin(false); setSelectedStaff(s); }}
+                className="text-start p-4 rounded-2xl border border-slate-200/75 hover:border-[#0B1F3A]/30 hover:shadow-md shadow-[0_2px_10px_rgba(11,31,58,0.03)] transition-all cursor-pointer bg-white space-y-3.5"
+              >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className={`w-10 h-10 rounded-xl ${isTailor ? 'bg-[#FDF9EE] text-[#0B1F3A]' : 'bg-amber-50 text-amber-800 border border-amber-200'} flex items-center justify-center font-bold`}>
-                      {isTailor ? <UserRound className="w-5 h-5"/> : <BriefcaseBusiness className="w-5 h-5"/>}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-full bg-[#0B1F3A] text-white flex items-center justify-center font-bold text-sm shrink-0">
+                      {isTailor ? (s.name?.trim().charAt(0).toUpperCase() || <UserRound className="w-5 h-5"/>) : <BriefcaseBusiness className="w-5 h-5"/>}
                     </div>
-                    <div>
-                      <p className="text-sm font-bold text-slate-900">{s.name}</p>
-                      <p className="text-[11px] text-slate-500 font-mono">{s.phone || s.role}</p>
-                      <p className="text-[10px] font-semibold text-[#0B1F3A]/80 mt-0.5">
-                        {st.payType === 'Monthly Salary' ? 'ماہانہ تنخواہ' : st.payType === 'Per Piece' ? 'فی پیس' : 'فی سوٹ'}: Rs. {st.rate.toLocaleString()}
+                    <div className="min-w-0">
+                      <p className="text-sm sm:text-[15px] font-bold text-[#0B1F3A] truncate">{s.name}</p>
+                      <p dir="ltr" className="text-xs font-medium text-slate-400 tabular-nums text-start truncate">{s.phone || s.role}</p>
+                      <p className="text-[11px] font-semibold text-slate-500 mt-0.5 tabular-nums">
+                        {rateUnit}: <strong className="text-[#0B1F3A]">{st.rate.toLocaleString()}</strong>
                       </p>
                     </div>
                   </div>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${s.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
-                    {s.active ? 'فعال' : 'معطل'}
+                  <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${s.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                    {s.active && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+                    {s.active ? tr('Active', 'فعال', 'Active') : tr('Inactive', 'معطل', 'Inactive')}
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1.5 mt-3 text-center">
-                  <div className="bg-slate-50 rounded-lg p-2"><b className="text-sm font-mono text-[#0B1F3A]">{st.suitsCompleted}</b><p className="text-[10px] text-slate-600">مکمل سوٹ</p></div>
-                  <div className="bg-amber-50/70 rounded-lg p-2"><b className="text-sm font-mono text-amber-700">{st.pending}</b><p className="text-[10px] text-slate-600">جاری آرڈر</p></div>
-                  <div className="bg-emerald-50/70 rounded-lg p-2"><b className="text-sm font-mono text-emerald-700">{st.completed}</b><p className="text-[10px] text-slate-600">مکمل آرڈر</p></div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="bg-[#F6F7FA] rounded-xl p-2.5">
+                    <b className="text-base font-extrabold text-[#0B1F3A] tabular-nums block leading-none">{st.suitsCompleted}</b>
+                    <p className="text-[10px] font-semibold text-slate-500 mt-1">{tr('Suits', 'سوٹ', 'Suits')}</p>
+                  </div>
+                  <div className="bg-amber-50/70 rounded-xl p-2.5">
+                    <b className="text-base font-extrabold text-amber-700 tabular-nums block leading-none">{st.pending}</b>
+                    <p className="text-[10px] font-semibold text-slate-500 mt-1">{tr('Pending', 'جاری', 'Pending')}</p>
+                  </div>
+                  <div className="bg-emerald-50/70 rounded-xl p-2.5">
+                    <b className="text-base font-extrabold text-emerald-700 tabular-nums block leading-none">{st.completed}</b>
+                    <p className="text-[10px] font-semibold text-slate-500 mt-1">{tr('Done', 'مکمل', 'Done')}</p>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1.5 mt-2 text-center border-t border-slate-100 pt-2">
-                  <div><p className="text-[10px] text-slate-500">بنی رقم</p><b className="text-xs font-mono text-[#0B1F3A]">Rs. {st.estimated.toLocaleString()}</b></div>
-                  <div><p className="text-[10px] text-slate-500">وصول</p><b className="text-xs font-mono text-emerald-700">Rs. {st.paid.toLocaleString()}</b></div>
-                  <div><p className="text-[10px] text-slate-500">باقی</p><b className="text-xs font-mono text-rose-600">Rs. {st.balance.toLocaleString()}</b></div>
+                <div className="grid grid-cols-3 gap-2 text-center pt-2.5 border-t border-slate-100">
+                  <div>
+                    <p className="text-[10px] font-semibold text-slate-400 uppercase">{tr('Earned', 'بنی رقم', 'Earned')}</p>
+                    <b dir="ltr" className="text-sm font-extrabold text-[#0B1F3A] tabular-nums">{st.estimated.toLocaleString()}</b>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold text-slate-400 uppercase">{tr('Paid', 'وصول', 'Paid')}</p>
+                    <b dir="ltr" className="text-sm font-extrabold text-emerald-700 tabular-nums">{st.paid.toLocaleString()}</b>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold text-slate-400 uppercase">{tr('Balance', 'باقی', 'Balance')}</p>
+                    <b dir="ltr" className="text-sm font-extrabold text-rose-600 tabular-nums">{st.balance.toLocaleString()}</b>
+                  </div>
                 </div>
               </button>
             );
           })}
           {!currentList.length && (
-            <div className="sm:col-span-2 xl:col-span-3 p-10 text-center border border-dashed rounded-xl text-xs text-slate-500">
-              ابھی کوئی ورکر شامل نہیں کیا گیا۔
+            <div className="sm:col-span-2 xl:col-span-3 p-10 text-center bg-white border border-dashed border-slate-200 rounded-2xl text-xs text-slate-400 font-medium">
+              {tr('No workers added yet.', 'ابھی کوئی ورکر شامل نہیں کیا گیا۔', 'Abhi koi worker add nahi kiya gaya.')}
             </div>
           )}
         </div>
-      </>
+      </div>
     );
   })())}
  {open==='language'&&<div className="space-y-6">
@@ -1419,174 +1582,251 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
      </div>
    </div>
  </div>}
- {!teamOnly && <div className="pt-5 mt-5 border-t flex justify-end"><button onClick={save} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold"><Save className="w-4 h-4"/>{tr('Save Settings', 'سیٹنگز محفوظ کریں', 'Settings Mehfooz Karein')}</button></div>}</div></div>
+ {!teamOnly && open !== 'backup' && <div className="pt-5 mt-5 border-t flex justify-end"><button onClick={save} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-semibold cursor-pointer"><Save className="w-4 h-4"/>{tr('Save Settings', 'سیٹنگز محفوظ کریں', 'Settings Mehfooz Karein')}</button></div>}</div></div>
   {staffModal && (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl w-full max-w-2xl p-4 sm:p-6 shadow-2xl max-h-[calc(100vh-2rem)] overflow-y-auto">
-        <div dir="rtl" className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <span className="text-lg">✂️</span>
-            <h2 className="text-base font-bold text-slate-900">
-              {selectedStaff ? 'ورکر کی معلومات تبدیل کریں' : 'نیا ورکر شامل کریں'}
+    <div
+      dir={isRTL ? 'rtl' : 'ltr'}
+      onClick={() => setStaffModal(false)}
+      className="fixed inset-0 z-50 bg-[#0B1F3A]/55 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200/80 overflow-hidden my-auto max-h-[calc(100vh-2rem)] flex flex-col"
+      >
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#0B1F3A] text-[#E4B334] flex items-center justify-center shrink-0">
+              <UserRound className="w-5 h-5" />
+            </div>
+            <h2 className="text-lg font-extrabold text-[#0B1F3A]">
+              {selectedStaff
+                ? tr('Edit Worker', 'ورکر ترمیم کریں', 'Edit Worker')
+                : tr('Add Worker', 'نیا ورکر شامل کریں', 'Add Worker')}
             </h2>
           </div>
-          <button onClick={() => setStaffModal(false)} className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition cursor-pointer">
-            <X className="w-5 h-5"/>
+          <button
+            type="button"
+            onClick={() => setStaffModal(false)}
+            className="w-8 h-8 rounded-full text-slate-400 hover:text-[#0B1F3A] hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <X className="w-4.5 h-4.5" />
           </button>
         </div>
 
-        {/* Simple Urdu Worker Form */}
-        {staffCategory === 'tailor' && (
-          <div dir="rtl" className="space-y-4 mt-4">
-            <div className="p-3.5 bg-emerald-50/60 border border-emerald-200/80 rounded-xl space-y-3">
-              <div>
-                <p className="text-xs font-bold text-[#0B1F3A]">لاگ ان کی تفصیلات (موبائل نمبر اور پن کوڈ)</p>
-                <p className="text-[11px] text-slate-600">ورکر اس موبائل نمبر اور 4 سے 6 ہندسوں کے پن کوڈ سے اپنا اکاؤنٹ لاگ ان کر سکے گا۔</p>
-              </div>
-              <div className="grid sm:grid-cols-3 gap-2.5">
-                <Field label="ورکر کا نام *" value={staffName} onChange={setStaffName} placeholder="مثلاً: استاد اسلم" />
-                <Field label="موبائل نمبر (لاگ ان) *" value={staffPhone} onChange={setStaffPhone} placeholder="03001234567" />
+        <div className="px-6 py-5 overflow-y-auto space-y-4 flex-1">
+          {staffCategory === 'tailor' ? (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">پن کوڈ (4 سے 6 ہندسے) *</label>
-                  <div className="relative mt-1.5">
+                  <label className="block text-xs font-bold text-[#0B1F3A] mb-1">
+                    {tr('Full Name', 'ورکر کا نام', 'Full Name')} *
+                  </label>
+                  <input
+                    type="text"
+                    value={staffName}
+                    onChange={e => setStaffName(e.target.value)}
+                    placeholder={tr('e.g. Aslam Khan', 'مثلاً: اسلم خان', 'e.g. Aslam Khan')}
+                    className="w-full px-3.5 py-2.5 bg-[#F6F7FA] focus:bg-white border border-slate-200 focus:border-[#0B1F3A] rounded-xl text-sm font-medium text-[#0B1F3A] outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#0B1F3A] mb-1">
+                    {tr('Mobile (Login)', 'موبائل نمبر (لاگ ان)', 'Mobile (Login)')} *
+                  </label>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={staffPhone}
+                    onChange={e => setStaffPhone(e.target.value)}
+                    placeholder="0300 1234567"
+                    className="w-full px-3.5 py-2.5 bg-[#F6F7FA] focus:bg-white border border-slate-200 focus:border-[#0B1F3A] rounded-xl text-sm font-medium text-[#0B1F3A] tabular-nums text-start outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-[#0B1F3A] mb-1">
+                    {tr('Login PIN (6 digits)', 'پن کوڈ (6 ہندسے)', 'Login PIN (6 digits)')} *
+                  </label>
+                  <div className="relative">
                     <input
                       type={showStaffPin ? 'text' : 'password'}
                       inputMode="numeric"
+                      dir="ltr"
+                      minLength={6}
                       maxLength={6}
                       value={staffPin}
                       onChange={e => setStaffPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="مثلاً 1234"
-                      className="w-full px-3.5 py-2.5 pr-9 bg-white border border-slate-200 rounded-xl text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A]"
+                      placeholder="123456"
+                      className="w-full px-3.5 py-2.5 pe-10 bg-[#F6F7FA] focus:bg-white border border-slate-200 focus:border-[#0B1F3A] rounded-xl text-sm font-bold text-[#0B1F3A] tabular-nums text-start outline-hidden"
                     />
                     <button
                       type="button"
                       onClick={() => setShowStaffPin(!showStaffPin)}
-                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                      title={showStaffPin ? 'چھپائیں' : 'دیکھیں'}
+                      className="absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0B1F3A] cursor-pointer"
                     >
                       {showStaffPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
-              </div>
-            </div>
 
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-bold text-slate-700 mb-1.5 block">ورکر کا کام / عہدہ</label>
-                <select 
-                  value={staffRole} 
-                  onChange={e => setStaffRole(e.target.value)} 
-                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
-                >
-                  <option value="Worker">ورکر / کاریگر</option>
-                  <option value="Master Tailor">ماسٹر درزی</option>
-                  <option value="Master Cutter">ماسٹر کٹر</option>
-                  <option value="Stitching Specialist">سلائی کاریگر</option>
-                  <option value="Presser & Finisher">پریس اور فنشنگ</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-700 mb-1.5 block">تنخواہ / اجرت کا طریقہ</label>
-                <select value={payType} onChange={e => setPayType(e.target.value as any)} className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold">
-                  <option value="Monthly Salary">ماہانہ تنخواہ</option>
-                  <option value="Per Suit">فی سوٹ</option>
-                  <option value="Per Piece">فی پیس</option>
-                </select>
+                <div>
+                  <label className="block text-xs font-bold text-[#0B1F3A] mb-1">
+                    {tr('Role', 'کام / عہدہ', 'Role')}
+                  </label>
+                  <select
+                    value={staffRole}
+                    onChange={e => setStaffRole(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-[#F6F7FA] focus:bg-white border border-slate-200 focus:border-[#0B1F3A] rounded-xl text-sm font-semibold text-[#0B1F3A] outline-hidden"
+                  >
+                    <option value="Worker">{tr('Worker / Karigar', 'ورکر / کاریگر', 'Worker')}</option>
+                    <option value="Master Tailor">{tr('Master Tailor', 'ماسٹر درزی', 'Master Tailor')}</option>
+                    <option value="Master Cutter">{tr('Master Cutter', 'ماسٹر کٹر', 'Master Cutter')}</option>
+                    <option value="Stitching Specialist">{tr('Stitching Specialist', 'سلائی کاریگر', 'Stitching Specialist')}</option>
+                    <option value="Presser & Finisher">{tr('Presser & Finisher', 'پریس اور فنشنگ', 'Presser & Finisher')}</option>
+                  </select>
+                </div>
               </div>
 
-              <Field label={payType === 'Monthly Salary' ? 'ماہانہ تنخواہ (روپے)' : 'فی سوٹ ریٹ (روپے)'} value={payRate} onChange={setPayRate} type="number" placeholder="مثلاً 25000 یا 600" />
-              <Field label="شمولیت کی تاریخ" value={joiningDate} onChange={setJoiningDate} type="date" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-[#0B1F3A] mb-1">
+                    {tr('Pay Type', 'اجرت کا طریقہ', 'Pay Type')}
+                  </label>
+                  <select
+                    value={payType}
+                    onChange={e => setPayType(e.target.value as any)}
+                    className="w-full px-3.5 py-2.5 bg-[#F6F7FA] focus:bg-white border border-slate-200 focus:border-[#0B1F3A] rounded-xl text-sm font-semibold text-[#0B1F3A] outline-hidden"
+                  >
+                    <option value="Per Suit">{tr('Per Suit', 'فی سوٹ', 'Per Suit')}</option>
+                    <option value="Monthly Salary">{tr('Monthly Salary', 'ماہانہ تنخواہ', 'Monthly Salary')}</option>
+                    <option value="Per Piece">{tr('Per Piece', 'فی پیس', 'Per Piece')}</option>
+                  </select>
+                </div>
 
+                <div>
+                  <label className="block text-xs font-bold text-[#0B1F3A] mb-1">
+                    {payType === 'Monthly Salary'
+                      ? tr('Monthly Salary', 'ماہانہ تنخواہ', 'Monthly Salary')
+                      : tr('Rate Per Suit', 'فی سوٹ ریٹ', 'Rate Per Suit')}
+                  </label>
+                  <input
+                    type="number"
+                    dir="ltr"
+                    value={payRate}
+                    onChange={e => setPayRate(e.target.value)}
+                    placeholder={payType === 'Monthly Salary' ? '25000' : '600'}
+                    className="w-full px-3.5 py-2.5 bg-[#F6F7FA] focus:bg-white border border-slate-200 focus:border-[#0B1F3A] rounded-xl text-sm font-bold text-[#0B1F3A] tabular-nums text-start outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-[#0B1F3A] mb-1">
+                    {tr('Joining Date', 'شمولیت کی تاریخ', 'Joining Date')}
+                  </label>
+                  <input
+                    type="date"
+                    dir="ltr"
+                    value={joiningDate}
+                    onChange={e => setJoiningDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-[#F6F7FA] focus:bg-white border border-slate-200 focus:border-[#0B1F3A] rounded-xl text-sm font-medium text-[#0B1F3A] outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#0B1F3A] mb-1">
+                    {tr('Note (Optional)', 'نوٹ (اختیاری)', 'Note')}
+                  </label>
+                  <input
+                    type="text"
+                    value={staffNotes}
+                    onChange={e => setStaffNotes(e.target.value)}
+                    placeholder={tr('Optional note...', 'کوئی نوٹ...', 'Optional note...')}
+                    className="w-full px-3.5 py-2.5 bg-[#F6F7FA] focus:bg-white border border-slate-200 focus:border-[#0B1F3A] rounded-xl text-sm text-[#0B1F3A] outline-hidden"
+                  />
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="grid sm:grid-cols-2 gap-3.5">
+              <Field label="Full Name *" value={staffName} onChange={setStaffName} placeholder="e.g. Asim Raza" />
+              <Field label="Mobile (Login) *" value={staffPhone} onChange={setStaffPhone} placeholder="03001234567" />
               <div className="sm:col-span-2">
-                <label className="text-xs font-bold text-slate-700 mb-1 block">دیگر تفصیل / نوٹ (اختیاری)</label>
-                <textarea value={staffNotes} onChange={e => setStaffNotes(e.target.value)} placeholder="کام سے متعلق کوئی نوٹ لکھیں..." className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" rows={2} />
+                <label className="text-xs font-bold text-[#0B1F3A] mb-1 block">Role *</label>
+                <select
+                  value={staffRoleType}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setStaffRoleType(val);
+                    setStaffRole(val === 'cashier' ? 'POS Cashier' : val === 'manager' ? 'Store Manager' : val === 'admin' ? 'System Admin' : 'Inventory Staff');
+                  }}
+                  className="w-full px-3.5 py-2.5 bg-[#F6F7FA] border border-slate-200 rounded-xl text-sm font-semibold text-[#0B1F3A]"
+                >
+                  <option value="cashier">POS Cashier</option>
+                  <option value="inventory_staff">Stock Incharge</option>
+                  <option value="manager">Store Manager</option>
+                  <option value="admin">System Admin</option>
+                </select>
               </div>
+              <Field label="Login PIN (4–6 digits) *" value={staffPin} onChange={setStaffPin} type="password" placeholder="1234" />
+              <Field label="Email (Optional)" value={loginEmail} onChange={setLoginEmail} type="email" placeholder="name@example.com" />
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Inventory & POS User Form */}
-        {staffCategory === 'inventory' && (
-          <div className="grid sm:grid-cols-2 gap-3 mt-4">
-            <Field label="User Full Name *" value={staffName} onChange={setStaffName} placeholder="e.g. Asim Raza (Cashier)" />
-            <Field label="Mobile Number (Login ID) *" value={staffPhone} onChange={setStaffPhone} placeholder="0300-1234567" />
-            
-            <div className="sm:col-span-2">
-              <label className="text-xs font-bold text-slate-700 mb-1.5 block">Inventory Access Role *</label>
-              <select 
-                value={staffRoleType} 
-                onChange={e => {
-                  const val = e.target.value;
-                  setStaffRoleType(val);
-                  setStaffRole(val === 'cashier' ? 'POS Cashier' : val === 'manager' ? 'Store Manager' : val === 'admin' ? 'System Admin' : 'Inventory Staff');
-                }} 
-                className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
-              >
-                <option value="cashier">POS Cashier (Direct to POS &amp; Inventory Counter)</option>
-                <option value="inventory_staff">Stock Incharge (Catalog &amp; Stock Count)</option>
-                <option value="manager">Store Manager (Inventory Operations &amp; Reports)</option>
-                <option value="admin">System Admin (Full Inventory Administration)</option>
-              </select>
-            </div>
-
-            {/* Login Credentials & PIN for Inventory / POS Staff */}
-            <div className="sm:col-span-2 p-3.5 bg-emerald-50/60 border border-emerald-200/80 rounded-xl space-y-2">
-              <p className="text-xs font-bold text-[#0B1F3A]">POS / Inventory Login PIN</p>
-              <p className="text-[11px] text-slate-600">The cashier or inventory user will log in on mobile/tablet using their mobile number and this PIN.</p>
-              <div className="grid sm:grid-cols-2 gap-2.5 pt-1">
-                <Field label="Security PIN (4-6 Digits) *" value={staffPin} onChange={setStaffPin} type="password" placeholder="e.g. 123456" />
-                <Field label="Optional Email" value={loginEmail} onChange={setLoginEmail} type="email" placeholder="cashier@darzzy.app (optional)" />
-              </div>
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="text-xs font-bold text-slate-700 mb-1 block">Notes (Optional)</label>
-              <textarea value={staffNotes} onChange={e => setStaffNotes(e.target.value)} placeholder="Shift timings, branch assignment notes..." className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" rows={2} />
-            </div>
-          </div>
-        )}
-
-        {/* Modal Actions */}
-        <div dir="rtl" className="flex items-center justify-between mt-5 pt-3 border-t border-slate-100">
+        {/* Clean White Footer */}
+        <div className="px-6 py-4 bg-white border-t border-slate-100 flex items-center justify-between gap-2 shrink-0">
           <div>
             {selectedStaff && (
-              <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={async () => {
-                  if (confirm(`کیا آپ ${selectedStaff.name} کو حذف کرنا چاہتے ہیں؟`)) {
+                  const ok = confirm(
+                    tr(
+                      `Delete ${selectedStaff.name}?`,
+                      `کیا آپ ${selectedStaff.name} کو حذف کرنا چاہتے ہیں؟`,
+                      `Delete ${selectedStaff.name}?`
+                    )
+                  );
+                  if (ok) {
                     await onDeleteStaff(selectedStaff.id);
                     setStaffModal(false);
                   }
-                }} 
-                className="px-3.5 py-2 rounded-xl text-red-600 bg-red-50 hover:bg-red-100 text-xs font-bold transition cursor-pointer"
+                }}
+                className="px-3 py-2 rounded-xl text-rose-600 bg-rose-50 hover:bg-rose-100 text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1"
               >
-                <Trash2 className="w-3.5 h-3.5 inline ml-1"/>حذف کریں
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{tr('Delete', 'حذف کریں', 'Delete')}</span>
               </button>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <button 
-              type="button" 
-              onClick={() => setStaffModal(false)} 
-              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
+            <button
+              type="button"
+              onClick={() => setStaffModal(false)}
+              className="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
             >
-              منسوخ کریں
+              {tr('Cancel', 'منسوخ', 'Cancel')}
             </button>
-            <button 
-              type="button" 
-              disabled={isSubmittingStaff} 
-              onClick={submitStaff} 
-              className="px-5 py-2 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] disabled:opacity-50 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+            <button
+              type="button"
+              disabled={isSubmittingStaff}
+              onClick={submitStaff}
+              className="px-5 py-2 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               {isSubmittingStaff ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-white" />
-                  <span>محفوظ ہو رہا ہے...</span>
+                  <Loader2 className="w-4 h-4 animate-spin text-[#E4B334]" />
+                  <span>{tr('Saving...', 'محفوظ ہو رہا ہے...', 'Saving...')}</span>
                 </>
               ) : (
-                <span>{selectedStaff ? 'تبدیلیاں محفوظ کریں' : staffCategory === 'tailor' ? 'ورکر محفوظ کریں' : 'صارف شامل کریں'}</span>
+                <span>
+                  {selectedStaff
+                    ? tr('Save Changes', 'محفوظ کریں', 'Save Changes')
+                    : tr('Save Worker', 'ورکر محفوظ کریں', 'Save Worker')}
+                </span>
               )}
             </button>
           </div>
@@ -1594,41 +1834,51 @@ export const SettingsView:React.FC<Props>=({workshop,subscription,initialSection
       </div>
     </div>
   )}
- {(() => { const activeStaff = selectedStaff ? (staff.find(x => x.id === selectedStaff.id) || selectedStaff) : null; if (!activeStaff) return null; const st = profileStats(activeStaff); return <div dir="rtl" className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-  <div className="bg-white rounded-2xl w-full max-w-4xl p-4 sm:p-6 shadow-2xl max-h-[calc(100vh-2rem)] overflow-y-auto">
-   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+ {(() => { const activeStaff = selectedStaff ? (staff.find(x => x.id === selectedStaff.id) || selectedStaff) : null; if (!activeStaff) return null; const st = profileStats(activeStaff); return <div dir={isRTL ? 'rtl' : 'ltr'} className="fixed inset-0 z-50 bg-[#0B1F3A]/55 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto" onClick={()=>setSelectedStaff(null)}>
+  <div className="bg-white rounded-3xl w-full max-w-3xl p-5 sm:p-6 shadow-2xl border border-slate-200/80 max-h-[calc(100vh-2rem)] overflow-y-auto space-y-5" onClick={e=>e.stopPropagation()}>
+   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-4 border-b border-slate-100">
     <div>
-      <h2 className="text-xl font-bold text-[#0B1F3A]">{activeStaff.name}</h2>
-      <p className="text-xs text-slate-500">{activeStaff.phone || 'موبائل نمبر درج نہیں'} · {st.payType === 'Monthly Salary' ? 'ماہانہ تنخواہ' : st.payType === 'Per Piece' ? 'فی پیس' : 'فی سوٹ'} · Rs. {st.rate.toLocaleString()}</p>
+      <h2 className="text-xl font-extrabold text-[#0B1F3A]">{activeStaff.name}</h2>
+      <p dir="ltr" className="text-xs text-slate-500 font-medium tabular-nums text-start mt-0.5">{activeStaff.phone || '—'} · {st.payType === 'Monthly Salary' ? tr('Monthly Salary', 'ماہانہ تنخواہ', 'Monthly') : st.payType === 'Per Piece' ? tr('Per Piece', 'فی پیس', 'Per Piece') : tr('Per Suit', 'فی سوٹ', 'Per Suit')} · {st.rate.toLocaleString()}</p>
       <div className="flex items-center gap-2 mt-2 flex-wrap">
-        <span className={`inline-flex text-[10px] font-bold px-2 py-1 rounded-full ${activeStaff.active?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'}`}>{activeStaff.active?'فعال':'معطل'}</span>
+        <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${activeStaff.active?'bg-emerald-50 text-emerald-700':'bg-slate-100 text-slate-500'}`}>{activeStaff.active && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}{activeStaff.active?tr('Active','فعال','Active'):tr('Inactive','معطل','Inactive')}</span>
         {activeStaff.pin && (
-          <button type="button" onClick={() => setShowSelectedStaffPin(!showSelectedStaffPin)} className="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-[#EEF3F9] text-[#0B1F3A] border border-[#0B1F3A]/15 cursor-pointer">
+          <button type="button" onClick={() => setShowSelectedStaffPin(!showSelectedStaffPin)} className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F4F5F7] text-[#0B1F3A] tabular-nums cursor-pointer">
             <KeyRound className="w-3 h-3" />
-            <span>پن کوڈ: {showSelectedStaffPin ? activeStaff.pin : '••••'}</span>
+            <span>PIN: {showSelectedStaffPin ? activeStaff.pin : '••••'}</span>
             {showSelectedStaffPin ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
           </button>
         )}
       </div>
     </div>
-    <div className="flex items-center gap-2"><button type="button" onClick={()=>{setSelectedStaff(null);openEditStaff(activeStaff)}} className="px-3 py-2 rounded-lg bg-slate-100 text-slate-800 text-xs font-semibold cursor-pointer">ترمیم / پن</button><button type="button" onClick={toggleSelectedStaff} className={`px-3 py-2 rounded-lg text-xs font-semibold cursor-pointer ${activeStaff.active?'bg-amber-50 text-amber-700':'bg-emerald-50 text-emerald-700'}`}>{activeStaff.active?'معطل کریں':'فعال کریں'}</button><button type="button" onClick={deleteSelectedStaff} className="px-3 py-2 rounded-lg bg-red-50 text-red-600 text-xs font-semibold cursor-pointer"><Trash2 className="w-3.5 h-3.5 inline ml-1"/>حذف</button><button type="button" onClick={()=>setSelectedStaff(null)} className="shrink-0 p-2 rounded-lg hover:bg-slate-100 active:scale-[0.96] cursor-pointer"><X className="w-5 h-5"/></button></div>
+    <div className="flex items-center gap-1.5 flex-wrap">
+      <button type="button" onClick={()=>{setSelectedStaff(null);openEditStaff(activeStaff)}} className="px-3 py-1.5 rounded-xl bg-[#F4F5F7] hover:bg-slate-200 text-[#0B1F3A] text-xs font-bold cursor-pointer">{tr('Edit', 'ترمیم', 'Edit')}</button>
+      <button type="button" onClick={toggleSelectedStaff} className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${activeStaff.active?'bg-amber-50 text-amber-700':'bg-emerald-50 text-emerald-700'}`}>{activeStaff.active?tr('Deactivate','معطل کریں','Deactivate'):tr('Activate','فعال کریں','Activate')}</button>
+      <button type="button" onClick={deleteSelectedStaff} className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold cursor-pointer inline-flex items-center gap-1"><Trash2 className="w-3.5 h-3.5"/>{tr('Delete','حذف','Delete')}</button>
+      <button type="button" onClick={()=>setSelectedStaff(null)} className="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 flex items-center justify-center cursor-pointer"><X className="w-4.5 h-4.5"/></button>
+    </div>
    </div>
-   <>
-    <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 mt-5">
+   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
      {[
-       ['مکمل سوٹ', st.suitsCompleted, `${st.pendingSuits} جاری`],
-       ['جاری آرڈر', st.pending, ''],
-       ['مکمل آرڈر', st.completed, ''],
-       ['بنی ہوئی رقم', `Rs. ${st.estimated.toLocaleString()}`, st.payType === 'Monthly Salary' ? 'ماہانہ تنخواہ' : `${st.suitsCompleted} × Rs. ${st.rate.toLocaleString()}`],
-       ['وصول شدہ', `Rs. ${st.paid.toLocaleString()}`, ''],
-       ['باقی رقم', `Rs. ${st.balance.toLocaleString()}`, ''],
-     ].map(([a,b,sub])=><div className="p-3 rounded-xl bg-slate-50 border text-center" key={String(a)}><b className="text-sm sm:text-base font-mono text-[#0B1F3A]">{b}</b><p className="text-[11px] text-slate-600 mt-0.5">{a}</p>{sub && <p className="text-[10px] text-slate-400 font-mono mt-0.5">{sub}</p>}</div>)}
-    </div>
-    <div className="mt-6"><div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3"><h3 className="text-sm font-bold text-[#0B1F3A]">آرڈرز اور کام کی تفصیل</h3></div>
-     <div className="space-y-2">{st.a.map(a=>{const o=orders.find(x=>x.id===a.orderId);const done=st.isAssignDone(a);const qty=st.getSuitQty(a.orderId);const ordAmt=st.payType==='Monthly Salary'?0:(qty*st.rate);const dateLabel=(a.completedAt||a.assignedAt)?new Date(a.completedAt||a.assignedAt).toLocaleDateString('en-GB'):'';return <div key={a.id} className="p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white"><div className="flex-1 min-w-0"><div className="flex flex-wrap items-center gap-2"><b className="text-xs font-mono text-[#0B1F3A]">{o?.orderNumber?`HF-${String(o.orderNumber).padStart(3,'0')}`:'آرڈر'}</b><span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${done?'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-700'}`}>{done?'مکمل':'جاری'}</span><span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">{qty} سوٹ</span>{dateLabel&&<span className="text-[10px] text-slate-400 font-mono">{dateLabel}</span>}</div><p className="text-[11px] text-slate-600 mt-1">{o?.customerName||''} · {o?.garment || a.workType}{o?.fabric ? ` · ${o.fabric}` : ''}</p></div><div className="flex items-center gap-2.5 shrink-0">{st.payType !== 'Monthly Salary' ? <div className="text-end"><p className={`text-xs font-bold font-mono ${done ? 'text-emerald-700' : 'text-amber-700'}`}>{done ? `Rs. ${ordAmt.toLocaleString()}` : `متوقع: Rs. ${ordAmt.toLocaleString()}`}</p><p className="text-[10px] text-slate-400 font-mono">{qty} × Rs. {st.rate.toLocaleString()}</p></div> : <span className="text-[11px] text-slate-500">ماہانہ تنخواہ</span>}{!done&&<button type="button" onClick={()=>onUpdateAssignment(a.id,{status:'Completed',completedAt:new Date().toISOString()})} className="px-3 py-2 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-semibold cursor-pointer">مکمل کریں</button>}{done&&o?.status!=='Completed'&&<button type="button" onClick={()=>confirmAssignmentOrder(a.orderId)} className="px-3 py-2 bg-[#0B1F3A] text-white rounded-lg text-xs font-semibold cursor-pointer">مکمل کنفرم کریں</button>}</div></div>})}{!st.a.length&&<div className="p-8 text-center text-xs text-slate-500 border border-dashed rounded-xl">اس مدت میں کوئی آرڈر موجود نہیں۔</div>}</div>
-    </div>
-    <div className="mt-6 p-4 rounded-xl border"><div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div><h3 className="text-sm font-bold text-[#0B1F3A]">تنخواہ / ادائیگیوں کا ریکارڈ</h3><p className="text-[11px] text-slate-600">بنی ہوئی رقم: Rs. {st.estimated.toLocaleString()} · وصول شدہ: Rs. {st.paid.toLocaleString()} · باقی: Rs. {st.balance.toLocaleString()}</p></div><button type="button" onClick={()=>{setPaymentStaff(activeStaff);setPaymentAmount('');setPaymentNote('')}} className="px-3.5 py-2 bg-[#0B1F3A] text-white rounded-lg text-xs font-semibold cursor-pointer"><Banknote className="w-3.5 h-3.5 inline ml-1"/>ادائیگی درج کریں</button></div><div className="mt-3 space-y-2">{staffPayments.filter(p=>p.staffId===activeStaff.id).slice(0,10).map(p=><div key={p.id} className="flex justify-between text-xs p-2.5 rounded-lg bg-slate-50"><span>{p.paymentType} · {new Date(p.paymentDate).toLocaleDateString('en-GB')}</span><b className="font-mono text-emerald-700">Rs. {p.amount.toLocaleString()}</b></div>)}</div></div>
-   </>
+       [tr('Suits', 'مکمل سوٹ', 'Suits'), st.suitsCompleted, 'text-[#0B1F3A]', 'bg-[#F6F7FA]'],
+       [tr('Pending', 'جاری آرڈر', 'Pending'), st.pending, 'text-amber-700', 'bg-amber-50/70'],
+       [tr('Done', 'مکمل آرڈر', 'Done'), st.completed, 'text-emerald-700', 'bg-emerald-50/70'],
+       [tr('Earned', 'بنی رقم', 'Earned'), st.estimated.toLocaleString(), 'text-[#0B1F3A]', 'bg-[#F6F7FA]'],
+       [tr('Paid', 'وصول', 'Paid'), st.paid.toLocaleString(), 'text-emerald-700', 'bg-emerald-50/70'],
+       [tr('Balance', 'باقی', 'Balance'), st.balance.toLocaleString(), 'text-rose-600', 'bg-rose-50/70'],
+     ].map(([label, val, txt, bg])=><div className={`p-3 rounded-xl text-center ${bg}`} key={String(label)}><b dir="ltr" className={`text-base font-extrabold tabular-nums block ${txt}`}>{val}</b><p className="text-[10px] font-semibold text-slate-500 mt-0.5">{label}</p></div>)}
+   </div>
+   <div>
+     <h3 className="text-sm font-extrabold text-[#0B1F3A] mb-2.5">{tr('Assigned Orders', 'آرڈرز کی تفصیل', 'Assigned Orders')}</h3>
+     <div className="space-y-2">{st.a.map(a=>{const o=orders.find(x=>x.id===a.orderId);const done=st.isAssignDone(a);const qty=st.getSuitQty(a.orderId);const ordAmt=st.payType==='Monthly Salary'?0:(qty*st.rate);const dateLabel=(a.completedAt||a.assignedAt)?new Date(a.completedAt||a.assignedAt).toLocaleDateString('en-GB'):'';return <div key={a.id} className="p-3.5 rounded-2xl border border-slate-200/75 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-[#FAFBFD]"><div className="flex-1 min-w-0"><div className="flex flex-wrap items-center gap-2"><span dir="ltr" className="px-2 py-0.5 rounded-md bg-[#0B1F3A] text-white text-[11px] font-bold tabular-nums">{o?.orderNumber?`HF-${String(o.orderNumber).padStart(3,'0')}`:tr('Order','آرڈر','Order')}</span><span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${done?'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-700'}`}>{done?tr('Done','مکمل','Done'):tr('Pending','جاری','Pending')}</span><span className="text-[11px] font-semibold text-slate-500">{qty} {tr('Suit','سوٹ','Suit')}</span>{dateLabel&&<span dir="ltr" className="text-[11px] text-slate-400 tabular-nums">{dateLabel}</span>}</div><p className="text-xs font-semibold text-[#0B1F3A] mt-1">{o?.customerName||''} · {o?.garment || a.workType}</p></div><div className="flex items-center gap-2.5 shrink-0">{st.payType !== 'Monthly Salary' ? <div className="text-end"><p dir="ltr" className={`text-sm font-extrabold tabular-nums ${done ? 'text-emerald-700' : 'text-amber-700'}`}>{ordAmt.toLocaleString()}</p><p dir="ltr" className="text-[10px] text-slate-400 tabular-nums">{qty} × {st.rate.toLocaleString()}</p></div> : <span className="text-[11px] text-slate-500">{tr('Salary','تنخواہ','Salary')}</span>}{!done&&<button type="button" onClick={()=>onUpdateAssignment(a.id,{status:'Completed',completedAt:new Date().toISOString()})} className="px-3 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-bold cursor-pointer">{tr('Complete','مکمل کریں','Complete')}</button>}{done&&o?.status!=='Completed'&&<button type="button" onClick={()=>confirmAssignmentOrder(a.orderId)} className="px-3 py-1.5 bg-[#0B1F3A] text-white rounded-xl text-xs font-bold cursor-pointer">{tr('Confirm','کنفرم','Confirm')}</button>}</div></div>})}{!st.a.length&&<div className="p-6 text-center text-xs text-slate-400 border border-dashed rounded-xl">{tr('No orders in this period.','اس مدت میں کوئی آرڈر نہیں۔','No orders in this period.')}</div>}</div>
+   </div>
+   <div className="p-4 rounded-2xl border border-slate-200/75 space-y-3">
+     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+       <h3 className="text-sm font-extrabold text-[#0B1F3A]">{tr('Payments', 'ادائیگیوں کا ریکارڈ', 'Payments')}</h3>
+       <button type="button" onClick={()=>{setPaymentStaff(activeStaff);setPaymentAmount('');setPaymentNote('')}} className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0B1F3A] text-white rounded-xl text-xs font-bold cursor-pointer self-start sm:self-auto"><Banknote className="w-3.5 h-3.5 text-[#E4B334]"/>{tr('Record Payment','ادائیگی درج کریں','Record Payment')}</button>
+     </div>
+     <div className="space-y-1.5">{staffPayments.filter(p=>p.staffId===activeStaff.id).slice(0,10).map(p=><div key={p.id} className="flex justify-between items-center text-xs p-2.5 rounded-xl bg-[#F6F7FA]"><span className="font-semibold text-[#0B1F3A]">{p.paymentType} · <span dir="ltr" className="text-slate-400 tabular-nums">{new Date(p.paymentDate).toLocaleDateString('en-GB')}</span></span><b dir="ltr" className="text-sm font-extrabold text-emerald-700 tabular-nums">{p.amount.toLocaleString()}</b></div>)}</div>
+   </div>
   </div>
  </div>; })()}
  {handoverId&&<div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"><div className="bg-white rounded-2xl w-full max-w-md p-4 sm:p-6 max-h-[calc(100vh-2rem)] overflow-y-auto"><h2 className="font-semibold">Handover Work</h2><p className="text-xs text-slate-500 mt-1">Choose another active staff member for this work.</p><select value={handoverStaff} onChange={e=>setHandoverStaff(e.target.value)} className="w-full mt-4 px-3 py-2.5 border rounded-xl text-sm"><option value="">Select staff member</option>{staff.filter(s=>s.active&&s.id!==selectedStaff?.id).map(s=><option key={s.id} value={s.id}>{s.name} · {s.role}</option>)}</select><Field label="Handover Note" value={handoverNote} onChange={setHandoverNote} placeholder="Optional reason / note"/><div className="flex justify-end gap-2 mt-5"><button onClick={()=>setHandoverId(null)} className="px-4 py-2 bg-slate-100 rounded-xl text-xs">Cancel</button><button disabled={!handoverStaff} onClick={async()=>{try{const a=assignments.find(x=>x.id===handoverId);if(a&&selectedStaff)await onHandover(handoverId,handoverStaff,a.workType,handoverNote);setHandoverId(null)}catch(e:any){setError(e.message||'Handover failed')}}} className="px-4 py-2 bg-[#0B1F3A] text-white rounded-xl text-xs disabled:opacity-50">Confirm Handover</button></div></div></div>}

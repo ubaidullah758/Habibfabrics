@@ -7,7 +7,7 @@ import React, { useState, useEffect, Suspense, useRef } from 'react';
 import { Boxes, Crown, ArrowRight } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { Customer, ActiveTab, CustomerNote, CustomerMeasurementRecord, MeasurementUnit } from './types';
-import { fetchCustomers, fetchOrders, fetchPayments, updateBusinessProfile, getCurrentBusinessId, createCustomer, updateCustomer, saveMeasurement, deleteMeasurement, createOrder, updateOrder, deleteOrder, createPayment, deletePayment, deleteCustomer, fetchStaff, createStaff, createStaffWithLogin, getCurrentStaffContext, fetchStaffAssignedOrders, updateStaff, deleteStaff, fetchStaffAssignments, createStaffAssignment, updateStaffAssignment, handoverStaffAssignment, fetchStaffPayments, createStaffPayment, setAssignmentsCompletedForOrder, fetchAuthoritativeSubscriptionPlan, syncStaffToCloud, fetchStaffFromCloud, syncAssignmentsToCloud, syncInventoryToCloud, fetchInventoryFromCloud } from './lib/darzzyDb';
+import { fetchCustomers, fetchOrders, fetchPayments, updateBusinessProfile, getCurrentBusinessId, resolveCandidateBusinessUuids, ensureBusinessRecordExists, isUuidString, createCustomer, updateCustomer, saveMeasurement, deleteMeasurement, createOrder, updateOrder, deleteOrder, createPayment, deletePayment, deleteCustomer, fetchStaff, createStaff, createStaffWithLogin, getCurrentStaffContext, fetchStaffAssignedOrders, updateStaff, deleteStaff, fetchStaffAssignments, createStaffAssignment, updateStaffAssignment, handoverStaffAssignment, fetchStaffPayments, createStaffPayment, setAssignmentsCompletedForOrder, fetchAuthoritativeSubscriptionPlan, syncStaffToCloud, fetchStaffFromCloud, syncAssignmentsToCloud, syncInventoryToCloud, fetchInventoryFromCloud } from './lib/darzzyDb';
 import { Navbar } from './components/Navbar';
 import { TopHeader } from './components/TopHeader';
 import { DashboardView } from './components/DashboardView';
@@ -779,7 +779,7 @@ export default function App() {
         }
 
         if (mounted) {
-          if (fetchSuccess && rows.length > 0) {
+          if (fetchSuccess) {
             const { unique } = deduplicateCustomerList(rows);
             saveCachedCustomers(businessId, unique);
             setCustomers(unique);
@@ -879,7 +879,7 @@ export default function App() {
         }
 
         if (mounted) {
-          if (fetchSuccess && rows.length > 0) {
+          if (fetchSuccess) {
             const { unique } = deduplicateOrderList(rows);
             saveCachedOrders(businessId, unique);
             setOrders(unique);
@@ -957,7 +957,7 @@ export default function App() {
         }
 
         if (mounted) {
-          if (fetchSuccess && rows.length > 0) {
+          if (fetchSuccess) {
             saveCachedPayments(businessId, rows);
             setPayments(rows);
           } else if (initialCached.length > 0) {
@@ -1698,10 +1698,7 @@ export default function App() {
     try {
       const bizId = await getEffectiveBusinessId();
 
-      if (!customerToEdit && subscription?.customer_limit != null && customers.length >= subscription.customer_limit) {
-        showPlanLimit(`Customer limit reached. Your ${subscription.plan_id === 'professional' ? 'Professional' : 'Starter'} plan allows up to ${subscription.customer_limit} customers. Upgrade your plan to add more.`);
-        return;
-      }
+      // Dedicated client mode: no customer limits
 
       if (customerToEdit) {
         const saved = await persistCustomer(customerToEdit.id, data);
@@ -1826,17 +1823,7 @@ export default function App() {
       const customer = customers.find(c => c.id === customerId) || quickOrderCustomer;
       if (!customer) throw new Error('Customer not found.');
 
-      if (subscription?.monthly_order_limit != null) {
-        const now = new Date();
-        const monthOrders = orders.filter(o => {
-          const d = new Date(o.date);
-          return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-        }).length;
-        if (monthOrders >= subscription.monthly_order_limit) {
-          showPlanLimit(`Monthly order limit reached. Your ${subscription.plan_id === 'professional' ? 'Professional' : 'Starter'} plan allows ${subscription.monthly_order_limit} orders per month. Upgrade your plan to continue.`);
-          return;
-        }
-      }
+      // Dedicated client mode: no monthly order limits
 
       const totalAmt = Math.max(0, Number(orderDetails.totalAmount) || 0);
       const advAmt = Math.min(totalAmt, Math.max(0, Number(orderDetails.advancePaid) || 0));
@@ -2076,27 +2063,20 @@ export default function App() {
         }
       }
 
-      const noteContent = `Order HF-${finalOrder.orderNumber ? String(finalOrder.orderNumber).padStart(3, '0') : ''}: ${orderDetails.item}. Total Rs. ${totalAmt.toLocaleString()}, Advance Rs. ${advAmt.toLocaleString()}. Delivery ${draft.dueDate}.${orderDetails.notes ? ` Notes: ${orderDetails.notes}.` : ''}${orderDetails.usedSavedMeasurements && orderDetails.measurementSummary ? ` ${orderDetails.measurementSummary}` : ''}`;
-      const orderNote: CustomerNote = {
-        id: `note-${Date.now()}`,
-        text: noteContent,
-        createdAt: today,
-      };
-
+      // Keep customer.notes strictly for manual notes; order/payment details belong in History
       try {
         if (supabase) {
           const updatedCustomer = await updateCustomer(bizId, customer.id, {
             orderCount: (customer.orderCount || 0) + 1,
             lastVisitDate: today,
-            notes: [orderNote, ...(customer.notes || [])],
           });
           updateCustomers(customers.map(c => c.id === customer.id ? { ...c, ...updatedCustomer, measurements: c.measurements, measurementHistory: c.measurementHistory } : c));
         } else {
-          updateCustomers(customers.map(c => c.id === customer.id ? { ...c, orderCount: (c.orderCount || 0) + 1, lastVisitDate: today, notes: [orderNote, ...(c.notes || [])] } : c));
+          updateCustomers(customers.map(c => c.id === customer.id ? { ...c, orderCount: (c.orderCount || 0) + 1, lastVisitDate: today } : c));
         }
       } catch (custErr) {
-        console.warn('Customer note update notice (local update):', custErr);
-        updateCustomers(customers.map(c => c.id === customer.id ? { ...c, orderCount: (c.orderCount || 0) + 1, lastVisitDate: today, notes: [orderNote, ...(c.notes || [])] } : c));
+        console.warn('Customer order count update notice (local update):', custErr);
+        updateCustomers(customers.map(c => c.id === customer.id ? { ...c, orderCount: (c.orderCount || 0) + 1, lastVisitDate: today } : c));
       }
 
       const orderCodeStr = `HF-${finalOrder.orderNumber ? String(finalOrder.orderNumber).padStart(3, '0') : ''}`;
@@ -2340,11 +2320,7 @@ export default function App() {
     const target = staff.find(s => s.id === id);
     let bizId = currentBusinessId || (workshop as any)?.businessId || 'biz_habib_fabrics';
     if (bizId && supabase) {
-      try {
-        await deleteStaff(bizId, id);
-      } catch (err) {
-        console.warn('Supabase delete staff notice:', err);
-      }
+      await deleteStaff(bizId, id);
     }
     removeStaffAccount(id);
     if (target?.name) removeStaffAccount(target.name);
@@ -2353,6 +2329,7 @@ export default function App() {
     const filtered = staff.filter(s => s.id !== id && (!target?.name || s.name !== target.name));
     setStaff(filtered);
     setAssignments(prev => prev.filter(a => a.staffId !== id));
+    setStaffPayments(prev => prev.filter(p => p.staffId !== id));
     if (bizId) {
       try {
         await syncStaffToCloud(bizId, filtered);
@@ -2595,25 +2572,38 @@ export default function App() {
 
   const handleDeleteOrder = async (orderId: string) => {
     const bizId = await getEffectiveBusinessId();
+    const targetOrder = orders.find(o => o.id === orderId);
     try {
       if (bizId && supabase) {
         await deleteOrder(bizId, orderId);
       }
       clearOfflineQueueForOrder(orderId);
-      let nextOrders: TailoringOrder[] = [];
-      setOrders(prev => {
-        nextOrders = prev.filter(o => o.id !== orderId);
-        saveCachedOrders(bizId, nextOrders);
-        return nextOrders;
-      });
-      let nextPayments: PaymentRecord[] = [];
-      setPayments(prev => {
-        nextPayments = prev.filter(p => p.orderId !== orderId);
-        saveCachedPayments(bizId, nextPayments);
-        return nextPayments;
-      });
+      const nextOrders = orders.filter(o => o.id !== orderId);
+      const nextPayments = payments.filter(p => p.orderId !== orderId);
+      setOrders(nextOrders);
+      setPayments(nextPayments);
       setAssignments(prev => prev.filter(a => a.orderId !== orderId));
-      addToast(tr('Order removed successfully', 'آرڈر حذف کر دیا گیا', 'Order delete ho gaya'), 'info');
+
+      saveCachedOrders(bizId, nextOrders);
+      saveCachedPayments(bizId, nextPayments);
+      if (currentBusinessId && currentBusinessId !== bizId) {
+        saveCachedOrders(currentBusinessId, nextOrders);
+        saveCachedPayments(currentBusinessId, nextPayments);
+      }
+
+      if (targetOrder?.customerId) {
+        const remainingCount = nextOrders.filter(o => o.customerId === targetOrder.customerId).length;
+        const nextCustomers = customers.map(c =>
+          c.id === targetOrder.customerId ? { ...c, orderCount: remainingCount } : c
+        );
+        updateCustomers(nextCustomers);
+        saveCachedCustomers(bizId, nextCustomers);
+        if (currentBusinessId && currentBusinessId !== bizId) {
+          saveCachedCustomers(currentBusinessId, nextCustomers);
+        }
+      }
+
+      addToast(tr('Order deleted permanently', 'آرڈر مستقل طور پر حذف ہو گیا', 'Order permanently delete ho gaya'), 'info');
     } catch (error: any) {
       console.error('Delete order failed:', error);
       addToast(error?.message || tr('Unable to delete order from database', 'آرڈر حذف نہیں ہو سکا', 'Order delete nahi ho saka'), 'error');
@@ -2627,27 +2617,32 @@ export default function App() {
       if (supabase) {
         await deletePayment(bizId, paymentId);
       }
-      let nextPayments: PaymentRecord[] = [];
-      setPayments(prev => {
-        nextPayments = prev.filter(p => p.id !== paymentId);
-        saveCachedPayments(bizId, nextPayments);
-        return nextPayments;
-      });
-      
+      const nextPayments = payments.filter(p => p.id !== paymentId);
+      setPayments(nextPayments);
+      saveCachedPayments(bizId, nextPayments);
+      if (currentBusinessId && currentBusinessId !== bizId) {
+        saveCachedPayments(currentBusinessId, nextPayments);
+      }
+
       if (supabase) {
         const refreshedOrders = await fetchOrders(bizId);
-        if (refreshedOrders && refreshedOrders.length > 0) {
+        if (Array.isArray(refreshedOrders)) {
           setOrders(refreshedOrders);
           saveCachedOrders(bizId, refreshedOrders);
+          if (currentBusinessId && currentBusinessId !== bizId) {
+            saveCachedOrders(currentBusinessId, refreshedOrders);
+          }
         }
       } else if (targetPayment?.orderId) {
-        setOrders(prev => {
-          const next = prev.map(o => o.id === targetPayment.orderId ? { ...o, paidAmount: Math.max(0, o.paidAmount - Number(targetPayment.amount || 0)) } : o);
-          saveCachedOrders(bizId, next);
-          return next;
-        });
+        const nextOrders = orders.map(o =>
+          o.id === targetPayment.orderId
+            ? { ...o, paidAmount: Math.max(0, o.paidAmount - Number(targetPayment.amount || 0)) }
+            : o
+        );
+        setOrders(nextOrders);
+        saveCachedOrders(bizId, nextOrders);
       }
-      addToast(tr('Payment record removed and balance updated', 'ادائیگی حذف ہو گئی اور بقایا اپڈیٹ ہو گیا', 'Payment delete ho gayi aur baqaya update ho gaya'), 'info');
+      addToast(tr('Payment deleted permanently', 'ادائیگی مستقل طور پر حذف ہو گئی', 'Payment permanently delete ho gayi'), 'info');
     } catch (error: any) {
       console.error('Payment delete failed:', error);
       addToast(error?.message || tr('Unable to remove payment', 'ادائیگی حذف نہیں ہو سکی', 'Payment delete nahi ho saki'), 'error');
@@ -2942,19 +2937,19 @@ export default function App() {
 
       const updatedList = customers.map((c) => {
         if (c.id !== customerId) return c;
-        const deleted = (c.measurements || []).find((m) => m.id === measurementId);
         return {
           ...c,
           measurements: (c.measurements || []).filter((m) => m.id !== measurementId),
-          measurementHistory: deleted
-            ? [deleted, ...(c.measurementHistory || [])]
-            : (c.measurementHistory || []),
+          measurementHistory: (c.measurementHistory || []).filter((m) => m.id !== measurementId),
         };
       });
 
       updateCustomers(updatedList);
       saveCachedCustomers(bizId, updatedList);
-      addToast(tr('Measurement record removed', 'ناپ کا ریکارڈ حذف کر دیا گیا', 'Naap ka record delete ho gaya'), 'info');
+      if (currentBusinessId && currentBusinessId !== bizId) {
+        saveCachedCustomers(currentBusinessId, updatedList);
+      }
+      addToast(tr('Measurement deleted permanently', 'ناپ مستقل طور پر حذف ہو گیا', 'Naap permanently delete ho gaya'), 'info');
     } catch (error) {
       console.error('Failed to delete measurement:', error);
       addToast(error instanceof Error ? error.message : tr('Could not remove measurement', 'ناپ حذف نہیں ہو سکا', 'Naap delete nahi ho saka'), 'error');
@@ -2978,35 +2973,42 @@ export default function App() {
       clearOfflineQueueForCustomer(customer.id);
       const coreCustMobile = getPakistaniCoreNumber(customer.mobile || '');
 
-      const nextCustomers = customers.filter(c => {
-        if (c.id === customer.id) return false;
-        if (customer.mobile && c.mobile === customer.mobile) return false;
-        const cCore = getPakistaniCoreNumber(c.mobile || '');
-        if (coreCustMobile && cCore && cCore === coreCustMobile) return false;
-        if (customer.name && c.name && c.name.trim().toLowerCase() === customer.name.trim().toLowerCase()) return false;
+      const nextCustomers = customers.filter(c => c.id !== customer.id);
+
+      const deletedOrderIds = new Set<string>();
+      const nextOrders = orders.filter(o => {
+        const coreOrdMobile = getPakistaniCoreNumber(o.mobile || '');
+        const matchId = o.customerId === customer.id;
+        const matchMobile = Boolean(!o.customerId && coreCustMobile && coreOrdMobile && coreCustMobile === coreOrdMobile);
+        if (matchId || matchMobile) {
+          deletedOrderIds.add(o.id);
+          clearOfflineQueueForOrder(o.id);
+          return false;
+        }
         return true;
       });
 
-      const nextOrders = orders.filter(o => {
-        const coreOrdMobile = getPakistaniCoreNumber(o.mobile || '');
-        const matchMobile = Boolean(coreCustMobile && coreOrdMobile && coreCustMobile === coreOrdMobile);
-        const matchName = Boolean(o.customerName && customer.name && o.customerName.trim().toLowerCase() === customer.name.trim().toLowerCase());
-        const matchId = (o as any).customerId === customer.id;
-        return !(matchMobile || matchName || matchId);
-      });
-
-      const nextPayments = payments.filter(p => p.customerId !== customer.id);
+      const nextPayments = payments.filter(p => p.customerId !== customer.id && !deletedOrderIds.has(p.orderId));
 
       setCustomers(nextCustomers);
       setOrders(nextOrders);
       setPayments(nextPayments);
+      setAssignments(prev => prev.filter(a => !deletedOrderIds.has(a.orderId)));
 
       saveCachedCustomers(bizId, nextCustomers);
       saveCachedOrders(bizId, nextOrders);
       saveCachedPayments(bizId, nextPayments);
+      if (currentBusinessId && currentBusinessId !== bizId) {
+        saveCachedCustomers(currentBusinessId, nextCustomers);
+        saveCachedOrders(currentBusinessId, nextOrders);
+        saveCachedPayments(currentBusinessId, nextPayments);
+      }
 
-      if (selectedCustomer?.id === customer.id) { setSelectedCustomer(null); setActiveTab('customers'); }
-      addToast(tr(`${customer.name} was deleted successfully`, `${customer.name} کا ریکارڈ حذف کر دیا گیا`, `${customer.name} ka record delete ho gaya`), 'info');
+      if (selectedCustomer?.id === customer.id) {
+        setSelectedCustomer(null);
+        setActiveTab('customers');
+      }
+      addToast(tr(`${customer.name} deleted permanently`, `${customer.name} مستقل طور پر حذف ہو گئے`, `${customer.name} permanently delete ho gaye`), 'info');
     } catch (error: any) {
       console.error('Customer delete failed:', error);
       addToast(error?.message || tr('Unable to delete customer', 'کسٹمر حذف نہیں ہو سکا', 'Customer delete nahi ho saka'), 'error');
@@ -3066,64 +3068,446 @@ export default function App() {
 
   const handleRestoreBackup = async (file: File) => {
     const bizId = await getEffectiveBusinessId();
-    const raw = JSON.parse(await file.text());
-    if (!raw || !raw.customers || !raw.orders) throw new Error('This is not a valid backup file.');
+    let raw: any;
+    try {
+      raw = JSON.parse(await file.text());
+    } catch {
+      throw new Error('This is not a valid JSON backup file.');
+    }
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.customers) || !Array.isArray(raw.orders)) {
+      throw new Error('This is not a valid backup file.');
+    }
+
+    const safeIso = (value: any): string | null => {
+      if (!value) return null;
+      const d = new Date(value);
+      return Number.isNaN(d.getTime()) ? null : d.toISOString();
+    };
+    const safeIsoOrNow = (value: any): string => safeIso(value) || new Date().toISOString();
+    const ensureUuid = (id: any, map?: Map<string, string>): string => {
+      const s = typeof id === 'string' ? id.trim() : '';
+      if (s && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s)) {
+        if (map && s) map.set(s, s);
+        return s;
+      }
+      if (map && s && map.has(s)) return map.get(s)!;
+      const generated = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : s;
+      if (map && s && generated) map.set(s, generated);
+      return generated;
+    };
+
+    const rawCustomers = raw.customers as any[];
+    const rawOrders = raw.orders as any[];
+    const rawPayments = Array.isArray(raw.payments) ? raw.payments as any[] : [];
+    const rawStaff = Array.isArray(raw.staff) ? raw.staff as any[] : [];
+    const rawAssignments = Array.isArray(raw.assignments) ? raw.assignments as any[] : [];
+    const rawStaffPayments = Array.isArray(raw.staffPayments) ? raw.staffPayments as any[] : [];
+
     if (!supabase || !currentBusinessId) {
       if (raw.workshop) { setWorkshop(raw.workshop); saveStoredWorkshop(raw.workshop); }
-      if (Array.isArray(raw.customers)) { setCustomers(raw.customers); saveCachedCustomers(bizId, raw.customers); }
-      if (Array.isArray(raw.orders)) { setOrders(raw.orders); saveCachedOrders(bizId, raw.orders); }
-      if (Array.isArray(raw.payments)) { setPayments(raw.payments); saveCachedPayments(bizId, raw.payments); }
-      if (Array.isArray(raw.staff)) setStaff(raw.staff);
-      if (Array.isArray(raw.assignments)) setAssignments(raw.assignments);
-      if (Array.isArray(raw.staffPayments)) setStaffPayments(raw.staffPayments);
+      setCustomers(rawCustomers); saveCachedCustomers(bizId, rawCustomers);
+      setOrders(rawOrders); saveCachedOrders(bizId, rawOrders);
+      setPayments(rawPayments); saveCachedPayments(bizId, rawPayments);
+      if (Array.isArray(raw.staff)) setStaff(rawStaff);
+      if (Array.isArray(raw.assignments)) setAssignments(rawAssignments);
+      if (Array.isArray(raw.staffPayments)) setStaffPayments(rawStaffPayments);
       if (Array.isArray(raw.categories)) { setCategories(raw.categories); saveCachedCategories(bizId, raw.categories); }
       if (Array.isArray(raw.units)) { setUnits(raw.units); saveCachedUnits(bizId, raw.units); }
       if (Array.isArray(raw.inventory)) { setInventory(raw.inventory); saveCachedInventory(bizId, raw.inventory); }
       if (Array.isArray(raw.inventoryLogs)) { setInventoryLogs(raw.inventoryLogs); saveCachedLogs(bizId, raw.inventoryLogs); }
       if (Array.isArray(raw.posSales)) { setPosSales(raw.posSales); saveCachedPOSSales(bizId, raw.posSales); }
       if (Array.isArray(raw.expenses)) { setExpenses(raw.expenses); saveCachedExpenses(bizId, raw.expenses); }
-      addToast('Local backup restored successfully!', 'success');
-      return;
-    }
-    const client = supabase;
-    if (raw.workshop) { await updateBusinessProfile(currentBusinessId, raw.workshop); setWorkshop(raw.workshop); saveStoredWorkshop(raw.workshop); }
-    for (const c of raw.customers || []) {
-      const { error } = await client.from('customers').upsert({ id:c.id, business_id:currentBusinessId, name:c.name, mobile:c.mobile, email:c.email||null, gender:c.gender||null, address:c.address||null, city:c.city||null, tag:c.tag||'Regular', notes:c.notes||[], order_count:Number(c.orderCount||0), last_visit_date:c.lastVisitDate?new Date(c.lastVisitDate).toISOString():null }, { onConflict:'id' });
-      if (error) throw new Error(`Customer restore failed: ${error.message}`);
-      for (const m of c.measurements || []) { const { error: me } = await client.from('measurements').upsert({ id:m.id, business_id:currentBusinessId, customer_id:c.id, garment_type:m.garmentType, unit:m.unit, values:m.values||{}, notes:m.notes||null, updated_by:m.updatedBy||'Master Tailor', is_active:true }, { onConflict:'id' }); if (me) throw new Error(`Measurement restore failed: ${me.message}`); }
-    }
-    for (const o of raw.orders || []) { const customer = (raw.customers||[]).find((c:any)=>c.name===o.customerName && c.mobile===o.mobile); if(!customer) continue; const { error } = await client.from('orders').upsert({ id:o.id, business_id:currentBusinessId, customer_id:customer.id, garment:o.garment, fabric:o.fabric||null, status:o.status||'Pending', order_date:o.date?new Date(o.date).toISOString():new Date().toISOString(), due_date:o.dueDate?new Date(o.dueDate).toISOString():null, total_amount:Number(o.totalAmount||0), paid_amount:Number(o.paidAmount||0), priority:o.priority||'Normal', notes:o.notes||null, order_number:o.orderNumber??null }, { onConflict:'id' }); if(error) throw new Error(`Order restore failed: ${error.message}`); }
-    for (const p of raw.payments || []) { const order=(raw.orders||[]).find((o:any)=>o.id===p.orderId); const customer=(raw.customers||[]).find((c:any)=>c.id===p.customerId || (order&&c.name===order.customerName&&c.mobile===order.mobile)); if(!order||!customer) continue; const { error }=await client.from('payments').upsert({id:p.id,business_id:currentBusinessId,order_id:order.id,customer_id:customer.id,payment_date:p.date?new Date(p.date).toISOString():new Date().toISOString(),amount:Number(p.amount||0),method:p.method,status:p.status,note:p.note||null,payment_number:p.paymentNumber??null},{onConflict:'id'});if(error)throw new Error(`Payment restore failed: ${error.message}`); }
-    for (const st of raw.staff || []) { const { error }=await client.from('staff_members').upsert({id:st.id,business_id:currentBusinessId,name:st.name,phone:st.phone||null,role:st.role||'Tailor',skills:st.skills||[],joining_date:st.joiningDate||new Date().toISOString().slice(0,10),pay_type:st.payType||'Monthly Salary',pay_rate:Number(st.payRate||0),active:st.active!==false,notes:st.notes||null},{onConflict:'id'});if(error)throw new Error(`Staff restore failed: ${error.message}`); }
-    for (const a of raw.assignments || []) { const staff=(raw.staff||[]).find((st:any)=>st.id===a.staffId); const order=(raw.orders||[]).find((o:any)=>o.id===a.orderId); if(!staff||!order) continue; const { error }=await client.from('order_staff_assignments').upsert({id:a.id,business_id:currentBusinessId,order_id:order.id,staff_id:staff.id,work_type:a.workType||'Full Order',status:a.status||'Pending',assigned_at:a.assignedAt||new Date().toISOString(),completed_at:a.completedAt||null,handover_from_staff_id:a.handoverFromStaffId||null,handover_note:a.handoverNote||null},{onConflict:'id'});if(error)throw new Error(`Assignment restore failed: ${error.message}`); }
-    if (raw.categories && Array.isArray(raw.categories)) {
-      setCategories(raw.categories);
-      saveCachedCategories(currentBusinessId, raw.categories);
-    }
-    if (raw.units && Array.isArray(raw.units)) {
-      setUnits(raw.units);
-      saveCachedUnits(currentBusinessId, raw.units);
-    }
-    if (raw.inventory && Array.isArray(raw.inventory)) {
-      setInventory(raw.inventory);
-      saveCachedInventory(currentBusinessId, raw.inventory);
-    }
-    if (raw.inventoryLogs && Array.isArray(raw.inventoryLogs)) {
-      setInventoryLogs(raw.inventoryLogs);
-      saveCachedLogs(currentBusinessId, raw.inventoryLogs);
-    }
-    if (raw.posSales && Array.isArray(raw.posSales)) {
-      setPosSales(raw.posSales);
-      saveCachedPOSSales(currentBusinessId, raw.posSales);
-    }
-    if (raw.expenses && Array.isArray(raw.expenses)) {
-      setExpenses(raw.expenses);
-      saveCachedExpenses(currentBusinessId, raw.expenses);
+      addToast('Backup restored successfully!', 'success');
+      return {
+        customers: rawCustomers.length,
+        orders: rawOrders.length,
+        payments: rawPayments.length,
+        staff: rawStaff.length,
+      };
     }
 
-    const freshCustomers=await fetchCustomers(currentBusinessId), freshOrders=await fetchOrders(currentBusinessId), freshPayments=await fetchPayments(currentBusinessId), freshStaff=await fetchStaff(currentBusinessId), freshAssignments=await fetchStaffAssignments(currentBusinessId), freshStaffPayments=await fetchStaffPayments(currentBusinessId);
-    setCustomers(freshCustomers);setOrders(freshOrders);setPayments(freshPayments);setStaff(freshStaff);setAssignments(freshAssignments);setStaffPayments(freshStaffPayments);
-    addToast('Backup restored successfully — all clients, measurements, orders, inventory & records applied!', 'success');
+    const client = supabase;
+    const candidateUuids = await resolveCandidateBusinessUuids(currentBusinessId || bizId);
+    const targetBizId = candidateUuids[0] || (isUuidString(currentBusinessId) ? currentBusinessId : (isUuidString(bizId) ? bizId : null));
+    if (!targetBizId) {
+      throw new Error('Could not resolve a valid Supabase business ID for this account.');
+    }
+    await ensureBusinessRecordExists(client, targetBizId, {
+      phone: workshop.mobile || raw.workshop?.mobile,
+      email: workshop.email || raw.workshop?.email,
+      shopName: workshop.shopName || raw.workshop?.shopName,
+      ownerName: workshop.ownerName || raw.workshop?.ownerName,
+    });
+
+    if (raw.workshop) {
+      await updateBusinessProfile(targetBizId, raw.workshop);
+      setWorkshop(raw.workshop);
+      saveStoredWorkshop(raw.workshop);
+    }
+
+    const customerIdMap = new Map<string, string>();
+    const orderIdMap = new Map<string, string>();
+    const staffIdMap = new Map<string, string>();
+    const measurementMetaById = new Map<string, { profileName?: string; personRelation?: string; personName?: string }>();
+
+    for (const c of rawCustomers) {
+      const targetCustomerId = ensureUuid(c.id, customerIdMap);
+      const custPayload: Record<string, any> = {
+        id: targetCustomerId,
+        business_id: targetBizId,
+        name: c.name,
+        mobile: c.mobile,
+        email: c.email || null,
+        gender: c.gender || null,
+        address: c.address || null,
+        city: c.city || null,
+        tag: c.tag || 'Regular',
+        notes: Array.isArray(c.notes) ? c.notes : [],
+        order_count: Number(c.orderCount || 0),
+        last_visit_date: safeIso(c.lastVisitDate),
+        ...(typeof c.customerNumber === 'number' && c.customerNumber > 0 ? { customer_number: c.customerNumber } : {}),
+      };
+      const { error } = await client.from('customers').upsert(custPayload, { onConflict: 'id' });
+      if (error && custPayload.customer_number !== undefined && /unique|duplicate|number/i.test(error.message)) {
+        delete custPayload.customer_number;
+        const { error: retryErr } = await client.from('customers').upsert(custPayload, { onConflict: 'id' });
+        if (retryErr) throw new Error(`Customer restore failed: ${retryErr.message}`);
+      } else if (error) {
+        throw new Error(`Customer restore failed: ${error.message}`);
+      }
+
+      for (const m of c.measurements || []) {
+        const targetMeasId = ensureUuid(m.id);
+        if (m.profileName || m.personRelation || m.personName) {
+          measurementMetaById.set(targetMeasId, {
+            profileName: m.profileName,
+            personRelation: m.personRelation,
+            personName: m.personName,
+          });
+        }
+        const measPayload: Record<string, any> = {
+          id: targetMeasId,
+          business_id: targetBizId,
+          customer_id: targetCustomerId,
+          garment_type: m.garmentType,
+          unit: m.unit || 'Inches',
+          values: m.values && typeof m.values === 'object' ? m.values : {},
+          notes: m.notes || null,
+          updated_by: m.updatedBy || 'Master Tailor',
+          updated_at: safeIsoOrNow(m.updatedAt),
+        };
+        const { error: me } = await client.from('measurements').upsert({ ...measPayload, is_active: true }, { onConflict: 'id' });
+        if (me) {
+          const { error: retryErr } = await client.from('measurements').upsert(measPayload, { onConflict: 'id' });
+          if (retryErr) throw new Error(`Measurement restore failed: ${retryErr.message}`);
+        }
+      }
+    }
+
+    for (const o of rawOrders) {
+      const matchedCustomer =
+        rawCustomers.find((c: any) => o.customerId && c.id === o.customerId) ||
+        rawCustomers.find((c: any) => c.name === o.customerName && c.mobile === o.mobile);
+      const targetCustomerId = matchedCustomer ? (customerIdMap.get(matchedCustomer.id) || ensureUuid(matchedCustomer.id)) : null;
+      if (!targetCustomerId) continue;
+
+      const targetOrderId = ensureUuid(o.id, orderIdMap);
+      const ordPayload: Record<string, any> = {
+        id: targetOrderId,
+        business_id: targetBizId,
+        customer_id: targetCustomerId,
+        garment: o.garment,
+        fabric: o.fabric || null,
+        status: o.status || 'Pending',
+        order_date: safeIsoOrNow(o.date),
+        due_date: safeIso(o.dueDate),
+        total_amount: Number(o.totalAmount || 0),
+        paid_amount: Number(o.paidAmount || 0),
+        priority: o.priority || 'Normal',
+        notes: o.notes || null,
+        ...(o.orderNumber !== undefined && o.orderNumber !== null ? { order_number: o.orderNumber } : {}),
+      };
+      const { error } = await client.from('orders').upsert(ordPayload, { onConflict: 'id' });
+      if (error && ordPayload.order_number !== undefined && /unique|duplicate|number/i.test(error.message)) {
+        delete ordPayload.order_number;
+        const { error: retryErr } = await client.from('orders').upsert(ordPayload, { onConflict: 'id' });
+        if (retryErr) throw new Error(`Order restore failed: ${retryErr.message}`);
+      } else if (error) {
+        throw new Error(`Order restore failed: ${error.message}`);
+      }
+    }
+
+    const { data: existingPayRows } = await client
+      .from('payments')
+      .select('id, payment_number')
+      .eq('business_id', targetBizId);
+    const existingPayIds = new Set<string>((existingPayRows || []).map((r: any) => r.id));
+
+    // Also check if any backup payment IDs already exist under a different business_id (prevents payments_pkey error)
+    const backupPayIds = rawPayments.map((p: any) => (typeof p.id === 'string' && isUuidString(p.id) ? p.id : null)).filter(Boolean) as string[];
+    if (backupPayIds.length > 0) {
+      const { data: existingById } = await client
+        .from('payments')
+        .select('id, payment_number')
+        .in('id', backupPayIds);
+      for (const r of existingById || []) {
+        existingPayIds.add(r.id);
+      }
+    }
+
+    const takenPayNumbers = new Set<number>();
+    let maxPayNumber = 0;
+    for (const r of existingPayRows || []) {
+      const n = Number(r.payment_number);
+      if (!Number.isNaN(n) && n > 0) {
+        takenPayNumbers.add(n);
+        if (n > maxPayNumber) maxPayNumber = n;
+      }
+    }
+    const nextFreePayNumber = () => {
+      let candidate = maxPayNumber + 1;
+      while (takenPayNumbers.has(candidate)) candidate++;
+      takenPayNumbers.add(candidate);
+      maxPayNumber = candidate;
+      return candidate;
+    };
+
+    for (const p of rawPayments) {
+      const matchedOrder = rawOrders.find((o: any) => o.id === p.orderId);
+      const matchedCustomer =
+        rawCustomers.find((c: any) => p.customerId && c.id === p.customerId) ||
+        (matchedOrder ? rawCustomers.find((c: any) => (matchedOrder.customerId && c.id === matchedOrder.customerId) || (c.name === matchedOrder.customerName && c.mobile === matchedOrder.mobile)) : undefined);
+      const targetOrderId = matchedOrder ? (orderIdMap.get(matchedOrder.id) || ensureUuid(matchedOrder.id)) : null;
+      const targetCustomerId = matchedCustomer ? (customerIdMap.get(matchedCustomer.id) || ensureUuid(matchedCustomer.id)) : null;
+      if (!targetOrderId || !targetCustomerId) continue;
+
+      const targetPaymentId = ensureUuid(p.id);
+      const commonFields: Record<string, any> = {
+        business_id: targetBizId,
+        order_id: targetOrderId,
+        customer_id: targetCustomerId,
+        payment_date: safeIsoOrNow(p.date),
+        amount: Number(p.amount || 0),
+        method: p.method || 'Cash',
+        status: p.status || 'Settled',
+        note: p.note || null,
+      };
+
+      if (existingPayIds.has(targetPaymentId)) {
+        // Row already exists — UPDATE directly (avoids payments_pkey & BEFORE INSERT trigger)
+        const { error } = await client
+          .from('payments')
+          .update(commonFields)
+          .eq('id', targetPaymentId);
+        if (error) throw new Error(`Payment restore failed: ${error.message}`);
+      } else {
+        // Row was deleted/missing — INSERT with a guaranteed unused payment_number
+        const rawPayNum = p.paymentNumber !== undefined && p.paymentNumber !== null ? Number(p.paymentNumber) : null;
+        const payNum = rawPayNum !== null && !Number.isNaN(rawPayNum) && rawPayNum > 0 && !takenPayNumbers.has(rawPayNum)
+          ? (takenPayNumbers.add(rawPayNum), rawPayNum > maxPayNumber ? (maxPayNumber = rawPayNum) : null, rawPayNum)
+          : nextFreePayNumber();
+
+        const { error } = await client
+          .from('payments')
+          .insert({ ...commonFields, id: targetPaymentId, payment_number: payNum });
+        if (error && /payments_pkey/i.test(error.message)) {
+          // Primary key already existed (e.g. RLS hid it during select) — UPDATE it instead
+          const { error: updErr } = await client
+            .from('payments')
+            .update(commonFields)
+            .eq('id', targetPaymentId);
+          if (updErr) throw new Error(`Payment restore failed: ${updErr.message}`);
+        } else if (error && /unique|duplicate|payments_business_number_uidx|payment_number/i.test(error.message)) {
+          const retryNum = nextFreePayNumber();
+          const { error: retryErr } = await client
+            .from('payments')
+            .insert({ ...commonFields, id: targetPaymentId, payment_number: retryNum });
+          if (retryErr && /payments_pkey/i.test(retryErr.message)) {
+            const { error: updErr } = await client
+              .from('payments')
+              .update(commonFields)
+              .eq('id', targetPaymentId);
+            if (updErr) throw new Error(`Payment restore failed: ${updErr.message}`);
+          } else if (retryErr) {
+            throw new Error(`Payment restore failed: ${retryErr.message}`);
+          }
+        } else if (error) {
+          throw new Error(`Payment restore failed: ${error.message}`);
+        }
+        existingPayIds.add(targetPaymentId);
+      }
+    }
+
+    const { data: existingStaffRows } = await client
+      .from('staff_members')
+      .select('id')
+      .eq('business_id', targetBizId);
+    const existingStaffIds = new Set<string>((existingStaffRows || []).map((r: any) => r.id));
+
+    const restoredStaffForCloud: StaffMember[] = [];
+    for (const st of rawStaff) {
+      const targetStaffId = ensureUuid(st.id, staffIdMap);
+      const cleanNotes = String(st.notes || '').replace(/\s*\[?PIN:\d{4,6}\]?/gi, '').trim();
+      const dbNotes = st.pin ? `${cleanNotes ? `${cleanNotes} ` : ''}[PIN:${st.pin}]`.trim() : (cleanNotes || null);
+      restoredStaffForCloud.push({
+        ...st,
+        id: targetStaffId,
+        businessId: targetBizId,
+        notes: cleanNotes || undefined,
+      });
+
+      const staffPayload: Record<string, any> = {
+        business_id: targetBizId,
+        name: st.name,
+        phone: st.phone || null,
+        role: st.role || 'Tailor',
+        skills: Array.isArray(st.skills) ? st.skills : [],
+        joining_date: (safeIso(st.joiningDate) || new Date().toISOString()).slice(0, 10),
+        pay_type: st.payType || 'Monthly Salary',
+        pay_rate: Number(st.payRate || 0),
+        active: st.active !== false,
+        notes: dbNotes,
+      };
+      if (st.loginEmail) staffPayload.login_email = st.loginEmail;
+
+      if (existingStaffIds.has(targetStaffId)) {
+        // Existing staff — UPDATE directly (skips BEFORE INSERT subscription trigger)
+        const { error } = await client.from('staff_members').update(staffPayload).eq('id', targetStaffId);
+        if (error && staffPayload.login_email) {
+          delete staffPayload.login_email;
+          const { error: retryErr } = await client.from('staff_members').update(staffPayload).eq('id', targetStaffId);
+          if (retryErr) console.warn('Staff update restore notice:', retryErr.message);
+        } else if (error) {
+          console.warn('Staff update restore notice:', error.message);
+        }
+      } else {
+        // New/deleted staff — try INSERT, fall back to cloud sync if legacy DB trigger blocks it
+        const { error } = await client.from('staff_members').insert({ id: targetStaffId, ...staffPayload });
+        if (error && staffPayload.login_email && !/subscription|business feature|upgrade/i.test(error.message)) {
+          delete staffPayload.login_email;
+          const { error: retryErr } = await client.from('staff_members').insert({ id: targetStaffId, ...staffPayload });
+          if (retryErr) console.warn('Staff insert restore notice (cloud sync will preserve):', retryErr.message);
+        } else if (error) {
+          console.warn('Staff insert restore notice (cloud sync will preserve):', error.message);
+        } else {
+          existingStaffIds.add(targetStaffId);
+        }
+      }
+    }
+
+    if (restoredStaffForCloud.length > 0) {
+      try {
+        await syncStaffToCloud(targetBizId, restoredStaffForCloud);
+      } catch (cloudErr) {
+        console.warn('syncStaffToCloud during restore notice:', cloudErr);
+      }
+    }
+
+    const restoredAssignmentsForCloud: StaffAssignment[] = [];
+    for (const a of rawAssignments) {
+      const targetStaffId = staffIdMap.get(a.staffId);
+      const targetOrderId = orderIdMap.get(a.orderId);
+      if (!targetStaffId || !targetOrderId) continue;
+      const targetAssignId = ensureUuid(a.id);
+      restoredAssignmentsForCloud.push({
+        ...a,
+        id: targetAssignId,
+        orderId: targetOrderId,
+        staffId: targetStaffId,
+        assignedAt: safeIsoOrNow(a.assignedAt),
+        completedAt: safeIso(a.completedAt) || undefined,
+      });
+
+      // Only write to order_staff_assignments table if the staff row exists in Postgres (avoids FK error)
+      if (!existingStaffIds.has(targetStaffId)) continue;
+
+      const handoverStaffId = a.handoverFromStaffId ? (staffIdMap.get(a.handoverFromStaffId) || null) : null;
+      const { error } = await client.from('order_staff_assignments').upsert({
+        id: targetAssignId,
+        business_id: targetBizId,
+        order_id: targetOrderId,
+        staff_id: targetStaffId,
+        work_type: a.workType || 'Full Order',
+        status: a.status || 'Pending',
+        assigned_at: safeIsoOrNow(a.assignedAt),
+        completed_at: safeIso(a.completedAt),
+        handover_from_staff_id: handoverStaffId && existingStaffIds.has(handoverStaffId) ? handoverStaffId : null,
+        handover_note: a.handoverNote || null,
+      }, { onConflict: 'id' });
+      if (error) console.warn('Assignment restore notice (cloud sync will preserve):', error.message);
+    }
+
+    if (restoredAssignmentsForCloud.length > 0) {
+      try {
+        await syncAssignmentsToCloud(targetBizId, restoredAssignmentsForCloud);
+      } catch (cloudErr) {
+        console.warn('syncAssignmentsToCloud during restore notice:', cloudErr);
+      }
+    }
+
+    for (const sp of rawStaffPayments) {
+      const targetStaffId = staffIdMap.get(sp.staffId);
+      if (!targetStaffId || !existingStaffIds.has(targetStaffId)) continue;
+      const targetSpId = ensureUuid(sp.id);
+      const { error } = await client.from('staff_payments').upsert({
+        id: targetSpId,
+        business_id: targetBizId,
+        staff_id: targetStaffId,
+        amount: Number(sp.amount || 0),
+        payment_type: sp.paymentType || 'Salary',
+        payment_date: safeIsoOrNow(sp.paymentDate),
+        note: sp.note || null,
+      }, { onConflict: 'id' });
+      if (error) console.warn('Worker payment restore notice:', error.message);
+    }
+
+    if (Array.isArray(raw.categories)) { setCategories(raw.categories); saveCachedCategories(currentBusinessId, raw.categories); }
+    if (Array.isArray(raw.units)) { setUnits(raw.units); saveCachedUnits(currentBusinessId, raw.units); }
+    if (Array.isArray(raw.inventory)) { setInventory(raw.inventory); saveCachedInventory(currentBusinessId, raw.inventory); }
+    if (Array.isArray(raw.inventoryLogs)) { setInventoryLogs(raw.inventoryLogs); saveCachedLogs(currentBusinessId, raw.inventoryLogs); }
+    if (Array.isArray(raw.posSales)) { setPosSales(raw.posSales); saveCachedPOSSales(currentBusinessId, raw.posSales); }
+    if (Array.isArray(raw.expenses)) { setExpenses(raw.expenses); saveCachedExpenses(currentBusinessId, raw.expenses); }
+
+    const [freshCustomers, freshOrders, freshPayments, freshStaff, freshAssignments, freshStaffPayments] = await Promise.all([
+      fetchCustomers(targetBizId),
+      fetchOrders(targetBizId),
+      fetchPayments(targetBizId),
+      fetchStaff(targetBizId),
+      fetchStaffAssignments(targetBizId),
+      fetchStaffPayments(targetBizId),
+    ]);
+
+    const enrichedCustomers = freshCustomers.map((c) => ({
+      ...c,
+      measurements: (c.measurements || []).map((m) => {
+        const meta = measurementMetaById.get(m.id);
+        return meta ? { ...m, ...meta } : m;
+      }),
+    }));
+
+    setCustomers(enrichedCustomers);
+    setOrders(freshOrders);
+    setPayments(freshPayments);
+    setStaff(freshStaff);
+    setAssignments(freshAssignments);
+    setStaffPayments(freshStaffPayments);
+
+    saveCachedCustomers(targetBizId, enrichedCustomers);
+    saveCachedOrders(targetBizId, freshOrders);
+    saveCachedPayments(targetBizId, freshPayments);
+    if (currentBusinessId && currentBusinessId !== targetBizId) {
+      saveCachedCustomers(currentBusinessId, enrichedCustomers);
+      saveCachedOrders(currentBusinessId, freshOrders);
+      saveCachedPayments(currentBusinessId, freshPayments);
+    }
+
+    addToast('Backup restored successfully!', 'success');
+    return {
+      customers: freshCustomers.length,
+      orders: freshOrders.length,
+      payments: freshPayments.length,
+      staff: freshStaff.length,
+    };
   };
 
   const measurementCount = customers.filter(
@@ -3257,7 +3641,7 @@ export default function App() {
 
   return (
     <AppErrorBoundary key="main-app">
-    <div className="premium-app-shell min-h-screen overflow-x-hidden bg-[#F5F4EF] text-[#0B1F3A] flex flex-col lg:flex-row font-sans selection:bg-[#0B1F3A]/20 selection:text-[#0B1F3A] pb-20 lg:pb-0" style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}>
+    <div className="premium-app-shell min-h-screen overflow-x-hidden bg-[#F6F7FA] text-[#0B1F3A] flex flex-col lg:flex-row font-sans selection:bg-[#0B1F3A]/20 selection:text-[#0B1F3A] pb-20 lg:pb-0" style={{ fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" }}>
       <Navbar
         activeTab={activeTab}
         workshop={workshop}
@@ -3296,6 +3680,7 @@ export default function App() {
                 : tr('Staff', 'اسٹاف', 'Staff')
           }
           onBackToDashboard={() => handleSelectTab('dashboard')}
+          onNavigateTab={handleSelectTab}
         />
 
         <main className="flex-1 w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24 lg:pb-8 max-w-7xl">
@@ -3327,6 +3712,7 @@ export default function App() {
                 workshop={workshop}
                 onBack={handleBackToCustomerList}
                 onEdit={handleOpenEditCustomer}
+                onDeleteCustomer={handleDeleteCustomer}
                 onQuickOrder={handleOpenQuickOrder}
                 onAddNote={handleAddNote}
                 onDeleteNote={handleDeleteNote}
@@ -3336,6 +3722,7 @@ export default function App() {
                 payments={payments}
                 orders={orders}
                 onDeletePayment={handleDeletePayment}
+                onDeleteOrder={handleDeleteOrder}
                 onOpenPaymentModal={(orderId) => {
                   setPaymentOrderId(orderId);
                   setIsPaymentModalOpen(true);
@@ -3352,6 +3739,7 @@ export default function App() {
                 onQuickOrder={handleOpenQuickOrder}
                 onDeleteCustomer={handleDeleteCustomer}
                 onOpenSmartRegister={() => setSmartRegisterOpen(true)}
+                onBackToDashboard={() => handleSelectTab('dashboard')}
               />
             )
           )}
@@ -3359,6 +3747,11 @@ export default function App() {
           {activeTab === 'track-order' && (
             <TrackOrderView
               orders={orders}
+              onDeleteOrder={handleDeleteOrder}
+              onOpenPaymentModal={(orderId) => {
+                setPaymentOrderId(orderId);
+                setIsPaymentModalOpen(true);
+              }}
               onOpenSlip={(ord) => {
                 const matchedCustomer =
                   customers.find((c) => c.id === ord.customerId || c.mobile === ord.mobile || c.name === ord.customerName) ||
@@ -3411,6 +3804,7 @@ export default function App() {
               onViewProfile={(c) => {
                 handleSelectCustomer(c);
               }}
+              onBackToDashboard={() => handleSelectTab('dashboard')}
             />
           )}
 
@@ -3418,7 +3812,11 @@ export default function App() {
             <PaymentsView
               payments={payments}
               customers={customers}
-              onOpenPaymentModal={() => { setPaymentOrderId(null); setIsPaymentModalOpen(true); }}
+              orders={orders}
+              onOpenPaymentModal={(orderId) => {
+                setPaymentOrderId(orderId || null);
+                setIsPaymentModalOpen(true);
+              }}
               onDeletePayment={handleDeletePayment}
             />
           )}
@@ -3464,7 +3862,7 @@ export default function App() {
               posSales={posSales}
               expenses={expenses}
               onAddStaff={handleAddStaff}
-              canManageStaff={canUseFeature('staff')}
+              canManageStaff={true}
               canUseDigitalShop={true}
               onUpdateStaff={handleUpdateStaff}
               onDeleteStaff={handleDeleteStaff}
@@ -3503,10 +3901,21 @@ export default function App() {
         )}
 
         {/* Tailoring System Footer */}
-        <footer className="border-t border-slate-200/80 bg-white py-4 mt-auto">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
-            <p className="font-serif font-medium text-slate-700">
-              {workshop.shopName} • {workshop.city}, Pakistan
+        <footer className="border-t border-slate-200/70 bg-white/90 py-3.5 mt-auto">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-1.5 text-center sm:text-start">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-extrabold text-[#0B1F3A] tracking-[0.06em]">
+                {workshop.shopName || 'HABIB FABRICS & TAILORING SHOP'}
+              </span>
+              <span className="hidden sm:inline w-1 h-1 rounded-full bg-[#C89214]" />
+              <span className="hidden sm:inline text-[11px] font-semibold text-slate-400 tracking-wide">
+                Gents Specialist
+              </span>
+            </div>
+            <p className="text-[11px] font-medium text-slate-500 tracking-wide">
+              {workshop.address
+                ? `${workshop.address}${workshop.city && !workshop.address.toLowerCase().includes(workshop.city.toLowerCase()) ? `, ${workshop.city}` : ''}`
+                : `${workshop.city || 'Rawalpindi'}, Pakistan`}
             </p>
           </div>
         </footer>

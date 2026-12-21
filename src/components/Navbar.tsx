@@ -21,7 +21,8 @@ import {
   ChevronUp,
   ArrowLeft,
   Eye,
-  EyeOff
+  EyeOff,
+  Phone
 } from 'lucide-react';
 import { ActiveTab, WorkshopProfile } from '../types';
 import { DarzzyLogo } from './DarzzyLogo';
@@ -56,6 +57,15 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'payments' as ActiveTab, label: t('nav.payments', 'Payments'), icon: CreditCard },
     { id: 'reports' as ActiveTab, label: t('nav.reports', 'Reports'), icon: BarChart2 },
     { id: 'workers' as ActiveTab, label: tr('Workers Accounts', 'ورکرز اکاؤنٹس', 'Workers Accounts'), icon: BriefcaseBusiness },
+  ];
+
+  // Mobile Bottom Bar: clean 5-tab layout (Payments/Reports/Workers remain accessible from Profile/More menu)
+  const mobileNavItems = [
+    { id: 'dashboard' as ActiveTab, label: t('nav.dashboard', 'Dashboard'), icon: LayoutDashboard },
+    { id: 'customers' as ActiveTab, label: t('nav.customers', 'Customers'), icon: Users },
+    { id: 'orders' as ActiveTab, label: t('nav.orders', 'Orders'), icon: ShoppingBag },
+    { id: 'track-order' as ActiveTab, label: tr('Track', 'ٹریک', 'Track'), icon: PackageSearch },
+    { id: 'measurements' as ActiveTab, label: tr('Naap', 'ناپ', 'Naap'), icon: Ruler },
   ];
 
   const handleNavClick = (tabId: ActiveTab) => {
@@ -100,41 +110,65 @@ export const Navbar: React.FC<NavbarProps> = ({
           </nav>
         </div>
 
-        {/* Bottom Sidebar - Habib Fabrics Footer */}
-        <div className="m-3.5 p-4 rounded-2xl bg-white/5 border border-white/10">
-          <div className="mb-2">
-            <p className="text-xs font-extrabold text-white tracking-wider">HABIB FABRICS</p>
-            <p className="text-[11px] text-[#E4B334] font-semibold mt-0.5">Gents Specialist • Tailoring Shop</p>
+        {/* Bottom Sidebar - Refined Habib Fabrics Contact Card */}
+        <div className="m-3.5 p-4 rounded-2xl bg-gradient-to-b from-white/[0.08] to-white/[0.03] border border-white/12 space-y-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="w-1.5 h-4 rounded-full bg-[#E4B334] shrink-0" />
+              <p className="text-[14.5px] font-extrabold text-white tracking-[0.08em] leading-none">
+                HABIB FABRICS
+              </p>
+            </div>
+            <p className="text-[11px] text-[#E4B334]/90 font-semibold tracking-wide ps-3.5">
+              Gents Specialist · Tailoring Shop
+            </p>
           </div>
-          <div className="text-[11px] text-slate-300/85 space-y-0.5 font-mono">
-            <div>+92 341 0004 294</div>
-            <div>+92 302 2000 685</div>
+          <div className="pt-2.5 border-t border-white/10">
+            <a
+              href="tel:+923410004294"
+              dir="ltr"
+              className="flex items-center gap-2 text-[13px] font-semibold text-white/95 hover:text-[#E4B334] tracking-wider tabular-nums transition-colors"
+            >
+              <Phone className="w-3.5 h-3.5 text-[#E4B334] shrink-0" />
+              <span>+92 341 0004 294</span>
+            </a>
           </div>
         </div>
       </aside>
 
-      {/* MOBILE BOTTOM NAVIGATION BAR */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-6px_24px_rgba(11,31,58,0.06)] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] font-sans">
-        <div className="flex items-center justify-between gap-1 overflow-x-auto no-scrollbar scroll-smooth touch-pan-x px-1">
-          {navItems.map((item) => {
+      {/* MOBILE BOTTOM NAVIGATION BAR (Clean 5-Tab Fixed Bar) */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-4px_20px_rgba(11,31,58,0.05)] px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] font-sans">
+        <div className="grid grid-cols-5 items-center gap-0.5 max-w-md mx-auto">
+          {mobileNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
                 onClick={() => handleNavClick(item.id)}
-                className={`flex flex-col items-center justify-center shrink-0 min-w-[64px] flex-1 py-1 px-1.5 rounded-xl transition-all select-none cursor-pointer ${
-                  isActive
-                    ? 'text-[#0B1F3A]'
-                    : 'text-slate-400 hover:text-slate-700'
-                }`}
+                className="relative flex flex-col items-center justify-center py-1 px-1 transition-all select-none cursor-pointer"
               >
-                <div className={`px-3 py-1 rounded-xl transition-all ${isActive ? 'bg-[#FDF3DC] text-[#B8860B] shadow-2xs' : ''}`}>
-                  <Icon className={`w-5 h-5 ${isActive ? 'text-[#0B1F3A] stroke-[2.2]' : 'text-slate-400 stroke-[1.8]'}`} />
+                <div
+                  className={`px-3 py-1 rounded-full transition-colors ${
+                    isActive ? 'bg-[#FDF3DC] text-[#0B1F3A]' : 'text-slate-400'
+                  }`}
+                >
+                  <Icon
+                    className={`w-5 h-5 ${
+                      isActive ? 'text-[#0B1F3A] stroke-[2.2]' : 'text-slate-400 stroke-[1.8]'
+                    }`}
+                  />
                 </div>
-                <span className={`text-[10px] tracking-tight mt-0.5 truncate w-full text-center ${isActive ? 'font-bold text-[#0B1F3A]' : 'font-medium text-slate-500'}`}>
+                <span
+                  className={`text-[10px] tracking-tight mt-0.5 truncate max-w-full ${
+                    isActive ? 'font-extrabold text-[#0B1F3A]' : 'font-medium text-slate-400'
+                  }`}
+                >
                   {item.label}
                 </span>
+                {isActive && (
+                  <span className="w-5 h-0.5 rounded-full bg-[#0B1F3A] mt-0.5" />
+                )}
               </button>
             );
           })}

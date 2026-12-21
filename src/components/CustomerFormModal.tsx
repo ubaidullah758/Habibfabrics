@@ -1,18 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  User, 
-  Phone, 
-  Mail, 
-  MapPin, 
-  AlertTriangle, 
-  Check, 
-  UserPlus, 
+import {
+  X,
+  User,
+  Phone,
+  Mail,
+  MapPin,
+  AlertTriangle,
+  Check,
+  UserPlus,
   Edit3,
   ExternalLink,
   StickyNote,
   Loader2,
-  Ruler
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { Customer } from '../types';
 import { normalizeMobile } from '../data/initialCustomers';
@@ -45,12 +46,12 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
   const [initialNote, setInitialNote] = useState('');
+  const [showOptional, setShowOptional] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const [errors, setErrors] = useState<{ name?: string; mobile?: string }>({});
   const [duplicateCustomer, setDuplicateCustomer] = useState<Customer | null>(null);
 
-  // Initialize form fields
   useEffect(() => {
     if (existingCustomer) {
       setName(existingCustomer.name);
@@ -60,6 +61,9 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
       setAddress(existingCustomer.address || '');
       setCity(existingCustomer.city || '');
       setInitialNote('');
+      setShowOptional(
+        Boolean(existingCustomer.email || existingCustomer.address || existingCustomer.city)
+      );
     } else {
       setName('');
       setMobile(prefilledMobile || '');
@@ -68,12 +72,12 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
       setAddress('');
       setCity('');
       setInitialNote('');
+      setShowOptional(false);
     }
     setErrors({});
     setDuplicateCustomer(null);
   }, [existingCustomer, prefilledMobile, isOpen]);
 
-  // Check for duplicate mobile number in real time
   useEffect(() => {
     if (isSaving || !isOpen || !mobile.trim()) {
       setDuplicateCustomer(null);
@@ -87,7 +91,6 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     }
 
     const found = allCustomers.find((c) => {
-      // If editing, ignore the current customer itself
       if (existingCustomer && c.id === existingCustomer.id) {
         return false;
       }
@@ -105,16 +108,24 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     const newErrors: { name?: string; mobile?: string } = {};
 
     if (!name.trim()) {
-      newErrors.name = tr('Customer full name is required', 'کسٹمر کا پورا نام درج کرنا ضروری ہے', 'Customer ka poora naam darj karna zaroori hai');
+      newErrors.name = tr(
+        'Customer full name is required',
+        'کسٹمر کا پورا نام درج کرنا ضروری ہے',
+        'Customer ka poora naam darj karna zaroori hai'
+      );
     }
 
     if (!mobile.trim()) {
-      newErrors.mobile = tr('Mobile number is required (primary identifier)', 'موبائل نمبر درج کرنا ضروری ہے', 'Mobile number darj karna zaroori hai');
+      newErrors.mobile = tr(
+        'Mobile number is required',
+        'موبائل نمبر درج کرنا ضروری ہے',
+        'Mobile number darj karna zaroori hai'
+      );
     } else if (duplicateCustomer) {
       newErrors.mobile = tr(
-        `This mobile number is already assigned to ${duplicateCustomer.name}`,
+        `Already assigned to ${duplicateCustomer.name}`,
         `یہ موبائل نمبر پہلے سے ${duplicateCustomer.name} کے نام درج ہے`,
-        `Yeh mobile number pehle se ${duplicateCustomer.name} ke naam darj hai`
+        `Yeh number pehle se ${duplicateCustomer.name} ke naam hai`
       );
     }
 
@@ -126,13 +137,11 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     try {
       setIsSaving(true);
       setDuplicateCustomer(null);
-      const finalEmail = email.trim() || undefined;
-
       await onSave(
         {
           name: name.trim(),
           mobile: mobile.trim(),
-          email: finalEmail,
+          email: email.trim() || undefined,
           gender,
           address: address.trim() || undefined,
           city: city.trim() || undefined,
@@ -145,213 +154,263 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
     }
   };
 
+  const inputBase =
+    'w-full px-3.5 py-2.5 bg-[#F6F7FA] focus:bg-white border border-slate-200 focus:border-[#0B1F3A] focus:ring-2 focus:ring-[#0B1F3A]/10 rounded-xl text-sm font-medium text-[#0B1F3A] placeholder:text-slate-400 placeholder:font-normal focus:outline-hidden transition-all';
+
   return (
-    <div dir={isRTL ? 'rtl' : 'ltr'} className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div 
-        className="bg-white w-full max-w-xl lg:max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-8"
+    <div
+      dir={isRTL ? 'rtl' : 'ltr'}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-[#0B1F3A]/50 backdrop-blur-xs animate-in fade-in duration-150"
+    >
+      <div
+        className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden my-6"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 bg-slate-50/70">
+        {/* Clean Header */}
+        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#0B1F3A] text-white flex items-center justify-center font-bold shadow-xs">
-              {existingCustomer ? <Edit3 className="w-5 h-5 text-[#E4B334]" /> : <UserPlus className="w-5 h-5 text-[#E4B334]" />}
+            <div className="w-10 h-10 rounded-2xl bg-[#0B1F3A] text-white flex items-center justify-center shrink-0 shadow-xs">
+              {existingCustomer ? (
+                <Edit3 className="w-4.5 h-4.5 text-[#E4B334]" />
+              ) : (
+                <UserPlus className="w-4.5 h-4.5 text-[#E4B334]" />
+              )}
             </div>
             <div>
-              <h2 className="text-xl font-bold text-[#0B1F3A] font-sans">
-                {existingCustomer ? t('cust.editCustomer', 'Edit Customer Details') : t('cust.registerNew', 'Register New Customer')}
-              </h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="text-lg font-extrabold text-[#0B1F3A] leading-tight">
                 {existingCustomer
-                  ? tr('Update customer details', 'کسٹمر کی معلومات تبدیل کریں', 'Customer ki maloomat update karein')
-                  : tr('Enter customer name and mobile number', 'کسٹمر کا نام اور موبائل نمبر درج کریں', 'Customer ka naam aur mobile number darj karein')}
+                  ? t('cust.editCustomer', 'Edit Customer')
+                  : tr('New Customer', 'نیا کسٹمر', 'Naya Customer')}
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {existingCustomer
+                  ? tr('Update customer details', 'کسٹمر کی معلومات اپ ڈیٹ کریں', 'Maloomat update karein')
+                  : tr('Quick registration — takes 10 seconds', 'آسان اور فوری اندراج', 'Aasan aur fauri indraj')}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+            className="w-8 h-8 rounded-full text-slate-400 hover:text-[#0B1F3A] hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+            aria-label="Close"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4.5 h-4.5" />
           </button>
         </div>
 
-        {/* Duplicate Customer Warning Banner */}
+        {/* Duplicate Warning */}
         {!isSaving && duplicateCustomer && (
-          <div className="mx-6 mt-5 p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3 text-amber-900">
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-            <div className="space-y-1 text-xs">
-              <p className="font-bold text-sm text-amber-950">
-                {tr('Duplicate Mobile Number Detected', 'یہ موبائل نمبر پہلے سے درج ہے', 'Yeh Mobile Number Pehle Se Darj Hai')}
+          <div className="mx-6 mt-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-start gap-3 text-amber-900">
+            <AlertTriangle className="w-4.5 h-4.5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="text-xs space-y-1">
+              <p className="font-bold text-amber-950">
+                {tr('Number already registered', 'یہ نمبر پہلے سے درج ہے', 'Yeh number pehle se darj hai')}
               </p>
-              <p>
-                {tr('A customer is already registered with this mobile number:', 'اس نمبر پر پہلے سے کسٹمر موجود ہے:', 'Is number par pehle se customer maujood hai:')}{' '}
-                <strong>{duplicateCustomer.name}</strong> ({duplicateCustomer.mobile}).
+              <p className="text-amber-800">
+                <strong>{duplicateCustomer.name}</strong> ({duplicateCustomer.mobile})
               </p>
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onSelectCustomer(duplicateCustomer);
-                  }}
-                  className="inline-flex items-center gap-1 font-semibold text-amber-900 underline hover:text-amber-950"
-                >
-                  <span>
-                    {tr(
-                      `Open ${duplicateCustomer.name}'s Profile`,
-                      `${duplicateCustomer.name} کا پروفائل کھولیں`,
-                      `${duplicateCustomer.name} ka profile kholein`
-                    )}
-                  </span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onSelectCustomer(duplicateCustomer);
+                }}
+                className="inline-flex items-center gap-1 font-bold text-[#0B1F3A] underline hover:opacity-80 cursor-pointer pt-0.5"
+              >
+                <span>{tr('Open Profile', 'پروفائل کھولیں', 'Profile kholein')}</span>
+                <ExternalLink className="w-3 h-3" />
+              </button>
             </div>
           </div>
         )}
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 sm:p-7 lg:p-8 space-y-5">
-          {/* Primary Mobile Identifier & Name */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {/* Mobile Field (Primary Identifier) */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-[#0B1F3A]" />
-                <span>{t('cust.mobileNumber', 'Mobile Number')} *</span>
-              </label>
-              <input
-                id="customer-mobile-input"
-                type="tel"
-                dir="ltr"
-                value={mobile}
-                onChange={(e) => setMobile(e.target.value)}
-                placeholder="0341 0004294"
-                className={`w-full px-4 py-3 bg-slate-50 focus:bg-white border rounded-xl text-base font-mono font-medium text-[#172033] placeholder:text-slate-400 focus:outline-hidden transition-all ${
-                  duplicateCustomer
-                    ? 'border-amber-400 ring-2 ring-amber-400/20'
-                    : errors.mobile
-                    ? 'border-red-400 ring-2 ring-red-400/20'
-                    : 'border-slate-200 focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A]'
-                }`}
-                required
-              />
-              {errors.mobile && (
-                <p className="text-xs text-red-600 mt-1 font-medium">{errors.mobile}</p>
-              )}
-            </div>
-
-            {/* Name Field */}
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-slate-500" />
-                <span>{t('cust.fullName', 'Customer Full Name')} *</span>
-              </label>
-              <input
-                id="customer-name-input"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={tr('e.g. Tariq Mehmood', 'مثلاً طارق محمود', 'Maslan Tariq Mehmood')}
-                className={`w-full px-4 py-3 bg-slate-50 focus:bg-white border rounded-xl text-base text-[#172033] placeholder:text-slate-400 focus:outline-hidden transition-all ${
-                  errors.name
-                    ? 'border-red-400 ring-2 ring-red-400/20'
-                    : 'border-slate-200 focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A]'
-                }`}
-                required
-              />
-              {errors.name && (
-                <p className="text-xs text-red-600 mt-1 font-medium">{errors.name}</p>
-              )}
-            </div>
-          </div>
-          {/* Gender */}
-          <div className="lg:max-w-[calc(50%-0.625rem)]">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">{t('cust.genderTitle', 'Gender / Title')}</label>
-            <select id="customer-gender-select" value={gender} onChange={(e) => setGender(e.target.value as any)} className="w-full px-4 py-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm text-[#172033] focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A] transition-all">
-              <option value="Male">{t('cust.male', 'Gentleman / Male')}</option>
-              <option value="Female">{t('cust.female', 'Lady / Female')}</option>
-              <option value="Other">{t('cust.other', 'Other')}</option>
-            </select>
-          </div>
-
-          {/* Email and City */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-slate-400" />
-                  <span>{t('cust.emailOpt', 'Email Address (Optional)')}</span>
-                </span>
-              </label>
-              <input
-                id="customer-email-input"
-                type="email"
-                dir="ltr"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="customer@example.com"
-                className="w-full px-4 py-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm text-[#172033] placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A] transition-all"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                <span>{t('cust.cityArea', 'City / Area')}</span>
-              </label>
-              <input
-                id="customer-city-input"
-                type="text"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder={tr('e.g. Naseerabad, Rawalpindi', 'مثلاً نصیر آباد، راولپنڈی', 'Maslan Naseerabad, Rawalpindi')}
-                className="w-full px-4 py-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm text-[#172033] placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A] transition-all"
-              />
-            </div>
-          </div>
-
-          {/* Full Address */}
+        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
+          {/* Essential Fields: Full Name & Mobile */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-              {t('cust.addressOpt', 'Address / Delivery Location (Optional)')}
+            <label className="block text-xs font-bold text-[#0B1F3A] mb-1.5 flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-slate-400" />
+              <span>{tr('Full Name', 'پورا نام', 'Poora Naam')} *</span>
             </label>
             <input
-              id="customer-address-input"
+              id="customer-name-input"
               type="text"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder={tr('Street, plaza, area...', 'گلی، مکان یا محلہ...', 'Gali, makaan ya mohalla...')}
-              className="w-full px-4 py-3 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm text-[#172033] placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A] transition-all"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (errors.name) setErrors((p) => ({ ...p, name: undefined }));
+              }}
+              placeholder={tr('e.g. Tariq Mehmood', 'مثلاً طارق محمود', 'Maslan Tariq Mehmood')}
+              autoFocus={!existingCustomer}
+              className={`${inputBase} ${errors.name ? 'border-red-400 ring-2 ring-red-400/15' : ''}`}
+              required
             />
+            {errors.name && <p className="text-xs text-red-600 mt-1 font-medium">{errors.name}</p>}
           </div>
 
-          {/* Initial Note (only when adding new customer) */}
-          {!existingCustomer && (
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1.5">
-                <StickyNote className="w-3.5 h-3.5 text-amber-600" />
-                <span>{t('cust.initialNote', 'Initial Customer Note (Optional)')}</span>
-              </label>
-              <textarea
-                id="customer-initial-note-input"
-                rows={2}
-                value={initialNote}
-                onChange={(e) => setInitialNote(e.target.value)}
-                placeholder={tr('e.g. Fitting preference, collar note...', 'مثلاً: فٹنگ یا کالر کے حوالے سے خاص نوٹ...', 'Maslan: fitting ya collar ke hawale se khas note...')}
-                className="w-full px-4 py-2.5 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl text-sm text-[#172033] placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/20 focus:border-[#0B1F3A] transition-all resize-none"
-              />
-            </div>
-          )}
+          <div>
+            <label className="block text-xs font-bold text-[#0B1F3A] mb-1.5 flex items-center gap-1.5">
+              <Phone className="w-3.5 h-3.5 text-slate-400" />
+              <span>{tr('Mobile Number', 'موبائل نمبر', 'Mobile Number')} *</span>
+            </label>
+            <input
+              id="customer-mobile-input"
+              type="tel"
+              dir="ltr"
+              value={mobile}
+              onChange={(e) => {
+                setMobile(e.target.value);
+                if (errors.mobile) setErrors((p) => ({ ...p, mobile: undefined }));
+              }}
+              placeholder="0300 1234567"
+              className={`${inputBase} font-sans tabular-nums tracking-wide text-start ${
+                duplicateCustomer
+                  ? 'border-amber-400 ring-2 ring-amber-400/15'
+                  : errors.mobile
+                    ? 'border-red-400 ring-2 ring-red-400/15'
+                    : ''
+              }`}
+              required
+            />
+            {errors.mobile && (
+              <p className="text-xs text-red-600 mt-1 font-medium">{errors.mobile}</p>
+            )}
+          </div>
 
-          {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+          {/* Clean Segmented Gender Pills */}
+          <div>
+            <label className="block text-xs font-bold text-[#0B1F3A] mb-1.5">
+              {tr('Category', 'قسم', 'Category')}
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: 'Male', label: tr('Male', 'مرد', 'Male') },
+                  { id: 'Female', label: tr('Female', 'خاتون', 'Female') },
+                  { id: 'Other', label: tr('Other', 'دیگر', 'Other') },
+                ] as const
+              ).map((opt) => {
+                const active = gender === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setGender(opt.id)}
+                    className={`py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                      active
+                        ? 'bg-[#0B1F3A] text-white border-[#0B1F3A] shadow-xs'
+                        : 'bg-[#F6F7FA] text-slate-600 border-slate-200/80 hover:border-slate-300 hover:text-[#0B1F3A]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Collapsible Optional Details */}
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setShowOptional((prev) => !prev)}
+              className="w-full py-2 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 flex items-center justify-between text-xs font-semibold text-slate-600 transition-colors cursor-pointer"
+            >
+              <span>
+                {tr(
+                  'More details (city, address, note) — optional',
+                  'مزید تفصیلات (شہر، پتہ، نوٹ) — اختیاری',
+                  'Mazeed tafseelat (shehar, pata, note) — optional'
+                )}
+              </span>
+              {showOptional ? (
+                <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+              )}
+            </button>
+
+            {showOptional && (
+              <div className="mt-3 space-y-3 pt-1 animate-in fade-in duration-150">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1 flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-slate-400" />
+                      <span>{t('cust.cityArea', 'City / Area')}</span>
+                    </label>
+                    <input
+                      id="customer-city-input"
+                      type="text"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      placeholder={tr('Rawalpindi', 'راولپنڈی', 'Rawalpindi')}
+                      className={inputBase}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1 flex items-center gap-1">
+                      <Mail className="w-3 h-3 text-slate-400" />
+                      <span>{tr('Email', 'ای میل', 'Email')}</span>
+                    </label>
+                    <input
+                      id="customer-email-input"
+                      type="email"
+                      dir="ltr"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@example.com"
+                      className={`${inputBase} text-start`}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    {tr('Address', 'پتہ', 'Address')}
+                  </label>
+                  <input
+                    id="customer-address-input"
+                    type="text"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder={tr('Street, plaza, area...', 'گلی، مکان یا محلہ...', 'Gali, makaan ya mohalla...')}
+                    className={inputBase}
+                  />
+                </div>
+
+                {!existingCustomer && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1 flex items-center gap-1">
+                      <StickyNote className="w-3 h-3 text-amber-500" />
+                      <span>{tr('Fitting Note', 'فٹنگ نوٹ', 'Fitting Note')}</span>
+                    </label>
+                    <textarea
+                      id="customer-initial-note-input"
+                      rows={2}
+                      value={initialNote}
+                      onChange={(e) => setInitialNote(e.target.value)}
+                      placeholder={tr(
+                        'e.g. Slim fit, soft collar...',
+                        'مثلاً: سلم فٹ، نرم کالر...',
+                        'Maslan: slim fit, naram collar...'
+                      )}
+                      className={`${inputBase} resize-none`}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Clean White Footer with Compact Buttons */}
+          <div className="bg-white flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
             <button
               id="customer-modal-cancel-btn"
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition-colors cursor-pointer"
+              className="py-2 px-4 rounded-xl bg-white border border-slate-200 text-slate-600 font-semibold text-xs sm:text-sm hover:bg-slate-50 transition-colors cursor-pointer"
             >
               {t('action.cancel', 'Cancel')}
             </button>
@@ -359,17 +418,21 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
               id="customer-modal-save-btn"
               type="submit"
               disabled={Boolean(duplicateCustomer) || isSaving}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#0B1F3A] hover:bg-[#071529] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-xs transition-all active:scale-98 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 py-2 px-4 rounded-xl bg-[#0B1F3A] hover:bg-[#102B4F] disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold text-xs sm:text-sm shadow-xs transition-all active:scale-[0.99] cursor-pointer"
             >
               {isSaving ? (
                 <>
-                  <Loader2 className="w-4 h-4 text-white animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 text-[#E4B334] animate-spin" />
                   <span>{tr('Saving...', 'محفوظ ہو رہا ہے...', 'Save ho raha hai...')}</span>
                 </>
               ) : (
                 <>
-                  <Check className="w-4 h-4 text-[#E4B334]" />
-                  <span>{existingCustomer ? t('action.saveChanges', 'Save Changes') : t('cust.registerBtn', 'Register Customer')}</span>
+                  <Check className="w-3.5 h-3.5 text-[#E4B334] stroke-[2.5]" />
+                  <span>
+                    {existingCustomer
+                      ? t('action.saveChanges', 'Save Changes')
+                      : tr('Add Customer', 'کسٹمر شامل کریں', 'Add Customer')}
+                  </span>
                 </>
               )}
             </button>

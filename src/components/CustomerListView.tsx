@@ -1,21 +1,19 @@
-import React, { useState, useMemo } from 'react';
-import { 
-  Search, 
-  UserPlus, 
-  Phone, 
-  Calendar, 
-  ShoppingBag, 
-  Edit3, 
-  Eye, 
-  Scissors, 
-  X, 
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import {
+  Search,
+  UserPlus,
+  Edit3,
+  X,
   Trash2,
-  ScanLine
+  ScanLine,
+  ArrowLeft,
+  ChevronRight,
+  MoreVertical,
+  Scissors,
 } from 'lucide-react';
 import { Customer } from '../types';
 import { matchCustomer } from '../utils/pakistanPhone';
 import { useLanguage } from '../context/LanguageContext';
-import { formatCustomerCode } from '../utils/idGenerators';
 
 interface CustomerListViewProps {
   customers: Customer[];
@@ -26,6 +24,15 @@ interface CustomerListViewProps {
   onQuickOrder: (customer: Customer) => void;
   onDeleteCustomer: (customer: Customer) => void;
   onOpenSmartRegister?: () => void;
+  onBackToDashboard?: () => void;
+}
+
+function getInitials(name?: string): string {
+  const clean = (name || '').trim();
+  if (!clean) return 'C';
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+  return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
 }
 
 export const CustomerListView: React.FC<CustomerListViewProps> = ({
@@ -37,228 +44,240 @@ export const CustomerListView: React.FC<CustomerListViewProps> = ({
   onQuickOrder,
   onDeleteCustomer,
   onOpenSmartRegister,
+  onBackToDashboard,
 }) => {
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
-  const [sortBy, setSortBy] = useState<'recent' | 'orders' | 'name'>('recent');
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const { t, tr, isRTL } = useLanguage();
 
-  // Real-time filtering with Pakistani mobile normalization
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpenMenuId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
   const filteredCustomers = useMemo(() => {
     return customers
       .filter((customer) => {
-        // Search query filter with Pakistani local mobile +92 matching
         if (!searchQuery.trim()) return true;
         return matchCustomer(customer, searchQuery);
       })
       .sort((a, b) => {
-        if (sortBy === 'recent') {
-          const timeB = new Date(b.lastVisitDate || b.createdAt || 0).getTime() || 0;
-          const timeA = new Date(a.lastVisitDate || a.createdAt || 0).getTime() || 0;
-          return timeB - timeA;
-        }
-        if (sortBy === 'orders') {
-          return (b.orderCount || 0) - (a.orderCount || 0);
-        }
-        return (a.name || '').localeCompare(b.name || '');
+        const timeB = new Date(b.lastVisitDate || b.createdAt || 0).getTime() || 0;
+        const timeA = new Date(a.lastVisitDate || a.createdAt || 0).getTime() || 0;
+        return timeB - timeA;
       });
-  }, [customers, searchQuery, sortBy]);
+  }, [customers, searchQuery]);
 
   return (
-    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-6 animate-in fade-in duration-200">
-      {/* Top Header & Search Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200/70 p-5 sm:p-6 shadow-[0_2px_10px_rgba(11,31,58,0.03)] space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-baseline gap-2">
-              <h1 className="text-xl font-bold text-[#0B1F3A] tracking-tight font-sans">
-                {t('cust.title', 'Customer Directory')}
-              </h1>
-            </div>
-            <p className="text-slate-600 text-sm mt-0.5 font-medium">
-              {t('cust.subtitle', 'Look up customers by name or mobile number')}
-            </p>
-          </div>
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-4 max-w-4xl mx-auto animate-in fade-in duration-200">
+      {/* Back to Dashboard Pill */}
+      {onBackToDashboard && (
+        <button
+          type="button"
+          onClick={onBackToDashboard}
+          className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#0B1F3A] hover:text-[#102B4F] transition-colors cursor-pointer group"
+        >
+          <span className="w-8 h-8 rounded-full bg-white border border-slate-200/80 shadow-[0_2px_6px_rgba(11,31,58,0.04)] flex items-center justify-center group-hover:border-slate-300 transition-colors">
+            <ArrowLeft className="w-4 h-4 text-[#0B1F3A]" />
+          </span>
+          <span>{tr('Back to Dashboard', 'ڈیش بورڈ پر واپس', 'Dashboard par wapas')}</span>
+        </button>
+      )}
 
-          <div className="grid grid-cols-1 xs:grid-cols-2 sm:flex sm:items-center justify-end gap-2 w-full sm:w-auto">
-            {onOpenSmartRegister && (
-              <button
-                id="smart-register-import-btn"
-                onClick={onOpenSmartRegister}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-3 rounded-xl bg-white border-2 border-[#0B1F3A] text-[#0B1F3A] hover:bg-[#EEF3F9] font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-98 cursor-pointer"
-              >
-                <ScanLine className="w-4 h-4 shrink-0" />
-                <span>{t('cust.smartRegister', 'Import Old Register')}</span>
-              </button>
-            )}
-            <button
-              id="list-add-customer-btn"
-              onClick={() => onOpenAddCustomer()}
-              className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-[#0B1F3A] hover:bg-[#071529] text-white font-bold text-xs sm:text-sm shadow-md transition-all active:scale-98 cursor-pointer border border-[#C89214]/40"
-            >
-              <UserPlus className="w-4 h-4 text-[#E4B334] shrink-0" />
-              <span>{t('cust.add', 'Add New Customer')}</span>
-            </button>
-          </div>
-        </div>
+      {/* Clean Header Row */}
+      <div className="flex items-center justify-between gap-3 pt-0.5">
+        <h1 className="text-2xl sm:text-[28px] font-extrabold text-[#0B1F3A] tracking-tight">
+          {tr('Customers', 'کسٹمرز', 'Customers')}
+        </h1>
 
-        {/* Large, Easy-To-Use Search Input */}
-        <div className="relative">
-          <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-500">
-            <Search className="w-5 h-5" />
-          </div>
-          <input
-            id="customer-search-input"
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('cust.searchPlaceholder', 'Search by name or local mobile (e.g. 03134875992 or +92)...')}
-            className="w-full pl-12 pr-10 py-3.5 bg-[#F7F6F2] hover:bg-white focus:bg-white border border-slate-200 focus:border-[#0B1F3A] rounded-xl text-sm sm:text-base font-bold text-[#0B1F3A] placeholder:text-slate-400 focus:outline-hidden focus:ring-3 focus:ring-[#0B1F3A]/15 transition-all shadow-xs"
-            autoFocus={Boolean(initialSearchQuery)}
-          />
-          {searchQuery && (
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenSmartRegister && (
             <button
-              onClick={() => setSearchQuery('')}
-              className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-black"
-              title="Clear search"
+              id="smart-register-import-btn"
+              type="button"
+              onClick={onOpenSmartRegister}
+              title={t('cust.smartRegister', 'Import Old Register')}
+              className="w-10 h-10 rounded-full bg-white hover:bg-slate-50 border border-slate-200/80 text-[#0B1F3A] shadow-[0_2px_8px_rgba(11,31,58,0.04)] flex items-center justify-center transition-colors cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <ScanLine className="w-4 h-4" />
             </button>
           )}
-        </div>
-        {/* Simple sort control */}
-        <div className="flex justify-end pt-1 sm:pt-2">
-            <div className="flex items-center gap-2 text-xs text-slate-600">
-            <span className="font-medium text-slate-400">{tr('Sort by:', 'ترتیب:', 'Tarteeb:')}</span>
-            <select id="customer-sort-select" value={sortBy} onChange={(e) => setSortBy(e.target.value as any)} className="bg-[#F6F5F0] border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#0B1F3A] focus:outline-hidden focus:ring-1 focus:ring-[#0B1F3A]">
-              <option value="recent">{t('cust.sortRecent', 'Last Visited')}</option>
-              <option value="orders">{t('cust.sortOrders', 'Most Orders')}</option>
-              <option value="name">{t('cust.sortName', 'Name (A-Z)')}</option>
-            </select>
-          </div>
+          <button
+            id="list-add-customer-btn"
+            type="button"
+            onClick={() => onOpenAddCustomer()}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200/80 text-[#0B1F3A] font-bold text-xs sm:text-sm shadow-[0_2px_8px_rgba(11,31,58,0.04)] transition-all active:scale-[0.98] cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4 text-[#0B1F3A] stroke-[2.2]" />
+            <span>{tr('Add Customer', 'نیا کسٹمر', 'Add Customer')}</span>
+          </button>
         </div>
       </div>
 
-      {/* Customer Count Summary Bar */}
-      <div className="flex items-center justify-between px-1 text-xs text-slate-500 font-medium">
-        <span>
-          {tr('Showing', 'مجموعی کسٹمرز:', 'Kul Customers:')}{' '}
-          <strong className="text-slate-900 font-semibold">{filteredCustomers.length}</strong>{' '}
-          {tr(`of ${customers.length} registered clients`, `(کل ${customers.length})`, `(Kul ${customers.length})`)}
-        </span>
+      {/* Clean Search Bar */}
+      <div className="relative">
+        <Search className="w-4.5 h-4.5 text-slate-400 absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          id="customer-search-input"
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder={tr('Search customer...', 'کسٹمر تلاش کریں...', 'Customer talash karein...')}
+          className="w-full ps-11 pe-10 py-3 sm:py-3.5 bg-white border border-slate-200/80 focus:border-[#0B1F3A]/40 rounded-2xl text-sm font-medium text-[#0B1F3A] placeholder:text-slate-400 shadow-[0_2px_8px_rgba(11,31,58,0.03)] focus:outline-hidden focus:ring-2 focus:ring-[#0B1F3A]/10 transition-all"
+          autoFocus={Boolean(initialSearchQuery)}
+        />
         {searchQuery && (
-          <span className="text-[#0B1F3A] font-semibold truncate max-w-[180px] sm:max-w-none">
-            {tr('Filtered by:', 'تلاش کردہ:', 'Talash:')} "{searchQuery}"
-          </span>
+          <button
+            type="button"
+            onClick={() => setSearchQuery('')}
+            className="absolute end-3.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-[#0B1F3A] cursor-pointer"
+            title="Clear search"
+          >
+            <X className="w-4 h-4" />
+          </button>
         )}
       </div>
 
-      {/* Customer List Cards / Items */}
+      {/* Clean Customer Cards List */}
       {filteredCustomers.length > 0 ? (
-        <div className="grid grid-cols-1 gap-3">
-          {filteredCustomers.map((customer) => (
-            <div
-              key={customer.id}
-              id={`customer-card-${customer.id}`}
-              className="bg-white rounded-2xl border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] p-4 sm:p-5 hover:border-[#0B1F3A]/40 hover:shadow-md transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-            >
-              {/* Left Column: Customer details */}
-              <div 
-                className="flex items-start gap-3.5 sm:gap-4 cursor-pointer flex-1"
+        <div className="space-y-2.5">
+          {filteredCustomers.map((customer) => {
+            const orderCount = Number(customer.orderCount || 0);
+            const orderLabel =
+              orderCount === 1
+                ? tr('1 Order', '1 آرڈر', '1 Order')
+                : tr(`${orderCount} Orders`, `${orderCount} آرڈرز`, `${orderCount} Orders`);
+            const isMenuOpen = openMenuId === customer.id;
+
+            return (
+              <div
+                key={customer.id}
+                id={`customer-card-${customer.id}`}
                 onClick={() => onSelectCustomer(customer)}
+                className="relative bg-white rounded-2xl border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] px-4 py-3.5 sm:px-5 sm:py-4 hover:border-[#0B1F3A]/25 hover:shadow-md transition-all flex items-center justify-between gap-3 cursor-pointer"
               >
-                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#0B1F3A] text-white font-sans font-bold text-base sm:text-lg flex items-center justify-center shrink-0 shadow-xs">
-                  {customer.name.charAt(0)}
-                </div>
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-                    <span className="text-xs font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
-                      {formatCustomerCode(customer.customerNumber || customer.id)}
-                    </span>
-                    <h3 className="text-sm sm:text-base font-bold text-black hover:text-[#0B1F3A] transition-colors truncate">{customer.name}</h3>
-                    <span dir="ltr" className="text-xs sm:text-sm font-mono font-bold text-[#0B1F3A] bg-[#EEF3F9] px-2 py-0.5 rounded-md border border-[#0B1F3A]/15">{customer.mobile}</span>
+                {/* Left: Avatar + Name + Phone */}
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#0B1F3A] text-white font-bold text-sm sm:text-base flex items-center justify-center shrink-0">
+                    {getInitials(customer.name)}
                   </div>
-                  <div className="flex items-center gap-3 text-xs text-slate-500 pt-0.5 flex-wrap">
-                    <div className="flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate">{t('cust.lastVisit', 'Last visit')}: {customer.lastVisitDate}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm sm:text-[15px] font-bold text-[#0B1F3A] truncate">
+                      {customer.name}
+                    </div>
+                    <div dir="ltr" className="text-xs font-medium text-slate-400 truncate mt-0.5 text-start">
+                      {customer.mobile || tr('No mobile', 'نمبر درج نہیں', 'No mobile')}
                     </div>
                   </div>
                 </div>
+
+                {/* Right: Orders Pill + Active Dot Badge + Menu + Chevron */}
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  <span className="px-2.5 py-1 rounded-full bg-[#F1F3F6] text-[#0B1F3A] text-[11px] font-semibold whitespace-nowrap">
+                    {orderLabel}
+                  </span>
+
+                  <span className="hidden xs:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold whitespace-nowrap">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <span>{tr('Active', 'فعال', 'Active')}</span>
+                  </span>
+
+                  <div className="relative" onClick={(e) => e.stopPropagation()} ref={isMenuOpen ? menuRef : null}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenMenuId(isMenuOpen ? null : customer.id)}
+                      className="p-1 rounded-lg text-slate-300 hover:text-[#0B1F3A] hover:bg-slate-100 transition-colors cursor-pointer"
+                      aria-label="Customer actions"
+                    >
+                      <MoreVertical className="w-4 h-4" />
+                    </button>
+
+                    {isMenuOpen && (
+                      <div className="absolute end-0 top-full mt-1 w-40 bg-white rounded-xl border border-slate-200 shadow-xl py-1 z-30">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            onQuickOrder(customer);
+                          }}
+                          className="w-full px-3 py-2 text-start text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                        >
+                          <Scissors className="w-3.5 h-3.5 text-[#C89214]" />
+                          <span>{t('orders.newOrder', 'New Order')}</span>
+                        </button>
+                        <button
+                          id={`list-edit-customer-btn-${customer.id}`}
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            onEditCustomer(customer);
+                          }}
+                          className="w-full px-3 py-2 text-start text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 text-slate-500" />
+                          <span>{t('action.edit', 'Edit')}</span>
+                        </button>
+                        <button
+                          id={`list-delete-customer-btn-${customer.id}`}
+                          type="button"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            onDeleteCustomer(customer);
+                          }}
+                          className="w-full px-3 py-2 text-start text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>{t('action.delete', 'Delete')}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+                </div>
               </div>
-
-              {/* Right Column: Actions */}
-              <div className="flex items-center gap-2 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100 justify-end shrink-0 w-full sm:w-auto">
-                {/* Edit Customer Button */}
-                <button
-                  id={`list-edit-customer-btn-${customer.id}`}
-                  onClick={() => onEditCustomer(customer)}
-                  className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
-                  title={t('action.edit', 'Edit')}
-                >
-                  <Edit3 className="w-4 h-4 text-[#C89214]" />
-                </button>
-
-                {/* Delete Customer Button */}
-                <button
-                  id={`list-delete-customer-btn-${customer.id}`}
-                  onClick={() => onDeleteCustomer(customer)}
-                  className="p-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 transition-colors border border-red-100 cursor-pointer"
-                  title={t('action.delete', 'Delete')}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-
-                {/* View Profile Button */}
-                <button
-                  id={`list-view-profile-btn-${customer.id}`}
-                  onClick={() => onSelectCustomer(customer)}
-                  className="flex-1 sm:flex-none justify-center px-4 py-2.5 rounded-xl bg-[#0B1F3A] hover:bg-[#071529] active:scale-98 text-white text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 shadow-2xs cursor-pointer"
-                >
-                  <Eye className="w-4 h-4 text-[#E4B334]" />
-                  <span>{t('cust.profile', 'Profile')}</span>
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
-        /* Empty State */
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-8 sm:p-12 text-center space-y-4">
-          <div className="w-16 h-16 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
-            <Search className="w-7 h-7" />
+        <div className="bg-white rounded-2xl border border-slate-200/70 p-8 sm:p-10 text-center space-y-3 shadow-[0_2px_10px_rgba(11,31,58,0.03)]">
+          <div className="w-12 h-12 rounded-full bg-[#F4F5F7] text-slate-400 mx-auto flex items-center justify-center">
+            <Search className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-slate-900 font-sans">
+            <h3 className="text-base font-bold text-[#0B1F3A]">
               {t('cust.noMatchTitle', 'No matching customers found')}
             </h3>
-            <p className="text-slate-500 text-sm max-w-md mx-auto mt-1">
-              {tr(
-                `We couldn't find any customer matching "${searchQuery}". You can register them right away.`,
-                'کوئی کسٹمر نہیں ملا۔ آپ نیچے دیے گئے بٹن سے نیا کسٹمر فوراً شامل کر سکتے ہیں۔',
-                `"${searchQuery}" ke mutabiq koi customer nahi mila. Aap neeche diye gaye button se naya customer add kar sakte hain.`
-              )}
+            <p className="text-xs text-slate-400 mt-1">
+              {searchQuery
+                ? tr(`No results for "${searchQuery}"`, `"${searchQuery}" کے لیے کوئی کسٹمر نہیں ملا`, `"${searchQuery}" ke liye koi customer nahi mila`)
+                : tr('Add your first customer to get started.', 'شروع کرنے کے لیے پہلا کسٹمر شامل کریں۔', 'Shuru karne ke liye pehla customer add karein.')}
             </p>
           </div>
-          <div className="flex items-center justify-center gap-3 pt-2">
+          <div className="flex items-center justify-center gap-2 pt-1">
             <button
+              type="button"
               onClick={() => onOpenAddCustomer(searchQuery)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0B1F3A] hover:bg-[#071529] text-white font-semibold text-sm shadow-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0B1F3A] hover:bg-[#102B4F] text-white text-xs font-bold transition-colors cursor-pointer"
             >
-              <UserPlus className="w-4 h-4 text-[#E4B334]" />
-              <span>
-                {searchQuery
-                  ? tr(`Register "${searchQuery}"`, `"${searchQuery}" شامل کریں`, `"${searchQuery}" Shamil Karein`)
-                  : t('cust.add', 'Add New Customer')}
-              </span>
+              <UserPlus className="w-3.5 h-3.5 text-[#E4B334]" />
+              <span>{t('cust.add', 'Add Customer')}</span>
             </button>
-            <button
-              onClick={() => {
-                setSearchQuery('');
-              }}
-              className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition-colors"
-            >
-              {tr('Reset Filters', 'فلٹر صاف کریں', 'Filter Saaf Karein')}
-            </button>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                {tr('Clear', 'صاف کریں', 'Clear')}
+              </button>
+            )}
           </div>
         </div>
       )}

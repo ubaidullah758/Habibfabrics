@@ -1,24 +1,29 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  Users, 
-  FileText, 
-  Ruler, 
-  BarChart2, 
-  ChevronRight, 
-  UserPlus, 
-  CreditCard, 
-  MoreHorizontal,
+import {
+  Users,
+  FileText,
+  Ruler,
+  BarChart2,
+  UserPlus,
+  CreditCard,
   PackageSearch,
   Calendar,
   Plus,
   RefreshCw,
   ChevronDown,
-  CheckCircle2
+  ChevronRight,
+  CheckCircle2,
 } from 'lucide-react';
-import { Customer, ActiveTab, WorkshopProfile, TailoringOrder, PaymentRecord, StaffMember, StaffAssignment } from '../types';
-import { DEFAULT_WORKSHOP } from '../data/workshopProfile';
+import {
+  Customer,
+  ActiveTab,
+  WorkshopProfile,
+  TailoringOrder,
+  PaymentRecord,
+  StaffMember,
+  StaffAssignment,
+} from '../types';
 import { useLanguage } from '../context/LanguageContext';
-import { translateOrderStatus, translateGarmentList } from '../utils/i18nHelpers';
 
 interface DashboardViewProps {
   customers: Customer[];
@@ -33,12 +38,11 @@ interface DashboardViewProps {
   staff?: StaffMember[];
   assignments?: StaffAssignment[];
   onConfirmOrderComplete?: (orderId: string) => Promise<void> | void;
-  subscription?: { plan_id: string; customer_limit: number|null; monthly_order_limit: number|null };
+  subscription?: { plan_id: string; customer_limit: number | null; monthly_order_limit: number | null };
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   customers,
-  workshop = DEFAULT_WORKSHOP,
   onSelectCustomer,
   onOpenAddCustomer,
   onNavigateTab,
@@ -49,7 +53,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   staff = [],
   assignments = [],
   onConfirmOrderComplete,
-  subscription,
 }) => {
   const { t, tr, isUrdu, isRTL } = useLanguage();
   const [periodFilter, setPeriodFilter] = useState<'today' | 'week' | 'month' | 'all'>(() => {
@@ -62,10 +65,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return 'all';
   });
   const [hoveredBarIndex, setHoveredBarIndex] = useState<number | null>(null);
-  const [activeCustomerMenu, setActiveCustomerMenu] = useState<string | null>(null);
-  const [activeOrderMenu, setActiveOrderMenu] = useState<string | null>(null);
 
-  // Flexible date parser for all date string formats (ISO, DD-MM-YYYY, DD Mon YYYY)
   const parseFlexibleDate = (dateStr: string | Date | undefined | null): Date | null => {
     if (!dateStr) return null;
     if (dateStr instanceof Date) return isNaN(dateStr.getTime()) ? null : dateStr;
@@ -93,16 +93,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return null;
   };
 
-  const isDateInPeriod = (dateVal: string | Date | undefined | null, period: 'today' | 'week' | 'month' | 'all'): boolean => {
+  const isDateInPeriod = (
+    dateVal: string | Date | undefined | null,
+    period: 'today' | 'week' | 'month' | 'all'
+  ): boolean => {
     if (period === 'all') return true;
     const d = parseFlexibleDate(dateVal);
     if (!d) return false;
 
     const now = new Date();
     if (period === 'today') {
-      return d.getFullYear() === now.getFullYear() &&
-             d.getMonth() === now.getMonth() &&
-             d.getDate() === now.getDate();
+      return (
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate()
+      );
     }
     if (period === 'week') {
       const startOfWeek = new Date(now);
@@ -119,30 +124,40 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return true;
   };
 
-  // Filtered data based on periodFilter (memoized)
   const filteredCustomers = useMemo(() => {
-    return customers.filter(c => {
+    return customers.filter((c) => {
       if (periodFilter === 'all') return true;
       return isDateInPeriod(c.createdAt || c.lastVisitDate, periodFilter);
     });
   }, [customers, periodFilter]);
 
-  const filteredOrders = useMemo(() => {
-    return orders.filter(o => isDateInPeriod(o.date, periodFilter));
-  }, [orders, periodFilter]);
+  const filteredOrders = useMemo(
+    () => orders.filter((o) => isDateInPeriod(o.date, periodFilter)),
+    [orders, periodFilter]
+  );
 
-  const filteredPayments = useMemo(() => {
-    return payments.filter(p => isDateInPeriod(p.date, periodFilter));
-  }, [payments, periodFilter]);
+  const filteredPayments = useMemo(
+    () => payments.filter((p) => isDateInPeriod(p.date, periodFilter)),
+    [payments, periodFilter]
+  );
 
   const totalCustomersCount = periodFilter === 'all' ? customers.length : filteredCustomers.length;
   const totalOrdersCount = filteredOrders.length;
-  const totalIncome = useMemo(() => filteredPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0), [filteredPayments]);
-  const completedOrders = useMemo(() => filteredOrders.filter(o => o.status === 'Completed').length, [filteredOrders]);
+  const totalIncome = useMemo(
+    () => filteredPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0),
+    [filteredPayments]
+  );
+  const completedOrders = useMemo(
+    () => filteredOrders.filter((o) => o.status === 'Completed').length,
+    [filteredOrders]
+  );
   const pendingOrders = Math.max(0, totalOrdersCount - completedOrders);
-  const repeatPatronsCount = useMemo(() => (periodFilter === 'all' ? customers : filteredCustomers).filter(c => (c.orderCount || 0) >= 2).length, [periodFilter, customers, filteredCustomers]);
+  const repeatPatronsCount = useMemo(
+    () => (periodFilter === 'all' ? customers : filteredCustomers).filter((c) => (c.orderCount || 0) >= 2).length,
+    [periodFilter, customers, filteredCustomers]
+  );
 
-  // Donut chart calculations (Pending & Completed only)
+  // Donut chart calculations (Pending & Completed)
   const radius = 36;
   const circumference = 2 * Math.PI * radius;
   const completedPct = totalOrdersCount ? (completedOrders / totalOrdersCount) * 100 : 0;
@@ -150,18 +165,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const strokeCompleted = (completedPct / 100) * circumference;
   const strokePending = (pendingPct / 100) * circumference;
 
-  // Dynamic bar chart data adapting to period (memoized)
+  // Dynamic bar chart data adapting to period
   const barChartData = useMemo(() => {
     if (periodFilter === 'today') {
-      const todayOrders = orders.filter(o => isDateInPeriod(o.date, 'today'));
+      const todayOrders = orders.filter((o) => isDateInPeriod(o.date, 'today'));
       const slots = [
         { label: tr('Morning', 'صبح', 'Subah'), start: 6, end: 12 },
         { label: tr('Afternoon', 'دوپہر', 'Dopahar'), start: 12, end: 16 },
         { label: tr('Evening', 'شام', 'Shaam'), start: 16, end: 20 },
         { label: tr('Night', 'رات', 'Raat'), start: 20, end: 24 },
       ];
-      return slots.map(s => {
-        const slotOrders = todayOrders.filter(o => {
+      return slots.map((s) => {
+        const slotOrders = todayOrders.filter((o) => {
           const d = parseFlexibleDate(o.date);
           if (!d) return false;
           const h = d.getHours();
@@ -169,8 +184,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         });
         return {
           day: s.label,
-          completed: slotOrders.filter(o => o.status === 'Completed').length,
-          pending: slotOrders.filter(o => o.status === 'Pending').length,
+          completed: slotOrders.filter((o) => o.status === 'Completed').length,
+          pending: slotOrders.filter((o) => o.status !== 'Completed').length,
         };
       });
     }
@@ -183,8 +198,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         { label: tr('Wk 4', 'ہفتہ 4', 'Hafta 4'), startDays: 7, endDays: 0 },
       ];
       const now = new Date();
-      return weeks.map(w => {
-        const wOrders = orders.filter(o => {
+      return weeks.map((w) => {
+        const wOrders = orders.filter((o) => {
           const d = parseFlexibleDate(o.date);
           if (!d) return false;
           const diffDays = (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24);
@@ -192,8 +207,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         });
         return {
           day: w.label,
-          completed: wOrders.filter(o => o.status === 'Completed').length,
-          pending: wOrders.filter(o => o.status === 'Pending').length,
+          completed: wOrders.filter((o) => o.status === 'Completed').length,
+          pending: wOrders.filter((o) => o.status !== 'Completed').length,
         };
       });
     }
@@ -204,23 +219,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         d.setMonth(d.getMonth() - (5 - i));
         return d;
       });
-      return months.map(m => {
+      return months.map((m) => {
         const mYear = m.getFullYear();
         const mMonth = m.getMonth();
-        const mOrders = orders.filter(o => {
+        const mOrders = orders.filter((o) => {
           const d = parseFlexibleDate(o.date);
           if (!d) return false;
           return d.getFullYear() === mYear && d.getMonth() === mMonth;
         });
         return {
           day: m.toLocaleDateString('en-PK', { month: 'short' }),
-          completed: mOrders.filter(o => o.status === 'Completed').length,
-          pending: mOrders.filter(o => o.status === 'Pending').length,
+          completed: mOrders.filter((o) => o.status === 'Completed').length,
+          pending: mOrders.filter((o) => o.status !== 'Completed').length,
         };
       });
     }
 
-    // Default 'week' (This Week)
     const days = Array.from({ length: 7 }, (_, i) => {
       const d = new Date();
       d.setHours(0, 0, 0, 0);
@@ -235,65 +249,52 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       });
       return {
         day: day.toLocaleDateString('en-PK', { month: 'short', day: 'numeric' }),
-        completed: dayOrders.filter(o => o.status === 'Completed').length,
-        pending: dayOrders.filter(o => o.status === 'Pending').length,
+        completed: dayOrders.filter((o) => o.status === 'Completed').length,
+        pending: dayOrders.filter((o) => o.status !== 'Completed').length,
       };
     });
-  }, [periodFilter, orders]);
+  }, [periodFilter, orders, tr]);
 
-  const maxBarValue = Math.max(4, ...barChartData.map(item => item.completed + item.pending));
-  const chartHeightPx = 80;
+  const peakOrderCount = Math.max(0, ...barChartData.map((item) => item.completed + item.pending));
+  const yMax = Math.max(8, Math.ceil(peakOrderCount / 4) * 4);
+  const yStep = yMax / 4;
+  const yTicks = [yMax, yStep * 3, yStep * 2, yStep, 0];
 
-  const periodLabel = periodFilter === 'today' ? t('dash.today', 'Today') : periodFilter === 'week' ? t('dash.week', 'Weekly') : periodFilter === 'month' ? t('dash.month', 'Monthly') : t('dash.allTime', 'All Time');
+  const periodLabel =
+    periodFilter === 'today'
+      ? t('dash.today', 'Today')
+      : periodFilter === 'week'
+        ? t('dash.week', 'This Week')
+        : periodFilter === 'month'
+          ? t('dash.month', 'This Month')
+          : t('dash.allTime', 'All Time');
 
-  // Recent data is derived from the authenticated business only.
-  const recentCustomersList = customers.slice(0, 5).map((c, index) => ({ index: index + 1, id: c.id, name: c.name, initials: c.name.split(' ').map(x => x[0]).join('').slice(0,2).toUpperCase(), mobile: c.mobile, lastVisit: c.lastVisitDate, orders: c.orderCount, status: tr('Active', 'فعال', 'Active'), avatarBg: 'bg-[#0B1F3A] text-white' }));
-
-  const recentOrdersList = orders.slice(0, 5).map((order, idx) => {
-    const activeAssign = assignments.find((a) => a.orderId === order.id && a.status !== 'Handed Over');
-    const workerObj = activeAssign ? staff.find((s) => s.id === activeAssign.staffId) : undefined;
-    const workerName = workerObj?.name || activeAssign?.staffName || '';
-    return {
-      uid: order.id || String(idx),
-      id: order.orderNumber ? `HF-${String(order.orderNumber).padStart(3,'0')}` : '—',
-      customerName: order.customerName,
-      initials: order.customerName.split(' ').map(x => x[0]).join('').slice(0,2).toUpperCase(),
-      avatarBg: 'bg-[#0B1F3A] text-white',
-      item: translateGarmentList(order.garment, tr),
-      status: translateOrderStatus(order.status, tr),
-      rawStatus: order.status,
-      statusClass: order.status === 'Completed' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : 'bg-amber-100 text-amber-900 border-amber-300',
-      date: order.date,
-      workerName,
-      workerCompleted: Boolean(activeAssign && activeAssign.status === 'Completed'),
-    };
-  });
-
-  const workerCompletedItems = orders
-    .map((order) => {
-      if (order.status === 'Completed') return null;
-      const doneAssign = assignments.find((a) => a.orderId === order.id && a.status === 'Completed');
-      if (!doneAssign) return null;
-      const workerObj = staff.find((s) => s.id === doneAssign.staffId);
-      const suits = order.items?.length ? order.items.reduce((s, i) => s + (Number(i.qty) || 1), 0) : 1;
-      const payType = workerObj?.payType || 'Monthly Salary';
-      const payRate = Number(workerObj?.payRate || 0);
-      const payText =
-        payType === 'Monthly Salary'
-          ? `ماہانہ تنخواہ: Rs. ${payRate.toLocaleString()}`
-          : `فی سوٹ: Rs. ${payRate.toLocaleString()} × ${suits} = Rs. ${(payRate * suits).toLocaleString()}`;
-      return {
-        order,
-        workerName: workerObj?.name || doneAssign.staffName || 'Worker',
-        payText,
-      };
-    })
-    .filter(Boolean) as { order: TailoringOrder; workerName: string; payText: string }[];
-
-  const todaysActivities = [
-    ...orders.filter(o => o.status === 'Pending').slice(0, 3).map(o => ({ time: o.dueDate || tr('Upcoming', 'آنے والا', 'Aane Wala'), title: `${o.customerName} — ${translateGarmentList(o.garment, tr)}`, icon: FileText, iconBg: 'bg-amber-50 text-amber-700' })),
-    ...payments.slice(0, 2).map(p => ({ time: p.date, title: `${tr('Payment received', 'وصول شدہ ادائیگی', 'Payment Wasool')} — ${p.customerName}`, sub: `Rs. ${p.amount.toLocaleString()} · ${p.orderNumber ? `HF-${String(p.orderNumber).padStart(3,'0')}` : tr('Order', 'آرڈر', 'Order')}`, icon: CreditCard, iconBg: 'bg-emerald-50 text-emerald-700' }))
-  ].slice(0, 4);
+  const workerCompletedItems = useMemo(
+    () =>
+      orders
+        .map((order) => {
+          if (order.status === 'Completed') return null;
+          const doneAssign = assignments.find((a) => a.orderId === order.id && a.status === 'Completed');
+          if (!doneAssign) return null;
+          const workerObj = staff.find((s) => s.id === doneAssign.staffId);
+          const suits = order.items?.length
+            ? order.items.reduce((s, i) => s + (Number(i.qty) || 1), 0)
+            : 1;
+          const payType = workerObj?.payType || 'Monthly Salary';
+          const payRate = Number(workerObj?.payRate || 0);
+          const payText =
+            payType === 'Monthly Salary'
+              ? `${payRate.toLocaleString()}/mo`
+              : `${(payRate * suits).toLocaleString()}`;
+          return {
+            order,
+            workerName: workerObj?.name || doneAssign.staffName || 'Worker',
+            payText,
+          };
+        })
+        .filter(Boolean) as { order: TailoringOrder; workerName: string; payText: string }[],
+    [orders, assignments, staff]
+  );
 
   const formattedTodayDate = new Intl.DateTimeFormat(isUrdu ? 'ur-PK' : 'en-GB', {
     weekday: 'long',
@@ -302,9 +303,79 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     year: 'numeric',
   }).format(new Date());
 
+  const recentCustomersList = useMemo(
+    () =>
+      customers.slice(0, 4).map((c) => {
+        const clean = (c.name || '').trim();
+        const parts = clean.split(/\s+/).filter(Boolean);
+        const initials =
+          parts.length >= 2
+            ? (parts[0][0] + parts[1][0]).toUpperCase()
+            : (clean[0] || 'C').toUpperCase();
+        return {
+          customer: c,
+          id: c.id,
+          name: c.name,
+          initials,
+          mobile: c.mobile,
+          orders: Number(c.orderCount || 0),
+        };
+      }),
+    [customers]
+  );
+
+  const recentOrdersList = useMemo(
+    () =>
+      orders.slice(0, 4).map((order, idx) => {
+        const activeAssign = assignments.find(
+          (a) => a.orderId === order.id && a.status !== 'Handed Over'
+        );
+        const workerObj = activeAssign ? staff.find((s) => s.id === activeAssign.staffId) : undefined;
+        const workerName = workerObj?.name || activeAssign?.staffName || '';
+        const isCompleted = order.status === 'Completed';
+        return {
+          uid: order.id || String(idx),
+          code: order.orderNumber ? `HF-${String(order.orderNumber).padStart(3, '0')}` : '—',
+          customerName: order.customerName,
+          item: order.garment || tr('Tailoring Order', 'سلائی آرڈر', 'Silai Order'),
+          status: isCompleted ? t('dash.completed', 'Completed') : t('dash.pending', 'Pending'),
+          statusClass: isCompleted
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+            : 'bg-amber-50 text-amber-800 border-amber-200/80',
+          workerName,
+          workerCompleted: Boolean(activeAssign && activeAssign.status === 'Completed'),
+        };
+      }),
+    [orders, assignments, staff, t, tr]
+  );
+
+  const todaysActivities = useMemo(
+    () =>
+      [
+        ...orders
+          .filter((o) => o.status !== 'Completed')
+          .slice(0, 2)
+          .map((o) => ({
+            time: o.dueDate || o.date || tr('Pending', 'زیر التواء', 'Pending'),
+            title: `${o.customerName} — ${o.garment || tr('Order', 'آرڈر', 'Order')}`,
+            sub: o.orderNumber ? `HF-${String(o.orderNumber).padStart(3, '0')}` : undefined,
+            icon: FileText,
+            iconBg: 'bg-amber-50 text-amber-700',
+          })),
+        ...payments.slice(0, 4).map((p) => ({
+          time: p.date,
+          title: `${tr('Payment received', 'ادائیگی وصول', 'Payment wasool')} — ${p.customerName}`,
+          sub: `${Number(p.amount || 0).toLocaleString()}${p.orderNumber ? ` · HF-${String(p.orderNumber).padStart(3, '0')}` : ''}`,
+          icon: CreditCard,
+          iconBg: 'bg-emerald-50 text-emerald-700',
+        })),
+      ].slice(0, 4),
+    [orders, payments, tr]
+  );
+
   return (
     <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
-      {/* EXECUTIVE GREETING & PERIOD FILTER CARD */}
+      {/* Greeting & Period Filter Card */}
       <div className="bg-white px-4 py-3.5 sm:px-6 sm:py-4 rounded-2xl border border-slate-200/70 shadow-[0_2px_12px_rgba(11,31,58,0.04)] flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[11px] sm:text-xs font-medium text-slate-400 truncate">
@@ -315,11 +386,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </h1>
         </div>
 
-        {/* Sleek Warm-Ivory Period Dropdown Pill */}
         <div className="relative flex items-center gap-2 bg-[#F6F5F0] hover:bg-[#EFECE3] border border-slate-200/80 px-3 py-2 rounded-xl transition-colors shrink-0 cursor-pointer">
           <Calendar className="w-3.5 h-3.5 text-[#0B1F3A] shrink-0 pointer-events-none" />
           <span className="text-xs font-bold text-[#0B1F3A] pointer-events-none whitespace-nowrap">
-            {periodFilter === 'today' ? t('dash.today', 'Today') : periodFilter === 'week' ? t('dash.week', 'This Week') : periodFilter === 'month' ? t('dash.month', 'This Month') : t('dash.allTime', 'All Time')}
+            {periodLabel}
           </span>
           <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0 pointer-events-none" />
           <select
@@ -328,7 +398,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onChange={(e) => {
               const val = e.target.value as 'today' | 'week' | 'month' | 'all';
               setPeriodFilter(val);
-              try { localStorage.setItem('darzzy_dashboard_period_filter', val); } catch {}
+              try {
+                localStorage.setItem('darzzy_dashboard_period_filter', val);
+              } catch {}
             }}
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
           >
@@ -340,12 +412,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* 4 EXECUTIVE KPI CARDS (2x2 Mobile, 4-Column Desktop) */}
+      {/* 4 KPI Cards (Exact Icons & Stacked Layout, NO Rs. on Total Income) */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-        {/* Card 1: Customers */}
         <div
           onClick={() => onNavigateTab('customers')}
-          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] hover:shadow-md hover:border-[#0B1F3A]/20 transition-all cursor-pointer group"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] hover:shadow-md hover:border-[#0B1F3A]/20 transition-all cursor-pointer"
         >
           <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center mb-3.5">
             <Users className="w-4.5 h-4.5 stroke-[2]" />
@@ -354,14 +425,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {totalCustomersCount}
           </div>
           <div className="text-xs font-medium text-slate-500 mt-1.5 truncate">
-            {periodFilter === 'all' ? tr('Customers', 'کسٹمرز', 'Customers') : `${periodLabel} ${tr('Customers', 'کسٹمرز', 'Customers')}`}
+            {periodFilter === 'all'
+              ? tr('Customers', 'کسٹمرز', 'Customers')
+              : `${periodLabel} ${tr('Customers', 'کسٹمرز', 'Customers')}`}
           </div>
         </div>
 
-        {/* Card 2: Total Orders */}
         <div
           onClick={() => onNavigateTab('orders')}
-          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] hover:shadow-md hover:border-[#0B1F3A]/20 transition-all cursor-pointer group"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] hover:shadow-md hover:border-[#0B1F3A]/20 transition-all cursor-pointer"
         >
           <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3.5">
             <FileText className="w-4.5 h-4.5 stroke-[2]" />
@@ -370,33 +442,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {totalOrdersCount}
           </div>
           <div className="text-xs font-medium text-slate-500 mt-1.5 truncate">
-            {periodFilter === 'all' ? t('dash.activeOrders', 'Total Orders') : `${periodLabel} ${tr('Orders', 'آرڈرز', 'Orders')}`}
+            {periodFilter === 'all'
+              ? t('dash.activeOrders', 'Total Orders')
+              : `${periodLabel} ${tr('Orders', 'آرڈرز', 'Orders')}`}
           </div>
         </div>
 
-        {/* Card 3: Total Income */}
         <div
           onClick={() => onNavigateTab('payments')}
-          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] hover:shadow-md hover:border-[#0B1F3A]/20 transition-all cursor-pointer group"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] hover:shadow-md hover:border-[#0B1F3A]/20 transition-all cursor-pointer"
         >
           <div className="w-9 h-9 rounded-xl bg-amber-50 text-[#B8860B] flex items-center justify-center mb-3.5">
             <CreditCard className="w-4.5 h-4.5 stroke-[2]" />
           </div>
-          <div className="flex items-baseline gap-1 text-[#0B1F3A] leading-none truncate">
-            <span className="text-xs sm:text-sm font-semibold text-slate-500">Rs.</span>
-            <span className="text-2xl sm:text-[28px] font-extrabold tracking-tight tabular-nums truncate">
-              {totalIncome.toLocaleString()}
-            </span>
+          <div className="text-2xl sm:text-[28px] font-extrabold text-[#0B1F3A] tracking-tight leading-none tabular-nums truncate">
+            {totalIncome.toLocaleString()}
           </div>
           <div className="text-xs font-medium text-slate-500 mt-1.5 truncate">
-            {periodFilter === 'all' ? t('dash.totalIncome', 'Total Income') : `${periodLabel} ${t('dash.totalIncome', 'Income')}`}
+            {periodFilter === 'all'
+              ? t('dash.totalIncome', 'Total Income')
+              : `${periodLabel} ${t('dash.totalIncome', 'Income')}`}
           </div>
         </div>
 
-        {/* Card 4: Repeat Customers */}
         <div
           onClick={() => onNavigateTab('customers')}
-          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] hover:shadow-md hover:border-[#0B1F3A]/20 transition-all cursor-pointer group"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] hover:shadow-md hover:border-[#0B1F3A]/20 transition-all cursor-pointer"
         >
           <div className="w-9 h-9 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center mb-3.5">
             <RefreshCw className="w-4.5 h-4.5 stroke-[2]" />
@@ -410,7 +481,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* WORKER COMPLETED ORDERS ALERT FOR MAIN OWNER */}
+      {/* Slim Worker Completed Alert (only visible when worker marks an order complete) */}
       {workerCompletedItems.length > 0 && (
         <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2.5 shadow-2xs">
           <div className="flex items-center justify-between gap-2">
@@ -461,8 +532,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       )}
 
-      {/* PROMINENT 3-BUTTON ACTION BAR (+ New Order, Add Customer, Measurement) */}
-      <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
+      {/* 3-Button Action Bar (Clean Compact White Cards) */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         <button
           type="button"
           onClick={() => {
@@ -473,9 +544,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onOpenAddCustomer();
             }
           }}
-          className="bg-[#0B1F3A] hover:bg-[#102B4F] text-white rounded-2xl py-3.5 px-2.5 sm:px-4 shadow-[0_6px_18px_rgba(11,31,58,0.16)] transition-all active:scale-[0.98] flex flex-col items-center justify-center gap-1.5 cursor-pointer"
+          className="bg-white hover:bg-slate-50/90 text-[#0B1F3A] rounded-xl py-2.5 px-2 sm:px-3 border border-slate-200/80 shadow-[0_2px_8px_rgba(11,31,58,0.03)] transition-all active:scale-[0.98] flex flex-col items-center justify-center gap-1 cursor-pointer"
         >
-          <Plus className="w-5 h-5 text-[#E4B334] stroke-[2.4]" />
+          <Plus className="w-4 h-4 text-[#C89214] stroke-[2.4]" />
           <span className="text-[11px] sm:text-xs font-bold tracking-tight truncate max-w-full">
             {t('dash.newOrder', 'New Order')}
           </span>
@@ -484,9 +555,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={onOpenAddCustomer}
-          className="bg-white hover:bg-slate-50/90 text-[#0B1F3A] rounded-2xl py-3.5 px-2.5 sm:px-4 border border-slate-200/80 shadow-[0_2px_8px_rgba(11,31,58,0.03)] transition-all active:scale-[0.98] flex flex-col items-center justify-center gap-1.5 cursor-pointer"
+          className="bg-white hover:bg-slate-50/90 text-[#0B1F3A] rounded-xl py-2.5 px-2 sm:px-3 border border-slate-200/80 shadow-[0_2px_8px_rgba(11,31,58,0.03)] transition-all active:scale-[0.98] flex flex-col items-center justify-center gap-1 cursor-pointer"
         >
-          <UserPlus className="w-5 h-5 text-[#0B1F3A] stroke-[1.9]" />
+          <UserPlus className="w-4 h-4 text-[#0B1F3A] stroke-[1.9]" />
           <span className="text-[11px] sm:text-xs font-bold tracking-tight truncate max-w-full">
             {t('dash.addCustomer', 'Add Customer')}
           </span>
@@ -495,16 +566,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab('measurements')}
-          className="bg-white hover:bg-slate-50/90 text-[#0B1F3A] rounded-2xl py-3.5 px-2.5 sm:px-4 border border-slate-200/80 shadow-[0_2px_8px_rgba(11,31,58,0.03)] transition-all active:scale-[0.98] flex flex-col items-center justify-center gap-1.5 cursor-pointer"
+          className="bg-white hover:bg-slate-50/90 text-[#0B1F3A] rounded-xl py-2.5 px-2 sm:px-3 border border-slate-200/80 shadow-[0_2px_8px_rgba(11,31,58,0.03)] transition-all active:scale-[0.98] flex flex-col items-center justify-center gap-1 cursor-pointer"
         >
-          <Ruler className="w-5 h-5 text-[#0B1F3A] stroke-[1.9]" />
+          <Ruler className="w-4 h-4 text-[#0B1F3A] stroke-[1.9]" />
           <span className="text-[11px] sm:text-xs font-bold tracking-tight truncate max-w-full">
             {tr('Measurement', 'ناپ', 'Naap')}
           </span>
         </button>
       </div>
 
-      {/* MIDDLE ANALYTICS ROW: Orders Status (Mobile First) + Orders Overview + Quick Links */}
+      {/* Orders Overview (Left Bar Chart) + Orders Status (Right Donut + Quick Pills) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
         {/* Orders Status Donut Card */}
         <div className="order-1 lg:order-2 lg:col-span-5 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)] flex flex-col justify-between">
@@ -517,12 +588,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={() => onNavigateTab('orders')}
               className="text-xs font-bold text-[#1D4ED8] hover:text-[#0B1F3A] transition-colors cursor-pointer"
             >
-              {t('dash.viewAll', 'View all')}
+              {t('dash.viewAll', 'View All')}
             </button>
           </div>
 
           <div className="flex items-center justify-between gap-5 sm:gap-6 py-2">
-            {/* Clean 2-Segment SVG Donut (Pending & Completed) */}
             <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
               <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
                 <circle
@@ -569,7 +639,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            {/* Clean Aligned Legend Rows */}
             <div className="flex-1 space-y-3.5">
               <div className="flex items-center justify-between text-xs sm:text-sm">
                 <div className="flex items-center gap-2.5 text-slate-600 font-medium">
@@ -589,7 +658,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Secondary Quick Shortcuts Strip */}
           <div className="grid grid-cols-3 gap-2 pt-4 mt-3 border-t border-slate-100">
             <button
               type="button"
@@ -605,7 +673,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-xl bg-[#F7F6F2] hover:bg-[#EFECE3] text-[#0B1F3A] text-[11px] font-semibold transition cursor-pointer"
             >
               <PackageSearch className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-              <span className="truncate">{t('dash.trackOrder', 'Track')}</span>
+              <span className="truncate">{t('dash.trackOrder', 'Track Order')}</span>
             </button>
             <button
               type="button"
@@ -629,50 +697,67 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </span>
           </div>
 
-          <div className="relative pt-2">
-            <div className="flex flex-col justify-between h-[125px] absolute left-0 right-0 pointer-events-none text-[10px] text-slate-400">
-              {[8, 6, 4, 2, 0].map((val) => (
-                <div key={val} className="flex items-center w-full">
-                  <span className="w-4 text-right mr-2 tabular-nums">{val}</span>
-                  <div className="flex-1 border-b border-slate-100" />
-                </div>
-              ))}
-            </div>
-
-            <div className="flex items-end justify-between pl-6 pr-2 h-[125px] z-10 relative">
-              {barChartData.map((item, idx) => {
-                const completedH = (item.completed / maxBarValue) * chartHeightPx;
-                const pendingH = (item.pending / maxBarValue) * chartHeightPx;
-                const isHovered = hoveredBarIndex === idx;
-
-                return (
-                  <div
-                    key={item.day}
-                    className="flex flex-col items-center flex-1 cursor-pointer group"
-                    onMouseEnter={() => setHoveredBarIndex(idx)}
-                    onMouseLeave={() => setHoveredBarIndex(null)}
-                  >
-                    {isHovered && (
-                      <div className="absolute -top-9 bg-[#0B1F3A] text-white text-[10px] px-2.5 py-1 rounded-lg shadow-lg z-30 font-medium whitespace-nowrap animate-in fade-in duration-150">
-                        {item.day}: {item.completed} {t('dash.completed', 'Completed')}, {item.pending} {t('dash.pending', 'Pending')}
-                      </div>
-                    )}
-
-                    <div className="w-5 sm:w-7 flex flex-col justify-end rounded-t-md overflow-hidden transition-transform group-hover:scale-y-105 origin-bottom">
-                      {item.pending > 0 && (
-                        <div style={{ height: `${pendingH}px` }} className="w-full bg-[#D4AF37]" />
-                      )}
-                      {item.completed > 0 && (
-                        <div style={{ height: `${completedH}px` }} className="w-full bg-[#0B1F3A]" />
-                      )}
-                    </div>
-
-                    <span className="text-[10px] font-medium text-slate-500 mt-2 truncate max-w-[54px] text-center">
-                      {item.day}
-                    </span>
+          <div className="relative pt-2 pb-5">
+            {/* Gridlines & Y-Axis Ticks (aligned accurately from 0 to yMax) */}
+            <div className="relative h-[124px]">
+              <div className="flex flex-col justify-between h-full absolute inset-0 pointer-events-none text-[10px] text-slate-400">
+                {yTicks.map((val) => (
+                  <div key={val} className="flex items-center w-full leading-none">
+                    <span className="w-5 text-end pe-2 tabular-nums">{val}</span>
+                    <div className="flex-1 border-b border-slate-100" />
                   </div>
-                );
-              })}
+                ))}
+              </div>
+
+              {/* Bars */}
+              <div className="flex items-end justify-between ps-6 pe-2 h-full relative z-10 pb-[5px] pt-[5px]">
+                {barChartData.map((item, idx) => {
+                  const total = item.completed + item.pending;
+                  const completedPctH = (item.completed / yMax) * 100;
+                  const pendingPctH = (item.pending / yMax) * 100;
+                  const isHovered = hoveredBarIndex === idx;
+
+                  return (
+                    <div
+                      key={item.day}
+                      className="flex flex-col items-center justify-end flex-1 h-full cursor-pointer group relative"
+                      onMouseEnter={() => setHoveredBarIndex(idx)}
+                      onMouseLeave={() => setHoveredBarIndex(null)}
+                    >
+                      {isHovered && (
+                        <div className="absolute -top-8 bg-[#0B1F3A] text-white text-[10px] px-2.5 py-1 rounded-lg shadow-lg z-30 font-medium whitespace-nowrap">
+                          {item.day}: {item.completed} {t('dash.completed', 'Completed')}, {item.pending}{' '}
+                          {t('dash.pending', 'Pending')}
+                        </div>
+                      )}
+
+                      {total > 0 && (
+                        <div
+                          style={{ height: `${Math.min(100, completedPctH + pendingPctH)}%` }}
+                          className="w-5 sm:w-7 flex flex-col justify-end rounded-t-md overflow-hidden transition-transform group-hover:scale-y-105 origin-bottom"
+                        >
+                          {item.pending > 0 && (
+                            <div
+                              style={{ height: `${(item.pending / total) * 100}%` }}
+                              className="w-full bg-[#D4AF37]"
+                            />
+                          )}
+                          {item.completed > 0 && (
+                            <div
+                              style={{ height: `${(item.completed / total) * 100}%` }}
+                              className="w-full bg-[#0B1F3A]"
+                            />
+                          )}
+                        </div>
+                      )}
+
+                      <span className="text-[10px] font-medium text-slate-500 absolute -bottom-5 truncate max-w-[54px] text-center">
+                        {item.day}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -689,336 +774,184 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* BOTTOM ROW (3 COLUMNS) Clean and Mobile-Responsive */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-12 gap-4 sm:gap-5">
-        {/* Column 1: Recent Customers (~42% on desktop) */}
-        <div className="lg:col-span-1 xl:col-span-5 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3.5">
-              <h2 className="font-bold text-sm text-[#0B1F3A]">{t('dash.recentCustomers', 'Recent Customers')}</h2>
-              <button
-                onClick={() => onNavigateTab('customers')}
-                className="text-xs font-bold text-[#0B1F3A] hover:text-[#B8860B] flex items-center gap-0.5 cursor-pointer"
-              >
-                <span>{t('dash.viewAll', 'View All')}</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+      {/* Neat & Spacious Bottom Section: 2-Column Recent Lists (No Horizontal Scrollbars) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+        {/* Recent Customers */}
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)]">
+          <div className="flex items-center justify-between mb-3.5">
+            <h2 className="font-bold text-sm sm:text-base text-[#0B1F3A] tracking-tight">
+              {t('dash.recentCustomers', 'Recent Customers')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('customers')}
+              className="inline-flex items-center gap-0.5 text-xs font-bold text-[#1D4ED8] hover:text-[#0B1F3A] transition-colors cursor-pointer"
+            >
+              <span>{t('dash.viewAll', 'View All')}</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
-            {/* Mobile View: Compact Card List */}
-            <div className="block sm:hidden divide-y divide-slate-100">
-              {recentCustomersList.map((c) => {
-                const customerObj = customers.find((item) => item.id === c.id) || customers[0];
-                return (
-                  <div
-                    key={c.id}
-                    onClick={() => customerObj && onSelectCustomer(customerObj)}
-                    className="py-2.5 flex items-center justify-between gap-2.5 cursor-pointer hover:bg-slate-50/80 transition rounded-xl px-1"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${c.avatarBg}`}>
-                        {c.initials}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-bold text-xs text-slate-900 truncate">
-                          {c.name}
-                        </div>
-                        <div className="text-[11px] font-mono text-slate-500 truncate">
-                          {c.mobile || '—'}
-                        </div>
-                      </div>
+          {recentCustomersList.length > 0 ? (
+            <div className="divide-y divide-slate-100">
+              {recentCustomersList.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => onSelectCustomer(c.customer)}
+                  className="w-full py-2.5 px-1.5 -mx-1.5 rounded-xl hover:bg-slate-50/90 transition-colors flex items-center justify-between gap-3 text-start cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-9 h-9 rounded-full bg-[#0B1F3A] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                      {c.initials}
                     </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
-                        {c.orders} {tr('ord', 'آرڈر', 'ord')}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        {c.status}
-                      </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs sm:text-sm font-bold text-[#0B1F3A] truncate">
+                        {c.name}
+                      </div>
+                      <div dir="ltr" className="text-[11px] font-medium text-slate-400 tabular-nums truncate text-start mt-0.5">
+                        {c.mobile || '—'}
+                      </div>
                     </div>
                   </div>
-                );
-              })}
-              {recentCustomersList.length === 0 && (
-                <div className="py-6 text-center text-slate-400 text-xs font-medium">{tr('No customers yet', 'ابھی تک کوئی کسٹمر درج نہیں', 'Abhi tak koi customer nahi')}</div>
-              )}
-            </div>
 
-            {/* Tablet & Desktop View: Table */}
-            <div className="hidden sm:block overflow-x-auto">
-              <table className="w-full text-start text-xs">
-                <thead>
-                  <tr className="text-slate-400 font-semibold border-b border-slate-100">
-                    <th className="pb-2.5 px-2.5 font-normal w-6">#</th>
-                    <th className="pb-2.5 px-2.5 font-normal">{tr('Name', 'نام', 'Naam')}</th>
-                    <th className="pb-2.5 px-2.5 font-normal">{tr('Mobile', 'موبائل', 'Mobile')}</th>
-                    <th className="pb-2.5 px-2.5 font-normal text-center">{t('cust.orders', 'Orders')}</th>
-                    <th className="pb-2.5 px-2.5 font-normal text-center">{tr('Status', 'سٹیٹس', 'Status')}</th>
-                    <th className="pb-2.5 px-2.5 font-normal w-6"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {recentCustomersList.map((c) => {
-                    const customerObj = customers.find((item) => item.id === c.id) || customers[0];
-                    return (
-                      <tr 
-                        key={c.id} 
-                        onClick={() => customerObj && onSelectCustomer(customerObj)}
-                        className="hover:bg-slate-50/70 transition-colors cursor-pointer group"
-                      >
-                        <td className="py-2.5 px-2.5 text-slate-400 font-medium">{c.index}</td>
-                        <td className="py-2.5 px-2.5">
-                          <div className="flex items-center gap-2 max-w-[130px]">
-                            <div className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-[11px] shrink-0 ${c.avatarBg}`}>
-                              {c.initials}
-                            </div>
-                            <span className="font-bold text-slate-900 group-hover:text-[#0B1F3A] truncate">
-                              {c.name}
-                            </span>
-                          </div>
-                        </td>
-                        <td dir="ltr" className="py-2.5 px-2.5 font-mono text-slate-600 whitespace-nowrap text-[11px]">
-                          {c.mobile || '—'}
-                        </td>
-                        <td className="py-2.5 px-2.5 text-center font-bold text-slate-800">
-                          {c.orders}
-                        </td>
-                        <td className="py-2.5 px-2.5 text-center">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            {c.status}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-2.5 text-right relative" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={() => setActiveCustomerMenu(activeCustomerMenu === c.id ? null : c.id)}
-                            className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-                          >
-                            <MoreHorizontal className="w-3.5 h-3.5" />
-                          </button>
-
-                          {activeCustomerMenu === c.id && (
-                            <div className="absolute right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 w-36 text-start">
-                              <button
-                                onClick={() => {
-                                  if (customerObj) onSelectCustomer(customerObj);
-                                  setActiveCustomerMenu(null);
-                                }}
-                                className="w-full px-3 py-1.5 text-start text-xs hover:bg-slate-50 text-slate-700 font-medium"
-                              >
-                                {tr('View Profile', 'پروفائل دیکھیں', 'Profile Dekhein')}
-                              </button>
-                              <button
-                                onClick={() => {
-                                  if (customerObj) onQuickOrder(customerObj);
-                                  setActiveCustomerMenu(null);
-                                }}
-                                className="w-full px-3 py-1.5 text-start text-xs hover:bg-slate-50 text-orange-600 font-semibold"
-                              >
-                                {t('dash.newOrder', 'New Order')}
-                              </button>
-                              <button
-                                onClick={() => {
-                                  onNavigateTab('measurements');
-                                  setActiveCustomerMenu(null);
-                                }}
-                                className="w-full px-3 py-1.5 text-start text-xs hover:bg-slate-50 text-emerald-700 font-semibold"
-                              >
-                                {t('dash.measurements', 'Measurements')}
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {recentCustomersList.length === 0 && <tr><td colSpan={6} className="py-8 text-center text-slate-400">{tr('No customers yet', 'ابھی تک کوئی کسٹمر درج نہیں', 'Abhi tak koi customer nahi')}</td></tr>}
-                </tbody>
-              </table>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="px-2 py-0.5 rounded-full bg-[#F1F3F6] text-[#0B1F3A] text-[11px] font-semibold whitespace-nowrap">
+                      {c.orders} {c.orders === 1 ? tr('Order', 'آرڈر', 'Order') : tr('Orders', 'آرڈرز', 'Orders')}
+                    </span>
+                    <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold whitespace-nowrap">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      {tr('Active', 'فعال', 'Active')}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+                  </div>
+                </button>
+              ))}
             </div>
-          </div>
+          ) : (
+            <div className="py-8 text-center text-xs font-medium text-slate-400">
+              {tr('No customers yet', 'ابھی تک کوئی کسٹمر درج نہیں', 'Abhi tak koi customer nahi')}
+            </div>
+          )}
         </div>
 
-        {/* Column 2: Recent Orders (~33% on desktop) */}
-        <div className="lg:col-span-1 xl:col-span-4 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3.5">
-              <h2 className="font-bold text-sm text-[#0B1F3A]">{t('dash.recentOrders', 'Recent Orders')}</h2>
-              <button
-                onClick={() => onNavigateTab('orders')}
-                className="text-xs font-bold text-[#0B1F3A] hover:text-[#B8860B] flex items-center gap-0.5 cursor-pointer"
-              >
-                <span>{t('dash.viewAll', 'View All')}</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+        {/* Recent Orders */}
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)]">
+          <div className="flex items-center justify-between mb-3.5">
+            <h2 className="font-bold text-sm sm:text-base text-[#0B1F3A] tracking-tight">
+              {t('dash.recentOrders', 'Recent Orders')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigateTab('orders')}
+              className="inline-flex items-center gap-0.5 text-xs font-bold text-[#1D4ED8] hover:text-[#0B1F3A] transition-colors cursor-pointer"
+            >
+              <span>{t('dash.viewAll', 'View All')}</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
-            {/* Mobile View: Compact Card List */}
-            <div className="block sm:hidden divide-y divide-slate-100">
+          {recentOrdersList.length > 0 ? (
+            <div className="divide-y divide-slate-100">
               {recentOrdersList.map((order) => (
-                <div
+                <button
                   key={order.uid}
+                  type="button"
                   onClick={() => onNavigateTab('orders')}
-                  className="py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-50/80 transition rounded-xl px-1"
+                  className="w-full py-2.5 px-1.5 -mx-1.5 rounded-xl hover:bg-slate-50/90 transition-colors flex items-center justify-between gap-3 text-start cursor-pointer"
                 >
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <span dir="ltr" className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 shrink-0">
-                      {order.id}
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <span
+                      dir="ltr"
+                      className="px-2 py-1 rounded-lg bg-[#F1F3F6] text-[#0B1F3A] font-mono font-bold text-[11px] shrink-0"
+                    >
+                      {order.code}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <div className="font-bold text-xs text-slate-900 truncate">
+                      <div className="text-xs sm:text-sm font-bold text-[#0B1F3A] truncate">
                         {order.customerName}
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate">
+                      <div className="text-[11px] text-slate-500 truncate mt-0.5">
                         {order.item}
                         {order.workerName && (
-                          <span className={`ml-1.5 font-bold ${order.workerCompleted ? 'text-emerald-700' : 'text-[#0B1F3A]'}`}>
-                            · {order.workerCompleted ? `✓ ${order.workerName}` : `👷 ${order.workerName}`}
+                          <span
+                            className={`ms-1.5 font-semibold ${
+                              order.workerCompleted ? 'text-emerald-700' : 'text-slate-500'
+                            }`}
+                          >
+                            · {order.workerCompleted ? `✓ ${order.workerName}` : order.workerName}
                           </span>
                         )}
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${order.statusClass}`}>
-                      {order.status}
-                    </span>
-                  </div>
-                </div>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 ${order.statusClass}`}
+                  >
+                    {order.status}
+                  </span>
+                </button>
               ))}
-              {recentOrdersList.length === 0 && (
-                <div className="py-6 text-center text-slate-400 text-xs font-medium">{tr('No orders yet', 'ابھی تک کوئی آرڈر نہیں', 'Abhi tak koi order nahi')}</div>
-              )}
             </div>
-
-            {/* Tablet & Desktop View: Table */}
-            <div className="hidden sm:block overflow-x-auto">
-              <table className="w-full text-start text-xs">
-                <thead>
-                  <tr className="text-slate-400 font-semibold border-b border-slate-100">
-                    <th className="pb-2.5 px-2.5 font-normal w-12">#</th>
-                    <th className="pb-2.5 px-2.5 font-normal">{t('orders.customer', 'Customer')}</th>
-                    <th className="pb-2.5 px-2.5 font-normal">{t('orders.item', 'Item')}</th>
-                    <th className="pb-2.5 px-2.5 font-normal text-center">{tr('Status', 'سٹیٹس', 'Status')}</th>
-                    <th className="pb-2.5 px-2.5 font-normal w-6"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {recentOrdersList.map((order) => (
-                    <tr key={order.uid} className="hover:bg-slate-50/70 transition-colors">
-                      <td dir="ltr" className="py-2.5 px-2.5 font-mono text-slate-500 font-bold text-[11px] whitespace-nowrap">
-                        {order.id}
-                      </td>
-                      <td className="py-2.5 px-2.5">
-                        <div className="flex items-center gap-1.5 max-w-[110px]">
-                          <div className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0 ${order.avatarBg}`}>
-                            {order.initials}
-                          </div>
-                          <span className="font-bold text-slate-900 truncate">
-                            {order.customerName}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-2.5 text-slate-700 font-medium text-[11px] truncate max-w-[105px]" title={order.item}>
-                        <div className="truncate">{order.item}</div>
-                        {order.workerName && (
-                          <div className={`text-[10px] font-bold truncate ${order.workerCompleted ? 'text-emerald-700' : 'text-slate-500'}`}>
-                            {order.workerCompleted ? `✓ ${order.workerName}` : `👷 ${order.workerName}`}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-2.5 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border whitespace-nowrap ${order.statusClass}`}>
-                          {order.status}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-2.5 text-right relative">
-                        <button
-                          onClick={() => setActiveOrderMenu(activeOrderMenu === order.uid ? null : order.uid)}
-                          className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-                        >
-                          <MoreHorizontal className="w-3.5 h-3.5" />
-                        </button>
-
-                        {activeOrderMenu === order.uid && (
-                          <div className="absolute right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-lg py-1 z-30 w-36 text-start">
-                            <button
-                              onClick={() => {
-                                onNavigateTab('orders');
-                                setActiveOrderMenu(null);
-                              }}
-                              className="w-full px-3 py-1.5 text-start text-xs hover:bg-slate-50 text-slate-700 font-medium"
-                            >
-                              {tr('Order Details', 'آرڈر کی تفصیل', 'Order Details')}
-                            </button>
-                            <button
-                              onClick={() => {
-                                onOpenPaymentModal();
-                                setActiveOrderMenu(null);
-                              }}
-                              className="w-full px-3 py-1.5 text-start text-xs hover:bg-slate-50 text-emerald-700 font-semibold"
-                            >
-                              {t('dash.recordPayment', 'Receive Payment')}
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                  {recentOrdersList.length === 0 && <tr><td colSpan={5} className="py-8 text-center text-slate-400">{tr('No orders yet', 'ابھی تک کوئی آرڈر نہیں', 'Abhi tak koi order nahi')}</td></tr>}
-                </tbody>
-              </table>
+          ) : (
+            <div className="py-8 text-center text-xs font-medium text-slate-400">
+              {tr('No orders yet', 'ابھی تک کوئی آرڈر نہیں', 'Abhi tak koi order nahi')}
             </div>
-          </div>
+          )}
+        </div>
+      </div>
+
+      {/* Full-Width Clean Today's Activity Card */}
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.03)]">
+        <div className="flex items-center justify-between mb-3.5">
+          <h2 className="font-bold text-sm sm:text-base text-[#0B1F3A] tracking-tight">
+            {tr("Today's Activity", 'آج کی سرگرمی', 'Aaj Ki Sargarmi')}
+          </h2>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('orders')}
+            className="inline-flex items-center gap-0.5 text-xs font-bold text-[#1D4ED8] hover:text-[#0B1F3A] transition-colors cursor-pointer"
+          >
+            <span>{t('dash.viewAll', 'View All')}</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
         </div>
 
-        {/* Column 3: Today's Activity (~25% on desktop) */}
-        <div className="lg:col-span-2 xl:col-span-3 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-3.5">
-              <h2 className="font-bold text-sm text-slate-900">{tr("Today's Activity", 'آج کی سرگرمی', 'Aaj Ki Sargarmi')}</h2>
-              <button
-                onClick={() => onNavigateTab('orders')}
-                className="text-xs font-bold text-[#0B1F3A] hover:text-[#071529] flex items-center gap-0.5 cursor-pointer"
-              >
-                <span>{t('dash.viewAll', 'View All')}</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="space-y-2.5">
-              {todaysActivities.length === 0 && (
-                <div className="py-8 text-center text-slate-400 text-xs font-medium">{tr('No activity yet', 'آج کوئی سرگرمی نہیں', 'Aaj koi sargarmi nahi')}</div>
-              )}
-              {todaysActivities.map((act, index) => {
-                const Icon = act.icon;
-                return (
-                  <div key={index} className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/80 transition border border-slate-100/80 min-w-0">
-                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow-2xs ${act.iconBg}`}>
-                      <Icon className="w-3.5 h-3.5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[10px] font-mono font-bold text-slate-400 truncate">
-                        {act.time}
-                      </div>
-                      <div className="text-xs font-bold text-slate-900 leading-snug mt-0.5 truncate" title={act.title}>
-                        {act.title}
-                      </div>
-                      {act.sub && (
-                        <div className="text-[11px] font-medium text-slate-500 mt-0.5 truncate" title={act.sub}>
-                          {act.sub}
-                        </div>
-                      )}
+        {todaysActivities.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {todaysActivities.map((act, index) => {
+              const Icon = act.icon;
+              return (
+                <div
+                  key={index}
+                  className="flex items-center gap-3 p-3 rounded-xl bg-[#FAFBFD] border border-slate-200/60 min-w-0"
+                >
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${act.iconBg}`}
+                  >
+                    <Icon className="w-4 h-4 stroke-[2]" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-medium text-slate-400">{act.time}</div>
+                    <div className="text-xs sm:text-sm font-bold text-[#0B1F3A] leading-snug truncate">
+                      {act.title}
                     </div>
                   </div>
-                );
-              })}
-            </div>
+                  {act.sub && (
+                    <span className="text-xs font-bold text-[#0B1F3A] tabular-nums shrink-0 bg-white border border-slate-200/70 px-2.5 py-1 rounded-lg">
+                      {act.sub}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
-
-          <div className="pt-2" />
-        </div>
+        ) : (
+          <div className="py-6 text-center text-xs font-medium text-slate-400">
+            {tr('No activity yet', 'آج کوئی سرگرمی نہیں', 'Aaj koi sargarmi nahi')}
+          </div>
+        )}
       </div>
     </div>
   );

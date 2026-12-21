@@ -64,11 +64,18 @@ body.lang-urdu textarea {
   line-height: 1.55;
 }
 
+/* Clean rounded zeros (Plus Jakarta Sans tabular digits) instead of slashed Consolas zeros */
+.font-mono {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  font-variant-numeric: tabular-nums;
+}
+
 body.lang-urdu .font-mono,
 body.lang-urdu input[type="tel"],
 body.lang-urdu input[type="number"],
 body.lang-urdu input[type="date"] {
-  font-family: 'Plus Jakarta Sans', ui-monospace, SFMono-Regular, monospace !important;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+  font-variant-numeric: tabular-nums;
   line-height: 1.4 !important;
 }
 

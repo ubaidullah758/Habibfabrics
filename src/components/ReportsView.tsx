@@ -213,26 +213,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         : tr('All Time Report', 'مجموعی رپورٹ', 'Mukammal Report');
 
   return (
-    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-5 animate-in fade-in duration-200">
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold text-[#0B1F3A] font-sans">
-            {t('reports.title', 'Business Reports & Analytics')}
-          </h1>
-          <p className="text-sm text-slate-500">
-            {t('reports.subtitle', 'View your workshop performance by month, year, or all time.')}
-          </p>
-        </div>
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="space-y-4 max-w-6xl mx-auto animate-in fade-in duration-200">
+      {/* Clean Header & Period Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 className="text-2xl sm:text-[26px] font-extrabold text-[#0B1F3A] tracking-tight">
+          {tr('Reports', 'رپورٹس', 'Reports')}
+        </h1>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl bg-white border border-slate-200 p-1 shadow-2xs">
+          <div className="inline-flex rounded-full bg-white border border-slate-200/80 p-1 shadow-[0_2px_8px_rgba(11,31,58,0.03)]">
             {(['monthly', 'annual', 'all'] as ReportRange[]).map((option) => (
               <button
                 key={option}
+                type="button"
                 onClick={() => setRange(option)}
-                className={`px-3 py-2 rounded-lg text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                   range === option
-                    ? 'bg-[#0B1F3A] text-white shadow-sm'
+                    ? 'bg-[#0B1F3A] text-white'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
@@ -250,7 +247,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                className="appearance-none bg-white border border-slate-200 rounded-xl px-4 py-2.5 pr-8 text-xs font-bold text-slate-700 shadow-2xs hover:border-slate-300 transition-all cursor-pointer focus:outline-none"
+                className="appearance-none bg-white border border-slate-200/80 rounded-full px-3.5 pe-8 py-2 text-xs font-bold text-[#0B1F3A] shadow-[0_2px_8px_rgba(11,31,58,0.03)] cursor-pointer focus:outline-none"
               >
                 {monthNames.map((month, idx) => (
                   <option key={month} value={idx}>
@@ -258,7 +255,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute end-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           )}
 
@@ -267,7 +264,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <select
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(Number(e.target.value))}
-                className="appearance-none bg-white border border-slate-200 rounded-xl px-4 py-2.5 pr-8 text-xs font-bold text-slate-700 shadow-2xs hover:border-slate-300 transition-all cursor-pointer focus:outline-none"
+                className="appearance-none bg-white border border-slate-200/80 rounded-full px-3.5 pe-8 py-2 text-xs font-bold text-[#0B1F3A] shadow-[0_2px_8px_rgba(11,31,58,0.03)] cursor-pointer focus:outline-none"
               >
                 {years.map((year) => (
                   <option key={year} value={year}>
@@ -275,124 +272,141 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute end-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           )}
         </div>
       </div>
 
-      {/* Main Financial Summary */}
-      <div className="bg-white rounded-2xl border border-slate-200/70 p-5 shadow-[0_2px_10px_rgba(11,31,58,0.03)]">
-        <div className="flex items-center gap-2 mb-4 text-[#0B1F3A]">
-          <TrendingUp className="w-5 h-5 text-[#B8860B]" />
-          <h2 className="text-sm sm:text-base font-bold text-[#0B1F3A] font-sans">{reportTitle}</h2>
+      {/* Main Clean Summary Cards (No Rs., Active & Done Separate — No Slash) */}
+      <div className="bg-white rounded-2xl border border-slate-200/75 p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,58,0.03)] space-y-4">
+        <div className="flex items-center gap-2 text-[#0B1F3A]">
+          <TrendingUp className="w-4 h-4 text-[#B8860B]" />
+          <h2 className="text-sm sm:text-base font-extrabold text-[#0B1F3A]">{reportTitle}</h2>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/70">
-            <span className="text-xs text-slate-600 font-semibold">
-              {t('reports.revenueReceived', 'Revenue Received')}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/60">
+            <span className="text-[11px] text-emerald-800/80 font-bold uppercase tracking-wider">
+              {tr('Received', 'وصول شدہ', 'Received')}
             </span>
-            <div className="text-lg sm:text-2xl font-bold text-emerald-700 mt-1 font-mono">
-              Rs. {totalRevenue.toLocaleString()}
+            <div dir="ltr" className="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1 tabular-nums text-start">
+              {totalRevenue.toLocaleString()}
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
-            <span className="text-xs text-slate-600 font-semibold">
-              {t('reports.ordersValue', 'Booked Orders Value')}
+          <div className="p-3.5 rounded-xl bg-[#F6F7FA] border border-slate-200/70">
+            <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">
+              {tr('Booked Value', 'کل آرڈرز', 'Booked Value')}
             </span>
-            <div className="text-lg sm:text-2xl font-bold text-[#0B1F3A] mt-1 font-mono">
-              Rs. {totalOrderValue.toLocaleString()}
+            <div dir="ltr" className="text-xl sm:text-2xl font-extrabold text-[#0B1F3A] mt-1 tabular-nums text-start">
+              {totalOrderValue.toLocaleString()}
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-rose-50/60 border border-rose-200/70">
-            <span className="text-xs text-slate-600 font-semibold">
-              {t('reports.pendingBalances', 'Pending Customer Balances')}
+          <div className="p-3.5 rounded-xl bg-rose-50/60 border border-rose-200/60">
+            <span className="text-[11px] text-rose-700/80 font-bold uppercase tracking-wider">
+              {tr('Balance Due', 'باقی رقم', 'Balance Due')}
             </span>
-            <div className="text-lg sm:text-2xl font-bold text-rose-600 mt-1 font-mono">
-              Rs. {balancePending.toLocaleString()}
+            <div dir="ltr" className="text-xl sm:text-2xl font-extrabold text-rose-600 mt-1 tabular-nums text-start">
+              {balancePending.toLocaleString()}
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
-            <span className="text-xs text-slate-600 font-semibold">
-              {t('reports.ordersBreakdown', 'Orders (Active / Done)')}
+          <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/60">
+            <span className="text-[11px] text-amber-800/80 font-bold uppercase tracking-wider">
+              {tr('Active Orders', 'زیر التواء', 'Active Orders')}
             </span>
-            <div className="text-lg sm:text-2xl font-bold text-[#0B1F3A] mt-1 font-mono">
-              {activeOrders} / {completedOrders}
+            <div dir="ltr" className="text-xl sm:text-2xl font-extrabold text-amber-700 mt-1 tabular-nums text-start">
+              {activeOrders}
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-[#F6F7FA] border border-slate-200/70 col-span-2 sm:col-span-1">
+            <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">
+              {tr('Completed', 'مکمل شدہ', 'Completed')}
+            </span>
+            <div dir="ltr" className="text-xl sm:text-2xl font-extrabold text-[#0B1F3A] mt-1 tabular-nums text-start">
+              {completedOrders}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Simple & Clean Pending Customer Balances List */}
+      {/* Clean Pending Balances List (No Rs.) */}
       {ordersWithBalance.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200/70 shadow-2xs overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#0B1F3A] font-sans">
-              {tr('Pending Balances (Hisab)', 'بقایا جات کی تفصیل (حساب)', 'Baqaya Jaat ki Tafseel')}
+        <div className="bg-white rounded-2xl border border-slate-200/75 shadow-[0_2px_10px_rgba(11,31,58,0.03)] overflow-hidden">
+          <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <h2 className="text-sm font-extrabold text-[#0B1F3A]">
+              {tr('Pending Balances', 'بقایا جات', 'Pending Balances')}
             </h2>
-            <span className="text-xs font-bold text-rose-600 font-mono">
-              Rs. {balancePending.toLocaleString()}
+            <span dir="ltr" className="text-sm font-extrabold text-rose-600 tabular-nums">
+              {balancePending.toLocaleString()}
             </span>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs sm:text-sm">
-              <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
-                <tr>
-                  <th className="py-2.5 px-4 text-start">{tr('Order', 'آرڈر نمبر', 'Order')}</th>
-                  <th className="py-2.5 px-4 text-start">{tr('Customer', 'کسٹمر', 'Customer')}</th>
-                  <th className="py-2.5 px-4 text-end">{tr('Total', 'کل رقم', 'Kul')}</th>
-                  <th className="py-2.5 px-4 text-end">{tr('Received', 'وصول', 'Wasool')}</th>
-                  <th className="py-2.5 px-4 text-end">{tr('Balance', 'باقی', 'Baqi')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {ordersWithBalance.map(({ order, total, paid, balance }) => (
-                  <tr key={order.id} className="hover:bg-slate-50/70">
-                    <td className="py-2.5 px-4 font-mono font-bold text-[#0B1F3A]">
-                      {formatOrderCode(order.orderNumber || order.id)}
-                    </td>
-                    <td className="py-2.5 px-4 font-semibold text-slate-800">{order.customerName}</td>
-                    <td className="py-2.5 px-4 text-end font-mono text-slate-700">Rs. {total.toLocaleString()}</td>
-                    <td className="py-2.5 px-4 text-end font-mono text-emerald-700">Rs. {paid.toLocaleString()}</td>
-                    <td className="py-2.5 px-4 text-end font-mono font-bold text-rose-600">Rs. {balance.toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="divide-y divide-slate-100">
+            {ordersWithBalance.map(({ order, total, paid, balance }) => (
+              <div
+                key={order.id}
+                className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-[#FAFBFD] transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    dir="ltr"
+                    className="px-2.5 py-0.5 rounded-lg bg-[#0B1F3A] text-white text-xs font-bold tabular-nums shrink-0"
+                  >
+                    {formatOrderCode(order.orderNumber || order.id)}
+                  </span>
+                  <span className="text-sm font-bold text-[#0B1F3A] truncate">
+                    {order.customerName}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3 text-xs tabular-nums shrink-0">
+                  <span className="text-slate-500">
+                    {tr('Total', 'کل', 'Total')}: <strong className="text-[#0B1F3A]">{total.toLocaleString()}</strong>
+                  </span>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-emerald-700">
+                    {tr('Paid', 'ادا', 'Paid')}: <strong>{paid.toLocaleString()}</strong>
+                  </span>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-rose-600 font-bold">
+                    {tr('Due', 'باقی', 'Due')}: <strong>{balance.toLocaleString()}</strong>
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
 
       {range === 'annual' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="p-4 border-b border-slate-200">
-            <h2 className="text-sm sm:text-base font-bold text-[#0B1F3A] font-sans">
+        <div className="bg-white rounded-2xl border border-slate-200/75 shadow-[0_2px_10px_rgba(11,31,58,0.03)] overflow-hidden">
+          <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100">
+            <h2 className="text-sm font-extrabold text-[#0B1F3A]">
               {tr('Monthly Breakdown', 'ماہانہ تفصیل', 'Mahana Tafseel')} ({selectedYear})
             </h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-start text-xs sm:text-sm">
-              <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 uppercase tracking-wider text-xs">
+              <thead className="bg-[#FAFBFD] text-slate-500 font-bold border-b border-slate-100 text-[11px] uppercase tracking-wider">
                 <tr>
-                  <th className="py-3 px-4">{t('reports.month', 'Month')}</th>
-                  <th className="py-3 px-4 text-center">{t('reports.ordersCount', 'Orders')}</th>
-                  <th className="py-3 px-4 text-end">{t('reports.ordersValue', 'Order Value')}</th>
-                  <th className="py-3 px-4 text-end">{t('reports.collectedRevenue', 'Received')}</th>
-                  <th className="py-3 px-4 text-end">{tr('Balance', 'باقی', 'Baqi')}</th>
+                  <th className="py-2.5 px-4">{t('reports.month', 'Month')}</th>
+                  <th className="py-2.5 px-4 text-center">{t('reports.ordersCount', 'Orders')}</th>
+                  <th className="py-2.5 px-4 text-end">{tr('Value', 'کل رقم', 'Value')}</th>
+                  <th className="py-2.5 px-4 text-end">{tr('Received', 'وصول', 'Received')}</th>
+                  <th className="py-2.5 px-4 text-end">{tr('Balance', 'باقی', 'Balance')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {monthlyBreakdown.map((item) => (
-                  <tr key={item.month} className="hover:bg-slate-50 transition-colors">
-                    <td className="py-3 px-4 font-bold text-slate-900">{item.month}</td>
-                    <td className="py-3 px-4 text-center font-mono font-bold text-slate-700">{item.ordersCount}</td>
-                    <td className="py-3 px-4 text-end font-mono font-bold text-slate-700">Rs. {item.ordersValue.toLocaleString()}</td>
-                    <td className="py-3 px-4 text-end font-mono font-bold text-emerald-700">Rs. {item.revenue.toLocaleString()}</td>
-                    <td className="py-3 px-4 text-end font-mono font-bold text-rose-600">Rs. {item.balance.toLocaleString()}</td>
+                  <tr key={item.month} className="hover:bg-[#FAFBFD] transition-colors">
+                    <td className="py-2.5 px-4 font-bold text-[#0B1F3A]">{item.month}</td>
+                    <td className="py-2.5 px-4 text-center font-bold text-slate-700 tabular-nums">{item.ordersCount}</td>
+                    <td dir="ltr" className="py-2.5 px-4 text-end font-bold text-[#0B1F3A] tabular-nums">{item.ordersValue.toLocaleString()}</td>
+                    <td dir="ltr" className="py-2.5 px-4 text-end font-bold text-emerald-700 tabular-nums">{item.revenue.toLocaleString()}</td>
+                    <td dir="ltr" className="py-2.5 px-4 text-end font-bold text-rose-600 tabular-nums">{item.balance.toLocaleString()}</td>
                   </tr>
                 ))}
               </tbody>

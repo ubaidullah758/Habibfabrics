@@ -1250,23 +1250,29 @@ export async function deleteOrder(businessId: string, orderId: string): Promise<
   const client = requireSupabase();
   const candidateUuids = await resolveCandidateBusinessUuids(businessId);
 
-  // 1. Delete dependent staff assignments
+  // Lookup customer_id so we can decrement order_count after deleting
+  let customerIdToSync: string | null = null;
+  try {
+    const { data: ordRow } = await client.from('orders').select('customer_id').eq('id', orderId).maybeSingle();
+    if (ordRow?.customer_id) customerIdToSync = ordRow.customer_id;
+  } catch {}
+
+  // 1. Delete dependent staff assignments (must succeed so no orphans remain)
   let aQuery = client.from('order_staff_assignments').delete().eq('order_id', orderId);
-  if (candidateUuids.length > 0) aQuery = aQuery.in('business_id', candidateUuids);
   const { error: aErr } = await aQuery;
   if (aErr) {
     console.warn('order_staff_assignments delete notice:', aErr.message);
   }
 
-  // 2. Delete dependent payments
+  // 2. Delete ALL dependent payments for this order (avoid orphan payments / duplicate errors)
   let pQuery = client.from('payments').delete().eq('order_id', orderId);
-  if (candidateUuids.length > 0) pQuery = pQuery.in('business_id', candidateUuids);
   const { error: pErr } = await pQuery;
   if (pErr) {
-    console.warn('payments delete notice:', pErr.message);
+    console.error('payments delete error:', pErr.message);
+    throw new Error(`Could not delete linked payments: ${pErr.message}`);
   }
 
-  // 3. Delete order from orders table
+  // 3. Hard-delete order from orders table
   let oQuery = client.from('orders').delete().eq('id', orderId);
   if (candidateUuids.length > 0) {
     oQuery = oQuery.in('business_id', candidateUuids);
@@ -1275,6 +1281,17 @@ export async function deleteOrder(businessId: string, orderId: string): Promise<
   if (error) {
     console.error('Database deleteOrder error:', error);
     throw new Error(error.message || 'Failed to delete order');
+  }
+
+  // 4. Sync customer's order_count in Supabase
+  if (customerIdToSync && isUuidString(customerIdToSync)) {
+    try {
+      const { count } = await client
+        .from('orders')
+        .select('id', { count: 'exact', head: true })
+        .eq('customer_id', customerIdToSync);
+      await client.from('customers').update({ order_count: Number(count || 0) }).eq('id', customerIdToSync);
+    } catch {}
   }
 }
 
@@ -1560,13 +1577,15 @@ export async function deleteCustomer(
   if (customerMobile) {
     const cleanCustMob = customerMobile.replace(/\D/g, '');
     const coreCustMob = cleanCustMob.slice(-10);
-    let mobQuery = client.from('customers').select('id').or(`mobile.eq.${customerMobile},mobile.eq.${cleanCustMob},mobile.ilike.%${coreCustMob}%`);
-    if (candidateUuids.length > 0) mobQuery = mobQuery.in('business_id', candidateUuids);
-    const { data: byMob, error: mobErr } = await mobQuery;
-    if (mobErr) {
-      console.warn('Customer lookup by mobile notice:', mobErr.message);
-    } else if (byMob) {
-      byMob.forEach((c: any) => { if (c.id && isUuidString(c.id)) matchedCustomerIds.add(c.id); });
+    if (coreCustMob.length >= 10) {
+      let mobQuery = client.from('customers').select('id').or(`mobile.eq.${customerMobile},mobile.eq.${cleanCustMob},mobile.ilike.%${coreCustMob}%`);
+      if (candidateUuids.length > 0) mobQuery = mobQuery.in('business_id', candidateUuids);
+      const { data: byMob, error: mobErr } = await mobQuery;
+      if (mobErr) {
+        console.warn('Customer lookup by mobile notice:', mobErr.message);
+      } else if (byMob) {
+        byMob.forEach((c: any) => { if (c.id && isUuidString(c.id)) matchedCustomerIds.add(c.id); });
+      }
     }
   }
 
@@ -1576,46 +1595,68 @@ export async function deleteCustomer(
   }
 
   if (custIds.length > 0) {
-    let oSel = client.from('orders').select('id').in('customer_id', custIds);
-    if (candidateUuids.length > 0) oSel = oSel.in('business_id', candidateUuids);
-    const { data: ords, error: ordsErr } = await oSel;
+    // 1. Find ALL orders linked to this customer UUID (regardless of business_id drift)
+    const { data: ords, error: ordsErr } = await client
+      .from('orders')
+      .select('id')
+      .in('customer_id', custIds);
     if (ordsErr) {
       console.warn('Customer orders lookup notice:', ordsErr.message);
     }
     const orderIds = (ords || []).map((o: any) => o.id).filter(Boolean);
 
+    // 2. Delete dependent assignments and payments for those orders first
     if (orderIds.length > 0) {
-      let aDel = client.from('order_staff_assignments').delete().in('order_id', orderIds);
-      if (candidateUuids.length > 0) aDel = aDel.in('business_id', candidateUuids);
-      const { error: aErr } = await aDel;
+      const { error: aErr } = await client
+        .from('order_staff_assignments')
+        .delete()
+        .in('order_id', orderIds);
       if (aErr) console.warn('Order assignments cascade delete notice:', aErr.message);
 
-      let pDelOrd = client.from('payments').delete().in('order_id', orderIds);
-      if (candidateUuids.length > 0) pDelOrd = pDelOrd.in('business_id', candidateUuids);
-      const { error: pOrdErr } = await pDelOrd;
-      if (pOrdErr) console.warn('Order payments cascade delete notice:', pOrdErr.message);
+      const { error: pOrdErr } = await client
+        .from('payments')
+        .delete()
+        .in('order_id', orderIds);
+      if (pOrdErr) {
+        console.error('Order payments cascade delete error:', pOrdErr.message);
+        throw new Error(`Could not delete customer's order payments: ${pOrdErr.message}`);
+      }
     }
 
-    let pDel = client.from('payments').delete().in('customer_id', custIds);
-    if (candidateUuids.length > 0) pDel = pDel.in('business_id', candidateUuids);
-    const { error: pErr } = await pDel;
-    if (pErr) console.warn('Payments delete notice:', pErr.message);
+    // 3. Delete any direct customer payments
+    const { error: pErr } = await client
+      .from('payments')
+      .delete()
+      .in('customer_id', custIds);
+    if (pErr) {
+      console.error('Payments delete error:', pErr.message);
+      throw new Error(`Could not delete customer payments: ${pErr.message}`);
+    }
 
-    let oDel = client.from('orders').delete().in('customer_id', custIds);
-    if (candidateUuids.length > 0) oDel = oDel.in('business_id', candidateUuids);
-    const { error: oErr } = await oDel;
-    if (oErr) console.warn('Orders delete notice:', oErr.message);
+    // 4. Delete all customer orders
+    const { error: oErr } = await client
+      .from('orders')
+      .delete()
+      .in('customer_id', custIds);
+    if (oErr) {
+      console.error('Orders delete error:', oErr.message);
+      throw new Error(`Could not delete customer orders: ${oErr.message}`);
+    }
 
-    let mDel = client.from('measurements').delete().in('customer_id', custIds);
-    if (candidateUuids.length > 0) mDel = mDel.in('business_id', candidateUuids);
-    const { error: mErr } = await mDel;
+    // 5. Delete all customer measurements
+    const { error: mErr } = await client
+      .from('measurements')
+      .delete()
+      .in('customer_id', custIds);
     if (mErr) console.warn('Measurements delete notice:', mErr.message);
 
-    let cmDel = client.from('customer_measurements').delete().in('customer_id', custIds);
-    if (candidateUuids.length > 0) cmDel = cmDel.in('business_id', candidateUuids);
-    const { error: cmErr } = await cmDel;
+    const { error: cmErr } = await client
+      .from('customer_measurements')
+      .delete()
+      .in('customer_id', custIds);
     if (cmErr) console.warn('Customer measurements delete notice:', cmErr.message);
 
+    // 6. Hard-delete customer row(s)
     let cDel = client.from('customers').delete().in('id', custIds);
     if (candidateUuids.length > 0) cDel = cDel.in('business_id', candidateUuids);
     const { error } = await cDel;
@@ -2380,16 +2421,16 @@ export async function updateStaff(businessId: string, staffId: string, changes: 
 
 export async function deleteStaff(businessId: string, staffId: string): Promise<void> {
   const client = requireSupabase();
-  try {
-    await client.from('order_staff_assignments').delete().eq('staff_id', staffId);
-  } catch {}
-  try {
-    await client.from('staff_payments').delete().eq('staff_id', staffId);
-  } catch {}
-  try {
-    await client.from('staff_members').delete().eq('id', staffId);
-  } catch (err) {
-    console.warn('deleteStaff table notice:', err);
+  const { error: aErr } = await client.from('order_staff_assignments').delete().eq('staff_id', staffId);
+  if (aErr) console.warn('order_staff_assignments delete notice:', aErr.message);
+
+  const { error: spErr } = await client.from('staff_payments').delete().eq('staff_id', staffId);
+  if (spErr) console.warn('staff_payments delete notice:', spErr.message);
+
+  const { error: stErr } = await client.from('staff_members').delete().eq('id', staffId);
+  if (stErr) {
+    console.error('Database deleteStaff error:', stErr);
+    throw new Error(stErr.message || 'Failed to delete worker');
   }
 
   // Cloud sync
